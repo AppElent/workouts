@@ -1,7 +1,7 @@
 export const profileEn = {
 	account: "Account",
 	accountDetails: "Account details",
-	privacy: "Privacy statement",
+	privacy: "Privacy policy",
 	allActivity: "All activity",
 	nutrition: "Nutrition",
 	goals: "Goals",
@@ -21,7 +21,7 @@ export const profileEn = {
 export const profileNl: typeof profileEn = {
 	account: "Account",
 	accountDetails: "Accountgegevens",
-	privacy: "Privacyverklaring",
+	privacy: "Privacybeleid",
 	allActivity: "Alle activiteit",
 	nutrition: "Voeding",
 	goals: "Doelen",
