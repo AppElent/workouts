@@ -17,6 +17,7 @@ import { SymbolView } from "expo-symbols";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	FlatList,
+	Keyboard,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -100,6 +101,11 @@ import { LogFoodSectionHeader } from "./components/log-food-section-header";
 import { LogFoodTargetHeader } from "./components/log-food-target-header";
 import { LogFoodToolbar } from "./components/log-food-toolbar";
 import {
+	LogFoodFloatingTypedTray,
+	LogFoodTypedTray,
+	TYPED_TRAY_GAP,
+} from "./components/log-food-typed-tray";
+import {
 	compactEnergyPer100,
 	offFailureMessage,
 	quickEnergyAmount,
@@ -113,11 +119,13 @@ import {
 	servingPreview,
 } from "./log-food-selection";
 import { logFoodItemKey, useLogFoodItems } from "./use-log-food-items";
+import { useLogFoodQueryRequest } from "./use-log-food-query-request";
 import {
 	type LogFoodTargetParams,
 	useLogFoodTarget,
 } from "./use-log-food-target";
 import { useOffSearch } from "./use-off-search";
+import { typedSearchQuery, useTypedTray } from "./use-typed-tray";
 
 /** Scope chips, in the order they are offered. `pool` leads because it is the default. */
 const SCOPE_CHIPS = [
@@ -270,6 +278,8 @@ export function LogFoodScreen({
 	const searchInputRef = useRef<TextInputInstance>(null);
 	const seedQuery = initialQuery ?? browserTarget?.initialQuery;
 	const [query, setQuery] = useState(seedQuery ?? "");
+	const [trayHeight, setTrayHeight] = useState(0);
+	const [dragging, setDragging] = useState(false);
 	// Read once per mount: a browser whose "Vandaag" target moves under the
 	// person because midnight passed mid-session is worse than one that is
 	// right again on the next visit.
@@ -347,6 +357,9 @@ export function LogFoodScreen({
 	const [barcodeStatus, setBarcodeStatus] = useState<string>();
 	const [unknownBarcode, setUnknownBarcode] = useState<string>();
 	const [linkingBarcode, setLinkingBarcode] = useState<string>();
+	// A typed list searches its active part only (APP-626).
+	const searchQuery =
+		browserTarget || linkingBarcode ? query : typedSearchQuery(query);
 	const [reviewingImport, setReviewingImport] = useState<PersonalFoodDraft>();
 	useCaptureDraftResolution(drafts, draftId);
 	// The native search bar owns its text; seed it with a note being resolved.
@@ -375,7 +388,7 @@ export function LogFoodScreen({
 	const personalFoods = usePersonalFoods({
 		forkSearch: { locale, limit: catalogueLimit },
 		browse: {
-			query,
+			query: searchQuery,
 			...(filter === "recipes"
 				? { category: "recipe" as const }
 				: filter === "combos"
@@ -388,7 +401,7 @@ export function LogFoodScreen({
 	});
 	const browsed = useLogFoodItems({
 		catalogueLimit,
-		query,
+		query: searchQuery,
 		filter,
 		locale,
 		personalFoods,
@@ -418,11 +431,35 @@ export function LogFoodScreen({
 		: browserTarget
 			? browsed.filter((item) => item.kind !== "combo")
 			: browsed;
-	const off = useOffSearch(query, {
+	const off = useOffSearch(searchQuery, {
 		client: openFoodFacts,
 		online: !offline,
 		isImported: (barcode) => Boolean(personalFoods.findByBarcode(barcode)),
 	});
+	const tray = useTypedTray({
+		query,
+		enabled: !browserTarget && !linkingBarcode,
+		locale,
+		personalFoods: () => personalFoods.list(),
+		copy,
+	});
+	const trayContent = tray.content;
+	const floatingTray = bottomToolbar && trayContent !== undefined;
+	/** "Controleer ›": the review of what the phone recognised, with no AI. */
+	const reviewTyped = () => {
+		Keyboard.dismiss();
+		router.push({
+			pathname: "/nutrition-assistance",
+			params: {
+				date,
+				meal: selectedMeal,
+				from: "food",
+				typed: "1",
+				text: query.trim(),
+				...(draftId ? { draftId } : {}),
+			},
+		});
+	};
 	const destination = useMealDestinationMenu({
 		date,
 		meal: selectedMeal,
@@ -435,6 +472,7 @@ export function LogFoodScreen({
 	const mealName = t.nutrition.meals[selectedMeal];
 	const catalogueSize = useMemo(() => shippedLibrary().active.length, []);
 	const hasQuery = query.trim().length > 0;
+	const hasSearch = searchQuery.trim().length > 0;
 	// Whether Open Food Facts is showing (or about to show) something for this
 	// query; if not, an empty local list is a dead end that needs a way out.
 	const offAnswering = ["loading", "found", "cooling"].includes(off.state.kind);
@@ -444,6 +482,13 @@ export function LogFoodScreen({
 		// The diary underneath follows, so going back shows where this went.
 		requestDiaryDate(next);
 	}
+
+	/** Text the typed review hands back: what was not logged, or a part to pick. */
+	function replaceQuery(next: string) {
+		setQuery(next);
+		if (bottomToolbar) searchBarRef.current?.setText(next);
+	}
+	useLogFoodQueryRequest(replaceQuery);
 
 	function closeEditor() {
 		setCreatingFood(false);
@@ -915,9 +960,13 @@ export function LogFoodScreen({
 				...(draftId ? { draftId } : {}),
 			},
 		});
-	const listHeading = hasQuery
+	const listHeading = hasSearch
 		? {
-				title: browserTarget?.resultsTitle ?? copy.results,
+				title:
+					browserTarget?.resultsTitle ??
+					(searchQuery !== query
+						? fmt(copy.resultsFor, { query: searchQuery.trim() })
+						: copy.results),
 				detail: items.length ? String(items.length) : undefined,
 			}
 		: filter === "pool" && !browserTarget
@@ -1071,7 +1120,16 @@ export function LogFoodScreen({
 				contentContainerStyle={[
 					styles.content,
 					bottomToolbar && styles.contentAboveFloatingSearch,
+					// No + rests under the tray either (APP-56).
+					floatingTray && {
+						paddingBottom:
+							styles.contentAboveFloatingSearch.paddingBottom +
+							trayHeight +
+							TYPED_TRAY_GAP,
+					},
 				]}
+				onScrollBeginDrag={() => setDragging(true)}
+				onScrollEndDrag={() => setDragging(false)}
 				keyExtractor={logFoodItemKey}
 				ListHeaderComponent={
 					<View style={styles.headerContent}>
@@ -1101,6 +1159,11 @@ export function LogFoodScreen({
 								onDescribe={browserTarget ? undefined : () => describe()}
 							/>
 						)}
+						{!bottomToolbar && trayContent ? (
+							<View style={styles.inlineTray}>
+								<LogFoodTypedTray content={trayContent} onPress={reviewTyped} />
+							</View>
+						) : null}
 						<ScrollView
 							horizontal
 							showsHorizontalScrollIndicator={false}
@@ -1175,6 +1238,7 @@ export function LogFoodScreen({
 						{hasQuery &&
 						settled &&
 						!browserTarget &&
+						!trayContent &&
 						(items.length > 0 || offAnswering) ? (
 							<LogFoodDescribeRow
 								query={query}
@@ -1188,9 +1252,9 @@ export function LogFoodScreen({
 								detail={listHeading.detail}
 							/>
 						) : null}
-						{!items.length && hasQuery && offAnswering ? (
+						{!items.length && hasSearch && offAnswering ? (
 							<AppText variant="caption" style={styles.localNone}>
-								{fmt(copy.localNone, { query: query.trim() })}
+								{fmt(copy.localNone, { query: searchQuery.trim() })}
 							</AppText>
 						) : null}
 					</View>
@@ -1204,10 +1268,10 @@ export function LogFoodScreen({
 								<SkeletonBlock height={52} />
 							</SkeletonGroup>
 						</View>
-					) : hasQuery && offAnswering ? undefined : (
+					) : hasSearch && offAnswering ? undefined : (
 						<LogFoodEmptyState
 							tab={filter}
-							query={query}
+							query={searchQuery}
 							copy={copy}
 							offPending={off.state.kind === "waiting"}
 							onSearchOnline={off.commit}
@@ -1220,10 +1284,10 @@ export function LogFoodScreen({
 					<View>
 						{/* With no local results the empty card already offers the
 						    search, so the section's own manual row would repeat it. */}
-						{hasQuery && (items.length > 0 || off.state.kind !== "waiting") ? (
+						{hasSearch && (items.length > 0 || off.state.kind !== "waiting") ? (
 							<LogFoodOffSection
 								state={off.state}
-								query={query}
+								query={searchQuery}
 								copy={copy}
 								messages={t.nutrition}
 								locale={locale}
@@ -1315,7 +1379,7 @@ export function LogFoodScreen({
 						: undefined;
 					// With a query the caption adds the per-100 figure, so search
 					// results can be compared; the pool keeps just why it is there.
-					const caption = hasQuery
+					const caption = hasSearch
 						? `${item.caption} · ${compactEnergyPer100(item.selection.food, copy.servingWord)}`
 						: item.caption;
 					return (
@@ -1354,6 +1418,14 @@ export function LogFoodScreen({
 					);
 				}}
 			/>
+			{floatingTray && trayContent ? (
+				<LogFoodFloatingTypedTray
+					content={trayContent}
+					onPress={reviewTyped}
+					hidden={dragging}
+					onLayout={(event) => setTrayHeight(event.nativeEvent.layout.height)}
+				/>
+			) : null}
 		</>
 	);
 }
@@ -1366,6 +1438,7 @@ const createStyles = (colors: Tokens) =>
 			paddingBottom: 40 + FLOATING_SEARCH_CLEARANCE,
 		},
 		flex: { flex: 1 },
+		inlineTray: { paddingHorizontal: spacing.md },
 		headerContent: { gap: 12, paddingBottom: spacing.xs },
 		headerButton: {
 			minHeight: 44,

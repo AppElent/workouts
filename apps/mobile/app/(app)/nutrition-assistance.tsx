@@ -13,8 +13,9 @@ export default function NutritionAssistanceRoute() {
 		draftId?: string;
 		from?: string;
 		resume?: string;
+		typed?: string;
 	}>();
-	const { text, draftId, from, resume } = params;
+	const { text, draftId, from, resume, typed } = params;
 	const { date, meal } = diaryRouteParams(params);
 	return (
 		<AssistanceScreen
@@ -24,6 +25,7 @@ export default function NutritionAssistanceRoute() {
 			draftId={draftId}
 			fromFoodBrowser={from === "food"}
 			resume={resume}
+			typed={typed === "1"}
 		/>
 	);
 }

@@ -70,6 +70,7 @@ export {
 } from "./nutrition/servings";
 export * from "./nutrition/snapshot";
 export * from "./nutrition/snapshot-rescale";
+export * from "./nutrition/typed-text";
 export type {
 	ShippedFood,
 	ShippedFoodGroup,

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Log food, the Diary Entry editor, Servings, or One-off Entries.
-version: 1.0.0
+version: 1.1.0
 status: current
 ---
 
@@ -11,7 +11,8 @@ A person finds a food, sets an exact amount, and logs it to a Meal Slot and day.
 Studies: [log food](../../designs/nutrition/log_final.html),
 [entry editor round 5](../../designs/entry-editor/round5.html),
 [one-off](../../designs/nutrition/one-off_final.html),
-[AI entry](../../designs/nutrition/ai-entry_final.html).
+[AI entry](../../designs/nutrition/ai-entry_final.html),
+[typed lines](../../designs/nutrition/typed-lines_final.md).
 
 ## Behavior
 
@@ -37,6 +38,14 @@ Studies: [log food](../../designs/nutrition/log_final.html),
 - **Target modes.** Adding to or replacing in a Combo, and saving a provider result
   to the library, reuse this browser with a narrow target mode ("Toevoegen" /
   "Vervangen"); + writes to the target.
+- **Typed lines.** A search with two or more parts (split on comma, "en"/"and"
+  and new lines), or one part with an explicit amount ("150 g kwark"), is read
+  on the phone: amount, unit or Serving word, and a match over Shipped and
+  Personal Foods. No AI, consent, connection, or daily limit. A tray 8 pt above
+  the field ("3 herkend · 1 niet herkend", names and ~kcal, "Controleer ›")
+  opens a local review and never logs by itself. Results above it, Open Food
+  Facts included, are for the active part only. Never in a target mode or
+  barcode linking; a plain single-food search stays a search.
 
 ### Amount editor
 
@@ -92,8 +101,9 @@ toolbar (meal/date/delete for entries; replace/remove for parts; none for one-ti
 
 - **One input.** A `formSheet` with task title and the meal + day destination menu.
   Text, camera, or photo library; the AI tells a nutrition label from a meal.
-  Replaces the strict text parser and pasted-label modes; manual estimates stay in
-  One-off. Entry points: ✨ in Log food (carries the query), Diary ⋯, and
+  Replaces the pasted-label mode; manual estimates stay in One-off. Typed text
+  that is a list is matched on the phone first and only the leftovers go to the
+  AI (see Typed lines). Entry points: ✨ in Log food (carries the query), Diary ⋯, and
   "Verwerk met hulp" on a Capture Draft (carries the note; logging removes it).
 - **Review before anything is saved.** "Wat ik zag" / "Jouw beschrijving" stays on
   top and is editable to re-run. Items are a plain table (name · amount · kcal ›)
@@ -112,6 +122,13 @@ toolbar (meal/date/delete for entries; replace/remove for parts; none for one-ti
   analyses, each allowing one candidate selection. Offline keeps the text and
   retries once connected (notes need a connection too); the limit state offers
   "Opslaan als notitie" and "Zoek zelf". Calls run server-side.
+- **Local review.** The typed-lines review is this review with no AI: no
+  consent unless a part asks for help. Recognised rows come first; an unmatched
+  part is a dashed row, "Niet herkend · wordt niet gelogd", with "Vraag hulp"
+  (one analysis of that part, needs consent and a connection) and "Kies zelf"
+  (that part last in the search). The button counts matched rows only. After
+  logging, the search keeps only the unmatched text. Offline the review works
+  on shipped and cached foods; help and logging are disabled with a reason.
 - **Units.** A matched food counts in its own base unit: an item described in
   ml uses the AI's weight estimate for a per-gram food, and per-ml foods are
   only offered for amounts described as a volume.

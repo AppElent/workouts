@@ -150,6 +150,14 @@ export const nutritionAssistanceEn = {
 	offlineTitle: "This Week overview is not on this phone yet",
 	offlineBody:
 		"Reconnect to load the seven-day overview. Missing data is unknown, not zero.",
+	typedUnmatched: "Not recognised · won't be logged",
+	typedHelp: "Ask for help",
+	typedPick: "Pick yourself",
+	typedHelpOffline: "Needs a connection",
+	typedHelping: "Looking up {part}…",
+	typedHelped: "✨ help",
+	typedLogOffline: "Logging needs a connection. Your review stays here.",
+	typedUnmatchedLabel: "{part}, not recognised, won't be logged",
 };
 
 export const nutritionAssistanceNl: typeof nutritionAssistanceEn = {
@@ -305,4 +313,12 @@ export const nutritionAssistanceNl: typeof nutritionAssistanceEn = {
 	offlineTitle: "Dit weekoverzicht staat nog niet op dit apparaat",
 	offlineBody:
 		"Maak opnieuw verbinding om het weekoverzicht te laden. Ontbrekende gegevens zijn onbekend, niet nul.",
+	typedUnmatched: "Niet herkend · wordt niet gelogd",
+	typedHelp: "Vraag hulp",
+	typedPick: "Kies zelf",
+	typedHelpOffline: "Verbinding nodig",
+	typedHelping: "{part} opzoeken…",
+	typedHelped: "✨ hulp",
+	typedLogOffline: "Loggen heeft verbinding nodig. Je controle blijft staan.",
+	typedUnmatchedLabel: "{part}, niet herkend, wordt niet gelogd",
 };

@@ -88,7 +88,7 @@ function scriptActions() {
 	}) as never);
 }
 
-const url = "/nutrition-assistance?meal=lunch&text=bread+and+a+pancake";
+const url = "/nutrition-assistance?meal=lunch&text=bread+with+a+pancake";
 /** The diary row of the bread the help matched and logged. */
 const LOGGED_ENTRY = /^Edit entry: Wholemeal bread/;
 
@@ -99,7 +99,7 @@ beforeEach(() => {
 	scriptActions();
 	writeLocal(PREFERENCE_KEYS.nutritionAiConsent, "granted");
 	// Each test analyses this text afresh; one test covers the cached answer.
-	forgetReview("test-user", "bread and a pancake", "en");
+	forgetReview("test-user", "bread with a pancake", "en");
 	// The first candidate for a known food; an estimate for an unknown one.
 	choose.mockImplementation(
 		async (args: { items: { candidates: { ref: string }[] }[] }) =>
@@ -144,7 +144,7 @@ describe("Hulp bij invoeren", () => {
 
 		expect(await screen.findByText("Bread and a pancake")).toBeTruthy();
 		expect(describeMeal).toHaveBeenCalledWith(
-			expect.objectContaining({ text: "bread and a pancake", locale: "en" }),
+			expect.objectContaining({ text: "bread with a pancake", locale: "en" }),
 		);
 		expect(choose).toHaveBeenCalledTimes(1);
 		expect(
@@ -189,7 +189,7 @@ describe("Hulp bij invoeren", () => {
 		await renderApp(url);
 		await fireEvent.press(await screen.findByText("Analyse"));
 		expect(await screen.findByText("No food recognised")).toBeTruthy();
-		expect(screen.getByDisplayValue("bread and a pancake")).toBeTruthy();
+		expect(screen.getByDisplayValue("bread with a pancake")).toBeTruthy();
 	});
 
 	it("shows the AI's own reason when it cannot log the text", async () => {
@@ -583,5 +583,151 @@ describe("Hulp bij invoeren", () => {
 		expect(await screen.findByText("No connection")).toBeTruthy();
 		expect(describeMeal).not.toHaveBeenCalled();
 		if (previous) connection.mockImplementation(previous);
+	});
+
+	describe("typed lines (APP-626)", () => {
+		const pie = {
+			...pancake,
+			name: "Zzz pie",
+			amountLabel: "1 slice",
+			kind: "ingredient",
+			components: [],
+			estimate: null,
+		};
+
+		it("matches on the phone first and sends only the leftovers", async () => {
+			describeMeal.mockResolvedValue({
+				kind: "meal",
+				seen: "A pie",
+				title: "Pie",
+				sources: [],
+				question: null,
+				items: [pie],
+			});
+			await renderApp(
+				"/nutrition-assistance?meal=lunch&text=2+eggs%2C+zzz+pie",
+			);
+			await fireEvent.press(await screen.findByText("Analyse"));
+			expect(await screen.findByText("Zzz pie")).toBeTruthy();
+			expect(screen.getByText("Egg (raw)")).toBeTruthy();
+			expect(describeMeal).toHaveBeenCalledTimes(1);
+			expect(describeMeal).toHaveBeenCalledWith(
+				expect.objectContaining({ text: "zzz pie" }),
+			);
+			expect(screen.getByText("Log 2 items")).toBeTruthy();
+		});
+
+		it("keeps what it recognised when the leftovers are not food", async () => {
+			forgetReview("test-user", "2 eggs, asdf", "en");
+			describeMeal.mockResolvedValue({ kind: "no_food", seen: "?", items: [] });
+			await renderApp("/nutrition-assistance?meal=lunch&text=2+eggs%2C+asdf");
+			await fireEvent.press(await screen.findByText("Analyse"));
+			expect(await screen.findByText("Egg (raw)")).toBeTruthy();
+			expect(screen.getByText("Not recognised · won't be logged")).toBeTruthy();
+			expect(screen.getByText("Log 1 item")).toBeTruthy();
+		});
+
+		it("sends only the leftovers with a correction, also after a cached answer", async () => {
+			forgetReview("test-user", "2 eggs, zzz pie", "en");
+			describeMeal.mockResolvedValue({
+				kind: "meal",
+				seen: "A pie",
+				title: "Pie",
+				sources: [],
+				question: null,
+				items: [pie],
+			});
+			await renderApp(
+				"/nutrition-assistance?meal=lunch&text=2+eggs%2C+zzz+pie",
+			);
+			await fireEvent.press(await screen.findByText("Analyse"));
+			await fireEvent.press(await screen.findByText("Change"));
+			describeMeal.mockClear();
+			await fireEvent.press(await screen.findByText("Analyse"));
+			expect(await screen.findByText("Zzz pie")).toBeTruthy();
+			expect(describeMeal).not.toHaveBeenCalled();
+			const field = await screen.findByLabelText("Adjust… e.g. “no onion”");
+			await fireEvent.changeText(field, "a big slice");
+			await fireEvent.press(screen.getByLabelText("Send adjustment"));
+			await waitFor(() =>
+				expect(describeMeal).toHaveBeenLastCalledWith(
+					expect.objectContaining({ text: "zzz pie" }),
+				),
+			);
+			expect(await screen.findAllByText("Egg (raw)")).toHaveLength(1);
+		});
+
+		it("needs no AI when every part is recognised", async () => {
+			await renderApp(
+				"/nutrition-assistance?meal=lunch&text=2+eggs%2C+1+apple",
+			);
+			await fireEvent.press(await screen.findByText("Analyse"));
+			expect(await screen.findByText("Egg (raw)")).toBeTruthy();
+			expect(screen.getByText("Log 2 items")).toBeTruthy();
+			expect(describeMeal).not.toHaveBeenCalled();
+		});
+
+		it("opens a typed review with no consent and logs matched rows only", async () => {
+			removeLocal(PREFERENCE_KEYS.nutritionAiConsent);
+			const app = await renderApp();
+			await screen.findByText("Today");
+			await testRouter.push(
+				"/nutrition-assistance?meal=lunch&typed=1&text=2+eggs%2C+zzz+pie",
+			);
+			expect(await screen.findByText("Egg (raw)")).toBeTruthy();
+			expect(screen.getByText("Not recognised · won't be logged")).toBeTruthy();
+			expect(describeMeal).not.toHaveBeenCalled();
+			await fireEvent.press(screen.getByText("Log 1 item"));
+			expect(await screen.findByText("1 item logged to Lunch")).toBeTruthy();
+			await waitFor(() => expect(app.getPathname()).toBe("/nutrition"));
+		});
+
+		it("asks help for one unmatched part only, after consent", async () => {
+			removeLocal(PREFERENCE_KEYS.nutritionAiConsent);
+			describeMeal.mockResolvedValue({
+				kind: "meal",
+				seen: "A pie",
+				title: "Pie",
+				sources: [],
+				question: null,
+				items: [pie],
+			});
+			await renderApp(
+				"/nutrition-assistance?meal=lunch&typed=1&text=2+eggs%2C+zzz+pie",
+			);
+			expect(await screen.findByText("Egg (raw)")).toBeTruthy();
+			// Help is AI, so it asks for consent first.
+			await fireEvent.press(screen.getByText("Ask for help"));
+			await fireEvent.press(await screen.findByText("Continue"));
+			expect(await screen.findByText("Zzz pie")).toBeTruthy();
+			expect(describeMeal).toHaveBeenCalledTimes(1);
+			expect(describeMeal).toHaveBeenCalledWith(
+				expect.objectContaining({ text: "zzz pie" }),
+			);
+			expect(screen.getByText("✨ help")).toBeTruthy();
+			expect(screen.getByText("Egg (raw)")).toBeTruthy();
+			expect(screen.queryByText("Not recognised · won't be logged")).toBeNull();
+			expect(screen.getByText("Log 2 items")).toBeTruthy();
+		});
+
+		it("keeps help and logging off while offline, with the review in place", async () => {
+			const connection = jest.mocked(useConvexConnectionState);
+			const previous = connection.getMockImplementation();
+			connection.mockReturnValue({ isWebSocketConnected: false } as never);
+			await renderApp(
+				"/nutrition-assistance?meal=lunch&typed=1&text=2+eggs%2C+zzz+pie",
+			);
+			expect(await screen.findByText("Egg (raw)")).toBeTruthy();
+			expect(
+				screen.getByText("Ask for help · Needs a connection"),
+			).toBeTruthy();
+			expect(
+				screen.getByText("Logging needs a connection. Your review stays here."),
+			).toBeTruthy();
+			expect(
+				screen.getByRole("button", { name: /^Log 1 item/ }),
+			).toBeDisabled();
+			if (previous) connection.mockImplementation(previous);
+		});
 	});
 });

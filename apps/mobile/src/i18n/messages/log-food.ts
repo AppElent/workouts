@@ -107,6 +107,14 @@ export const logFoodEn = {
 	replaceBarcodeBody: "{food} already has barcode {barcode}.",
 	replaceBarcodeConfirm: "Replace",
 	cancel: "Cancel",
+	typedCounts: "{recognised} recognised",
+	typedUnmatched: "{count} not recognised",
+	typedNone: "Nothing recognised",
+	typedNoneAction: "Ask for help or pick yourself",
+	typedReview: "Review",
+	typedLabel: "{counts}, about {kcal} kilocalories",
+	typedHint: "Opens the review",
+	resultsFor: "Results for “{query}”",
 };
 
 export const logFoodNl: typeof logFoodEn = {
@@ -220,4 +228,12 @@ export const logFoodNl: typeof logFoodEn = {
 	replaceBarcodeBody: "{food} heeft al barcode {barcode}.",
 	replaceBarcodeConfirm: "Vervangen",
 	cancel: "Annuleren",
+	typedCounts: "{recognised} herkend",
+	typedUnmatched: "{count} niet herkend",
+	typedNone: "Niets herkend",
+	typedNoneAction: "Vraag hulp of kies zelf",
+	typedReview: "Controleer",
+	typedLabel: "{counts}, ongeveer {kcal} kilocalorieën",
+	typedHint: "Opent controle",
+	resultsFor: "Resultaten voor ‘{query}’",
 };

@@ -42,7 +42,10 @@ import {
 	withAiTimeout,
 	worthRetrying,
 } from "../use-nutrition-ai";
-import { buildAssistanceFoodCatalog } from "./assistance-foods";
+import {
+	type AssistanceFood,
+	buildAssistanceFoodCatalog,
+} from "./assistance-foods";
 import {
 	aiSessionForText,
 	cacheReview,
@@ -50,6 +53,11 @@ import {
 	readCachedReview,
 	type SavedAiSession,
 } from "./assistance-history";
+import {
+	isTypedRow,
+	recogniseTypedText,
+	type UnmatchedPart,
+} from "./typed-recognition";
 
 export type AssistanceProblem =
 	| "noFood"
@@ -90,6 +98,10 @@ export type AssistancePhase =
 			/** A refinement failed; the previous review stays. */
 			readonly problem?: AssistanceProblem;
 			readonly detail?: string;
+			/** Typed parts nothing matched: never logged, until help or a pick. */
+			readonly unmatched?: readonly UnmatchedPart[];
+			/** "Vraag hulp" is working on this part. */
+			readonly helping?: string;
 	  }
 	| {
 			readonly kind: "label";
@@ -105,6 +117,11 @@ export function useAssistanceSession(
 	initialText: string,
 	/** A logged meal to continue: its review comes back as it was logged. */
 	resume?: SavedAiSession,
+	/**
+	 * Opened from the Log food tray (APP-626): the text was recognised on the
+	 * phone, so the review opens at once, with no AI and no consent.
+	 */
+	typed = false,
 ) {
 	const { locale } = useI18n();
 	const ai = useNutritionAi();
@@ -160,6 +177,19 @@ export function useAssistanceSession(
 	} | null>(null);
 	// A cancelled or superseded analysis must not land.
 	const run = useRef(0);
+	// Only the parts the phone did not recognise went to the AI; corrections too.
+	/** The typed parts the phone did not recognise: all the AI needs to read. */
+	const leftovers = (words: string) =>
+		recogniseTypedText(words, catalog(), locale)
+			.unmatched.map((part) => part.text)
+			.join(", ") || undefined;
+	/** Shipped and Personal Foods as one catalog, built when asked. */
+	function catalog(): readonly AssistanceFood[] {
+		return buildAssistanceFoodCatalog(
+			shippedLibrary().active,
+			personalFoods.list(),
+		);
+	}
 	/** Their saved foods at this moment: built when asked, not on each keystroke. */
 	function savedFoodsSignature() {
 		let hash = 0;
@@ -184,6 +214,13 @@ export function useAssistanceSession(
 		remember?: { text: string },
 		correction?: string,
 		sent?: readonly string[],
+		/** Rows recognised on the phone, kept above what the AI adds. */
+		local?: {
+			readonly items: readonly ReviewItem[];
+			readonly unmatched?: readonly UnmatchedPart[];
+			/** "Vraag hulp" for one part: no corrections on top, unique keys. */
+			readonly help?: boolean;
+		},
 	) {
 		const toGround = prior
 			? withOmittedRows(result.items, prior.items, prior.described, correction)
@@ -194,11 +231,7 @@ export function useAssistanceSession(
 				...described.current,
 				result: { ...result, items: toGround },
 			};
-		const grounded = groundItems(
-			toGround,
-			buildAssistanceFoodCatalog(shippedLibrary().active, personalFoods.list()),
-			locale,
-		);
+		const grounded = groundItems(toGround, catalog(), locale);
 		const carried = prior
 			? carryOver(
 					grounded,
@@ -255,11 +288,25 @@ export function useAssistanceSession(
 			})),
 			locale,
 		);
-		const items = chosen.map(
+		const analysed = chosen.map(
 			(item, index) =>
 				carried[index] ??
 				(failed ? { ...item, confidence: "low" as const } : item),
 		);
+		const items = local
+			? [
+					...local.items,
+					...analysed.map((item) =>
+						local.help
+							? {
+									...item,
+									key: `help-${run.current}-${item.key}`,
+									helped: true,
+								}
+							: item,
+					),
+				]
+			: analysed;
 		if (remember && !failed && account)
 			cacheReview(
 				account,
@@ -282,6 +329,20 @@ export function useAssistanceSession(
 			) < 1;
 		// Nothing happened: the words stay in the field to rephrase.
 		if (sent && !nothingRemoved) setFollowUps(sent);
+		if (local?.help) {
+			setPhase((p) =>
+				p.kind === "review"
+					? {
+							...p,
+							items,
+							unmatched: local.unmatched,
+							helping: undefined,
+							...(failed ? { problem: "matchFailed" as const } : {}),
+						}
+					: p,
+			);
+			return;
+		}
 		setPhase({
 			kind: "review",
 			seen: result.seen,
@@ -334,7 +395,48 @@ export function useAssistanceSession(
 			cacheable && account
 				? readCachedReview(account, text, locale, savedFoodsSignature())
 				: null;
+		// What the phone recognises needs no AI: only the rest is sent (APP-626).
+		const recognised =
+			!cached && !photo && !webSearch
+				? recogniseTypedText(text, catalog(), locale)
+				: undefined;
+		const local =
+			recognised?.list && recognised.items.length ? recognised : undefined;
+		/** What the phone recognised stays reviewable when the AI cannot help. */
+		const localReview = (
+			unmatched: readonly UnmatchedPart[],
+			problem?: AssistanceProblem,
+			detail?: string,
+		) => {
+			if (!local) return false;
+			described.current = undefined;
+			setRefining(false);
+			setFollowUps([]);
+			setTouched(false);
+			removed.current = [];
+			setLastReview(undefined);
+			setPhase({
+				kind: "review",
+				seen: text.trim(),
+				items: local.items,
+				...(unmatched.length ? { unmatched } : {}),
+				...(problem ? { problem, detail } : {}),
+			});
+			return true;
+		};
+		if (local && !local.unmatched.length) {
+			run.current += 1;
+			setMealStarts((count) => count + 1);
+			localReview([]);
+			return;
+		}
 		if (!cached && !ai.online) {
+			if (local) {
+				run.current += 1;
+				setMealStarts((count) => count + 1);
+				localReview(local.unmatched, "offline");
+				return;
+			}
 			setPhase({ kind: "input", problem: "offline" });
 			return;
 		}
@@ -361,7 +463,7 @@ export function useAssistanceSession(
 			if (photo) image = await withAiTimeout(prepareImage(photo), timeLeft());
 			const result = await withAiTimeout(
 				ai.describe({
-					text: text.trim() || undefined,
+					text: local ? leftovers(text) : text.trim() || undefined,
 					image,
 					locale,
 					webSearch: webSearch || undefined,
@@ -387,7 +489,8 @@ export function useAssistanceSession(
 				return;
 			}
 			if (result.kind !== "meal") {
-				setPhase({ kind: "input", problem: "noFood", detail: result.seen });
+				if (!localReview(local?.unmatched ?? [], "noFood", result.seen))
+					setPhase({ kind: "input", problem: "noFood", detail: result.seen });
 				return;
 			}
 			described.current = { result, image };
@@ -397,10 +500,15 @@ export function useAssistanceSession(
 				null,
 				timeLeft,
 				cacheable ? { text } : undefined,
+				undefined,
+				undefined,
+				local ? { items: local.items } : undefined,
 			);
 		} catch (error) {
-			if (live())
-				setPhase({ kind: "input", problem: nutritionAiFailure(error) });
+			if (!live()) return;
+			const problem = nutritionAiFailure(error);
+			if (!localReview(local?.unmatched ?? [], problem))
+				setPhase({ kind: "input", problem });
 		}
 	}
 
@@ -422,7 +530,10 @@ export function useAssistanceSession(
 			);
 			return;
 		}
-		const rows = phase.kind === "review" ? phase.items : [];
+		const all = phase.kind === "review" ? phase.items : [];
+		// Rows the phone recognised are not the AI's to describe again.
+		const localRows = all.filter(isTypedRow);
+		const rows = all.filter((row) => !isTypedRow(row));
 		const deadline = Date.now() + AI_TIMEOUT_MS;
 		const timeLeft = () => Math.max(0, deadline - Date.now());
 		const gone: readonly DeletedRow[] = [
@@ -446,7 +557,9 @@ export function useAssistanceSession(
 				ai.describe({
 					// A photo-only meal continued later has neither photo nor text.
 					text:
-						text.trim() || (previous.image ? undefined : previous.result.seen),
+						(localRows.length ? leftovers(text) : undefined) ??
+						(text.trim() ||
+							(previous.image ? undefined : previous.result.seen)),
 					image: previous.image,
 					locale,
 					previous: JSON.stringify({
@@ -525,6 +638,7 @@ export function useAssistanceSession(
 				undefined,
 				correction,
 				next,
+				localRows.length ? { items: localRows } : undefined,
 			);
 		} catch (error) {
 			if (live())
@@ -569,6 +683,75 @@ export function useAssistanceSession(
 		setTouched(before.touched);
 		return before.touched;
 	}
+
+	/**
+	 * "Vraag hulp" on one unmatched typed part: one analysis of that part
+	 * only. What is already recognised stays as it is.
+	 */
+	async function helpWith(key: string) {
+		if (phase.kind !== "review" || phase.helping) return;
+		const part = phase.unmatched?.find((item) => item.key === key);
+		if (!part) return;
+		if (!ai.online) {
+			setPhase((p) => (p.kind === "review" ? { ...p, problem: "offline" } : p));
+			return;
+		}
+		const current = ++run.current;
+		const live = () => run.current === current;
+		const deadline = Date.now() + AI_TIMEOUT_MS;
+		const timeLeft = () => Math.max(0, deadline - Date.now());
+		setPhase((p) =>
+			p.kind === "review"
+				? { ...p, helping: key, problem: undefined, detail: undefined }
+				: p,
+		);
+		const failed = (problem: AssistanceProblem, detail?: string) =>
+			setPhase((p) =>
+				p.kind === "review" ? { ...p, helping: undefined, problem, detail } : p,
+			);
+		try {
+			const result = await withAiTimeout(
+				ai.describe({ text: part.text, locale }),
+				timeLeft(),
+			);
+			if (!live()) return;
+			if (result.kind !== "meal" || !result.items.length) {
+				failed("noFood", result.seen);
+				return;
+			}
+			setTouched(true);
+			const rows = phase.items;
+			await review(
+				result,
+				live,
+				null,
+				timeLeft,
+				undefined,
+				undefined,
+				undefined,
+				{
+					items: rows,
+					unmatched: (phase.unmatched ?? []).filter((item) => item.key !== key),
+					help: true,
+				},
+			);
+		} catch (error) {
+			if (live()) failed(nutritionAiFailure(error));
+		}
+	}
+
+	// Recognised on the phone: the review at once, nothing sent anywhere.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once, on open
+	useEffect(() => {
+		if (!typed || resume) return;
+		const recognised = recogniseTypedText(initialText, catalog(), locale);
+		setPhase({
+			kind: "review",
+			seen: initialText.trim(),
+			items: recognised.items,
+			unmatched: recognised.unmatched,
+		});
+	}, []);
 
 	// Continuing a logged meal: its review exactly as it was logged.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once, on open
@@ -715,5 +898,16 @@ export function useAssistanceSession(
 		},
 		showItems: (seen: string, items: readonly ReviewItem[]) =>
 			setPhase({ kind: "review", seen, items }),
+		helpWith,
+		/** "Kies zelf": the part leaves this review for a search of its own. */
+		dropUnmatched: (key: string) =>
+			setPhase((p) =>
+				p.kind === "review"
+					? {
+							...p,
+							unmatched: p.unmatched?.filter((item) => item.key !== key),
+						}
+					: p,
+			),
 	};
 }

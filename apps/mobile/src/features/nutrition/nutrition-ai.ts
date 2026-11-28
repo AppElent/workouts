@@ -124,6 +124,8 @@ export type ReviewItem = {
 	readonly portionGuessed?: boolean;
 	/** The person set the values by hand: a refinement never replaces them. */
 	readonly edited?: boolean;
+	/** Matched by "Vraag hulp" on a typed part the phone did not recognise. */
+	readonly helped?: boolean;
 	/** Totals for `amount` when no food matched; always an estimate. */
 	readonly estimate?: Readonly<Record<NutrientKey, NutrientValue>>;
 };

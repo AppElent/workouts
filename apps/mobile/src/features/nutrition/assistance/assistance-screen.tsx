@@ -4,6 +4,7 @@ import {
 	type NutritionDiarySnapshot,
 	nevoAttribution,
 	roundForDisplay,
+	splitTypedText,
 } from "@foundry/core";
 import { Image } from "expo-image";
 import type { NativeStackNavigationOptions } from "expo-router";
@@ -56,6 +57,7 @@ import { NutritionChoiceMenu } from "../components/nutrition-choice-menu";
 import { NutritionDestinationMenu } from "../components/nutrition-destination-menu";
 import { requestDiaryDate } from "../diary/use-diary-date-request";
 import { useFoodAuthoringIntent } from "../food-authoring-intent";
+import { requestLogFoodQuery } from "../log-food/use-log-food-query-request";
 import { formatNutrientAmount } from "../nutrient-amount";
 import {
 	combinedNutrients,
@@ -82,6 +84,7 @@ import {
 	sessionUnchanged,
 } from "./assistance-history";
 import { AssistanceItemSheet } from "./assistance-item-sheet";
+import type { UnmatchedPart } from "./typed-recognition";
 import {
 	ANSWER_MARK,
 	type AssistanceProblem,
@@ -104,6 +107,7 @@ export function AssistanceScreen({
 	draftId,
 	fromFoodBrowser = false,
 	resume,
+	typed = false,
 }: {
 	date: string;
 	meal: MealSlot;
@@ -114,6 +118,8 @@ export function AssistanceScreen({
 	fromFoodBrowser?: boolean;
 	/** A saved session to continue; logging replaces what it logged. */
 	resume?: string;
+	/** From the Log food tray: recognised on the phone, reviewed with no AI. */
+	typed?: boolean;
 }) {
 	const { t, locale } = useI18n();
 	const copy = t.nutrition.assistance;
@@ -128,7 +134,13 @@ export function AssistanceScreen({
 	const [resumed] = useState(() =>
 		resume && account ? readAiSession(account, resume) : null,
 	);
-	const session = useAssistanceSession(initialText, resumed ?? undefined);
+	const session = useAssistanceSession(
+		initialText,
+		resumed ?? undefined,
+		typed,
+	);
+	// "Vraag hulp" before consent: the part waits for it.
+	const [consentFor, setConsentFor] = useState<string>();
 	const replacedDay = useNutritionDay(resumed?.entries[0]?.date ?? initialDate);
 	// A correction typed but not sent counts as much as one that was.
 	const [unsentCorrection, setUnsentCorrection] = useState(false);
@@ -398,8 +410,33 @@ export function AssistanceScreen({
 			}),
 			{ action: { label: t.nutrition.logFood.undo, onPress: undo } },
 		);
+		if (typed && fromFoodBrowser) leaveUnmatchedInSearch();
 		if (!combo && !leaving.current) close();
 		return true;
+	}
+
+	/** Back in Log food, the field keeps only what was not logged. */
+	function leaveUnmatchedInSearch() {
+		const unmatched = phase.kind === "review" ? (phase.unmatched ?? []) : [];
+		requestLogFoodQuery(unmatched.map((part) => part.text).join(", "));
+	}
+
+	/** "Kies zelf": that part goes last in the field, so the results are for it. */
+	function pickYourself(part: UnmatchedPart) {
+		const rest = splitTypedText(initialText).filter(
+			(text) => text !== part.text,
+		);
+		requestLogFoodQuery([...rest, part.name].join(", "));
+		leaving.current = true;
+		close();
+	}
+
+	function askHelp(part: UnmatchedPart) {
+		if (!session.ai.consented) {
+			setConsentFor(part.key);
+			return;
+		}
+		void session.helpWith(part.key);
 	}
 
 	function restoreReplaced(
@@ -487,7 +524,18 @@ export function AssistanceScreen({
 	}
 
 	let body: ReactNode;
-	if (!session.ai.consented) {
+	if (consentFor) {
+		body = (
+			<NutritionAiConsent
+				onContinue={() => {
+					session.ai.grantConsent();
+					setConsentFor(undefined);
+					void session.helpWith(consentFor);
+				}}
+				onDecline={() => setConsentFor(undefined)}
+			/>
+		);
+	} else if (!session.ai.consented && !typed) {
 		body = (
 			<NutritionAiConsent
 				onContinue={session.ai.grantConsent}
@@ -599,8 +647,13 @@ export function AssistanceScreen({
 					chosenSaveAs.current = true;
 					setSaveAs(value);
 				}}
-				onEditInput={session.edit}
+				onEditInput={typed ? undefined : session.edit}
 				onEditItem={setEditing}
+				unmatched={phase.unmatched ?? []}
+				helping={phase.helping}
+				online={session.ai.online}
+				onHelp={askHelp}
+				onPick={pickYourself}
 			/>
 		);
 	} else {
@@ -647,6 +700,8 @@ export function AssistanceScreen({
 	}
 
 	const reviewItems = phase.kind === "review" ? phase.items : [];
+	// Recognised offline: the review works, saving waits for a connection.
+	const logOffline = typed && !session.ai.online;
 	const cta =
 		saveAs === "combo"
 			? copy.makeCombo
@@ -690,7 +745,7 @@ export function AssistanceScreen({
 			>
 				{body}
 			</ScrollView>
-			{phase.kind === "review" && !makingCombo ? (
+			{phase.kind === "review" && !makingCombo && !consentFor ? (
 				<View
 					style={{
 						padding: spacing.md,
@@ -705,11 +760,18 @@ export function AssistanceScreen({
 						disabled={
 							!readyToLog(reviewItems) ||
 							session.refining ||
+							Boolean(phase.helping) ||
+							logOffline ||
 							dayPending ||
 							unsentCorrection
 						}
 						onPress={() => confirmReview(reviewItems)}
 					/>
+					{logOffline ? (
+						<AppText variant="secondary" style={{ textAlign: "center" }}>
+							{copy.typedLogOffline}
+						</AppText>
+					) : null}
 					{unsentCorrection ? (
 						<AppText variant="secondary" style={{ textAlign: "center" }}>
 							{copy.sendCorrectionFirst}
@@ -750,6 +812,7 @@ export function AssistanceScreen({
 					setEditing(undefined);
 					const rest = reviewItems.filter((item) => item.key !== removed?.key);
 					if (rest.length) session.setItems(rest);
+					else if (typed) close();
 					else session.edit();
 				}}
 			/>
@@ -1157,6 +1220,11 @@ function Review({
 	onSaveAs,
 	onEditInput,
 	onEditItem,
+	unmatched = [],
+	helping,
+	online = true,
+	onHelp,
+	onPick,
 }: {
 	seen: string;
 	photo?: string;
@@ -1174,8 +1242,16 @@ function Review({
 	onUnsentCorrection: (unsent: boolean) => void;
 	saveAs: SaveAs;
 	onSaveAs: (value: SaveAs) => void;
-	onEditInput: () => void;
+	/** Absent for a typed review: its text is in Log food's field. */
+	onEditInput?: () => void;
 	onEditItem: (item: ReviewItem) => void;
+	/** Typed parts nothing matched; never logged. */
+	unmatched?: readonly UnmatchedPart[];
+	/** The part "Vraag hulp" is working on. */
+	helping?: string;
+	online?: boolean;
+	onHelp?: (part: UnmatchedPart) => void;
+	onPick?: (part: UnmatchedPart) => void;
 }) {
 	const { t, locale } = useI18n();
 	const copy = t.nutrition.assistance;
@@ -1350,6 +1426,9 @@ function Review({
 								{preparation ? (
 									<AppText variant="caption">{preparation}</AppText>
 								) : null}
+								{item.helped ? (
+									<AppText variant="caption">{copy.typedHelped}</AppText>
+								) : null}
 								{measured ? (
 									<AppText variant="caption">{measured}</AppText>
 								) : null}
@@ -1377,6 +1456,18 @@ function Review({
 						</Pressable>
 					);
 				})}
+				{unmatched.map((part, index) => (
+					<UnmatchedRow
+						key={part.key}
+						part={part}
+						first={!items.length && index === 0}
+						helping={helping === part.key}
+						busy={Boolean(helping)}
+						online={online}
+						onHelp={() => onHelp?.(part)}
+						onPick={() => onPick?.(part)}
+					/>
+				))}
 			</FoodFormCard>
 			{estimated ? (
 				<AppText
@@ -1489,6 +1580,111 @@ function Review({
 					items.every((item) => item.food?.provenance.source === "shipped"),
 				)}
 			</AppText>
+		</View>
+	);
+}
+
+/**
+ * A typed part nothing matched (APP-626, `R-review`): a dashed ring, "Niet
+ * herkend · wordt niet gelogd", and the two ways on. It is never logged.
+ */
+function UnmatchedRow({
+	part,
+	first,
+	helping,
+	busy,
+	online,
+	onHelp,
+	onPick,
+}: {
+	part: UnmatchedPart;
+	first: boolean;
+	helping: boolean;
+	busy: boolean;
+	online: boolean;
+	onHelp: () => void;
+	onPick: () => void;
+}) {
+	const { t } = useI18n();
+	const copy = t.nutrition.assistance;
+	const colors = useTokens();
+	const action = (
+		label: string,
+		onPress: () => void,
+		disabled: boolean,
+		hint?: string,
+	) => (
+		<Pressable
+			accessibilityRole="button"
+			accessibilityLabel={label}
+			accessibilityHint={hint}
+			accessibilityState={{ disabled }}
+			disabled={disabled}
+			onPress={onPress}
+			style={{
+				minHeight: 44,
+				justifyContent: "center",
+				paddingHorizontal: spacing.md,
+				borderRadius: radius.pill,
+				backgroundColor: colors.surface2,
+				opacity: disabled ? 0.5 : 1,
+			}}
+		>
+			<AppText
+				variant="footnote"
+				style={{ color: colors.text, fontWeight: "600" }}
+			>
+				{label}
+			</AppText>
+		</Pressable>
+	);
+	return (
+		<View
+			style={{
+				gap: spacing.sm,
+				padding: spacing.md,
+				borderTopWidth: first ? 0 : 0.5,
+				borderTopColor: colors.separator,
+			}}
+		>
+			<View
+				accessible
+				accessibilityLabel={fmt(copy.typedUnmatchedLabel, { part: part.text })}
+				style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+			>
+				<View
+					style={{
+						width: 22,
+						height: 22,
+						borderRadius: 11,
+						borderWidth: 2,
+						borderStyle: "dashed",
+						borderColor: colors.warn,
+					}}
+				/>
+				<View style={{ flex: 1, gap: 2 }}>
+					<AppText variant="secondary" style={{ color: colors.text }}>
+						{part.text}
+					</AppText>
+					<AppText variant="footnote" style={{ color: colors.warn }}>
+						{helping
+							? fmt(copy.typedHelping, { part: part.name })
+							: copy.typedUnmatched}
+					</AppText>
+				</View>
+				{helping ? <ActivityIndicator /> : null}
+			</View>
+			<View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+				{action(
+					online
+						? copy.typedHelp
+						: `${copy.typedHelp} · ${copy.typedHelpOffline}`,
+					onHelp,
+					busy || !online,
+					online ? undefined : copy.typedHelpOffline,
+				)}
+				{action(copy.typedPick, onPick, busy)}
+			</View>
 		</View>
 	);
 }
