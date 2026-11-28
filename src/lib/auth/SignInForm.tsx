@@ -37,7 +37,7 @@ export function SignInForm({
 	onStartOver?: () => void;
 	/** Arrived from `/sso-callback`: carry on with its open social sign-in. */
 	resumeSocial?: boolean;
-	/** Focus the first field, e.g. after the way back from `/sso-callback`. */
+	/** Focus the first field, e.g. after the way back from `/sso-callback` or a reset. */
 	focusFirst?: boolean;
 	/** Where to land after signing in, carried to social sign-in, sign-up, and password reset. */
 	redirect?: string;

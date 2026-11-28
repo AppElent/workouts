@@ -96,6 +96,24 @@ export function startedLocked(signIn: SignIn) {
 	return signIn.secondFactorVerification?.status === "failed";
 }
 
+/**
+ * The code just tried locked this method: Clerk marks the verification failed
+ * with the last wrong code it takes, and says `verification_failed` only for
+ * tries after that, unless its rate limit answers them first.
+ */
+export function lockedBy(
+	signIn: SignIn,
+	strategy: SecondFactorStrategy,
+	error: unknown,
+) {
+	return (
+		locksMethod(error) ||
+		(!!error &&
+			signIn.secondFactorVerification?.strategy === strategy &&
+			startedLocked(signIn))
+	);
+}
+
 /** Texted and emailed codes are sent first; the other methods need nothing. */
 export function sendsCode(strategy: SecondFactorStrategy) {
 	return strategy === "phone_code" || strategy === "email_code";

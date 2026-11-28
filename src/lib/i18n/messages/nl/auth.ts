@@ -149,6 +149,7 @@ export const auth = {
 	},
 	ssoCallback: {
 		title: "Je wordt ingelogd…",
+		continue: "Doorgaan",
 	},
 	session: {
 		checking: "Je inlog wordt gecontroleerd…",

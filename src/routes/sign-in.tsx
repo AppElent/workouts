@@ -12,7 +12,7 @@ import { useMessages } from "#/lib/i18n";
 
 declare module "@tanstack/react-router" {
 	interface HistoryState {
-		/** Set by the way back from `/sso-callback`. */
+		/** Set by the ways back from `/sso-callback` and a password reset. */
 		focusSignIn?: boolean;
 	}
 }

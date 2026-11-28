@@ -358,7 +358,7 @@ describe("SecondFactorStep", () => {
 				).toBeDefined();
 			});
 
-			it("keeps an authenticator app locked after trying another method", async () => {
+			it("no longer offers a locked authenticator app from another method", async () => {
 				started("totp", "failed", missing());
 				renderStep();
 				expect(screen.getByText(LOCKED_METHOD)).toBeDefined();
@@ -368,10 +368,9 @@ describe("SecondFactorStep", () => {
 				expect(
 					await screen.findByText("Enter one of the backup codes you saved."),
 				).toBeDefined();
-				fireEvent.click(
-					screen.getByRole("button", { name: "Use your authenticator app" }),
-				);
-				expect(await screen.findByText(LOCKED_METHOD)).toBeDefined();
+				expect(
+					screen.queryByRole("button", { name: "Use your authenticator app" }),
+				).toBeNull();
 			});
 
 			it("says it in Dutch", () => {
@@ -522,9 +521,14 @@ describe("SecondFactorStep", () => {
 		).toBeDefined();
 		expect(screen.queryByRole("alert")).toBeNull();
 		enter("Code", "000000");
-		expect(
-			await screen.findByText("Too many wrong codes. Request a new one."),
-		).toBeDefined();
+		// Said once, by the prompt it reads out again.
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent).toBe(
+				"Too many wrong codes. Choose “Send a new code” below.",
+			),
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(mfa.verifyEmailCode).toHaveBeenCalledTimes(1);
 		fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
 		expect(await screen.findByText("A new code is on its way.")).toBeDefined();
 		expect(mfa.sendEmailCode).toHaveBeenCalledTimes(2);
@@ -559,12 +563,113 @@ describe("SecondFactorStep", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Use a backup code" }));
 		await screen.findByText("Enter one of the backup codes you saved.");
 		enter("Backup code", "0000");
+		// The emailed code is still a way on: its new code unlocks it.
 		await screen.findByText(locked);
+		expect(
+			screen.queryByRole("button", { name: "Use your authenticator app" }),
+		).toBeNull();
 		fireEvent.click(
-			screen.getByRole("button", { name: "Use your authenticator app" }),
+			screen.getByRole("button", { name: "Email a code to a***@b.com" }),
 		);
-		await screen.findByLabelText("Code");
-		expect(screen.getByText(locked)).toBeDefined();
+		expect(
+			await screen.findByText("We sent a 6-digit code to a***@b.com."),
+		).toBeDefined();
+		expect(
+			screen.queryByRole("button", { name: "Use a backup code" }),
+		).toBeNull();
+	});
+
+	it("only points back once every other method is locked too", async () => {
+		signIn.supportedSecondFactors = [
+			{ strategy: "backup_code" },
+			{ strategy: "totp" },
+		];
+		mfa.verifyTOTP.mockImplementation(clerkError("verification_failed"));
+		mfa.verifyBackupCode.mockImplementation(clerkError("verification_failed"));
+		renderStep();
+		enter("Code", "000000");
+		await screen.findByText(
+			"Too many wrong codes for this method. Use another method, or go back and sign in again.",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Use a backup code" }));
+		await screen.findByText("Enter one of the backup codes you saved.");
+		enter("Backup code", "0000");
+		expect(
+			await screen.findByText(
+				"Too many wrong codes. Go back and sign in again.",
+			),
+		).toBeDefined();
+		expect(screen.queryByText(/Use another method/)).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Use your authenticator app" }),
+		).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Back to sign in" }),
+		).toBeDefined();
+	});
+
+	it("takes the wrong code that locks a method for the lock", async () => {
+		signIn.supportedSecondFactors = [{ strategy: "totp" }];
+		// As Clerk answers the last wrong code it takes, and a quick retry.
+		mfa.verifyTOTP
+			.mockImplementationOnce(async () => {
+				signIn.secondFactorVerification = {
+					strategy: "totp",
+					status: "failed",
+					expireAt: null,
+				};
+				return clerkError("form_code_incorrect")();
+			})
+			.mockImplementation(clerkError("too_many_requests"));
+		renderStep();
+		enter("Code", "000000");
+		expect(
+			await screen.findByText(
+				"Too many wrong codes. Go back and sign in again.",
+			),
+		).toBeDefined();
+		expect(screen.queryByRole("alert")).toBeNull();
+		enter("Code", "111111");
+		expect(mfa.verifyTOTP).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("keeps a wrong code that leaves the method open a wrong code", async () => {
+		signIn.supportedSecondFactors = [{ strategy: "totp" }];
+		mfa.verifyTOTP.mockImplementation(async () => {
+			signIn.secondFactorVerification = {
+				strategy: "totp",
+				status: "unverified",
+				expireAt: null,
+			};
+			return clerkError("form_code_incorrect", "Incorrect code")();
+		});
+		renderStep();
+		enter("Code", "000000");
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"That code is incorrect.",
+		);
+	});
+
+	it("does not try a locked method again, where Clerk would say to wait", async () => {
+		signIn.supportedSecondFactors = [{ strategy: "totp" }];
+		mfa.verifyTOTP
+			.mockImplementationOnce(clerkError("verification_failed"))
+			.mockImplementation(clerkError("too_many_requests"));
+		renderStep();
+		enter("Code", "000000");
+		await screen.findByText("Too many wrong codes. Go back and sign in again.");
+		enter("Code", "111111");
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent).toBe(
+				"Too many wrong codes. Go back and sign in again.",
+			),
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(
+			screen.queryByText("Too many attempts. Wait a moment and try again."),
+		).toBeNull();
+		expect(mfa.verifyTOTP).toHaveBeenCalledTimes(1);
 	});
 
 	it.each([
@@ -586,7 +691,11 @@ describe("SecondFactorStep", () => {
 			submit();
 			await screen.findByText(message);
 			submit();
-			expect((await screen.findByRole("alert")).textContent).toBe(message);
+			await vi.waitFor(() =>
+				expect(document.activeElement?.textContent).toBe(message),
+			);
+			expect(screen.queryByRole("alert")).toBeNull();
+			expect(mfa.verifyTOTP).toHaveBeenCalledTimes(1);
 		},
 	);
 
@@ -602,9 +711,11 @@ describe("SecondFactorStep", () => {
 				"The code we sent to your email has expired. Choose “Send a new code” below.",
 			),
 		).toBeDefined();
-		expect(screen.getByRole("alert").textContent).toBe(
-			"That code has expired. Request a new one.",
-		);
+		// Said once: the prompt is already announced.
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(
+			screen.queryByText("That code has expired. Request a new one."),
+		).toBeNull();
 	});
 
 	it("announces a prompt that changes in place, not one a switch brings", async () => {
