@@ -178,7 +178,11 @@ export function useAssistanceSession(
 	// A cancelled or superseded analysis must not land.
 	const run = useRef(0);
 	// Only the parts the phone did not recognise went to the AI; corrections too.
-	const leftovers = useRef<string | undefined>(undefined);
+	/** The typed parts the phone did not recognise: all the AI needs to read. */
+	const leftovers = (words: string) =>
+		recogniseTypedText(words, catalog(), locale)
+			.unmatched.map((part) => part.text)
+			.join(", ") || undefined;
 	/** Shipped and Personal Foods as one catalog, built when asked. */
 	function catalog(): readonly AssistanceFood[] {
 		return buildAssistanceFoodCatalog(
@@ -398,22 +402,41 @@ export function useAssistanceSession(
 				: undefined;
 		const local =
 			recognised?.list && recognised.items.length ? recognised : undefined;
-		leftovers.current = local
-			? local.unmatched.map((part) => part.text).join(", ")
-			: undefined;
-		if (local && !local.unmatched.length) {
-			run.current += 1;
+		/** What the phone recognised stays reviewable when the AI cannot help. */
+		const localReview = (
+			unmatched: readonly UnmatchedPart[],
+			problem?: AssistanceProblem,
+			detail?: string,
+		) => {
+			if (!local) return false;
 			described.current = undefined;
 			setRefining(false);
 			setFollowUps([]);
-			setMealStarts((count) => count + 1);
 			setTouched(false);
 			removed.current = [];
 			setLastReview(undefined);
-			setPhase({ kind: "review", seen: text.trim(), items: local.items });
+			setPhase({
+				kind: "review",
+				seen: text.trim(),
+				items: local.items,
+				...(unmatched.length ? { unmatched } : {}),
+				...(problem ? { problem, detail } : {}),
+			});
+			return true;
+		};
+		if (local && !local.unmatched.length) {
+			run.current += 1;
+			setMealStarts((count) => count + 1);
+			localReview([]);
 			return;
 		}
 		if (!cached && !ai.online) {
+			if (local) {
+				run.current += 1;
+				setMealStarts((count) => count + 1);
+				localReview(local.unmatched, "offline");
+				return;
+			}
 			setPhase({ kind: "input", problem: "offline" });
 			return;
 		}
@@ -440,7 +463,7 @@ export function useAssistanceSession(
 			if (photo) image = await withAiTimeout(prepareImage(photo), timeLeft());
 			const result = await withAiTimeout(
 				ai.describe({
-					text: leftovers.current ?? (text.trim() || undefined),
+					text: local ? leftovers(text) : text.trim() || undefined,
 					image,
 					locale,
 					webSearch: webSearch || undefined,
@@ -466,7 +489,8 @@ export function useAssistanceSession(
 				return;
 			}
 			if (result.kind !== "meal") {
-				setPhase({ kind: "input", problem: "noFood", detail: result.seen });
+				if (!localReview(local?.unmatched ?? [], "noFood", result.seen))
+					setPhase({ kind: "input", problem: "noFood", detail: result.seen });
 				return;
 			}
 			described.current = { result, image };
@@ -481,8 +505,10 @@ export function useAssistanceSession(
 				local ? { items: local.items } : undefined,
 			);
 		} catch (error) {
-			if (live())
-				setPhase({ kind: "input", problem: nutritionAiFailure(error) });
+			if (!live()) return;
+			const problem = nutritionAiFailure(error);
+			if (!localReview(local?.unmatched ?? [], problem))
+				setPhase({ kind: "input", problem });
 		}
 	}
 
@@ -531,7 +557,7 @@ export function useAssistanceSession(
 				ai.describe({
 					// A photo-only meal continued later has neither photo nor text.
 					text:
-						(localRows.length ? leftovers.current : undefined) ??
+						(localRows.length ? leftovers(text) : undefined) ??
 						(text.trim() ||
 							(previous.image ? undefined : previous.result.seen)),
 					image: previous.image,

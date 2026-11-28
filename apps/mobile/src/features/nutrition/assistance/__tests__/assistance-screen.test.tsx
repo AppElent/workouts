@@ -586,12 +586,22 @@ describe("Hulp bij invoeren", () => {
 	});
 
 	describe("typed lines (APP-626)", () => {
-		const pie: Item = { ...pancake, name: "Zzz pie", amountLabel: "1 slice" };
+		const pie = {
+			...pancake,
+			name: "Zzz pie",
+			amountLabel: "1 slice",
+			kind: "ingredient",
+			components: [],
+			estimate: null,
+		};
 
 		it("matches on the phone first and sends only the leftovers", async () => {
 			describeMeal.mockResolvedValue({
 				kind: "meal",
 				seen: "A pie",
+				title: "Pie",
+				sources: [],
+				question: null,
 				items: [pie],
 			});
 			await renderApp(
@@ -605,6 +615,46 @@ describe("Hulp bij invoeren", () => {
 				expect.objectContaining({ text: "zzz pie" }),
 			);
 			expect(screen.getByText("Log 2 items")).toBeTruthy();
+		});
+
+		it("keeps what it recognised when the leftovers are not food", async () => {
+			forgetReview("test-user", "2 eggs, asdf", "en");
+			describeMeal.mockResolvedValue({ kind: "no_food", seen: "?", items: [] });
+			await renderApp("/nutrition-assistance?meal=lunch&text=2+eggs%2C+asdf");
+			await fireEvent.press(await screen.findByText("Analyse"));
+			expect(await screen.findByText("Egg (raw)")).toBeTruthy();
+			expect(screen.getByText("Not recognised · won't be logged")).toBeTruthy();
+			expect(screen.getByText("Log 1 item")).toBeTruthy();
+		});
+
+		it("sends only the leftovers with a correction, also after a cached answer", async () => {
+			forgetReview("test-user", "2 eggs, zzz pie", "en");
+			describeMeal.mockResolvedValue({
+				kind: "meal",
+				seen: "A pie",
+				title: "Pie",
+				sources: [],
+				question: null,
+				items: [pie],
+			});
+			await renderApp(
+				"/nutrition-assistance?meal=lunch&text=2+eggs%2C+zzz+pie",
+			);
+			await fireEvent.press(await screen.findByText("Analyse"));
+			await fireEvent.press(await screen.findByText("Change"));
+			describeMeal.mockClear();
+			await fireEvent.press(await screen.findByText("Analyse"));
+			expect(await screen.findByText("Zzz pie")).toBeTruthy();
+			expect(describeMeal).not.toHaveBeenCalled();
+			const field = await screen.findByLabelText("Adjust… e.g. “no onion”");
+			await fireEvent.changeText(field, "a big slice");
+			await fireEvent.press(screen.getByLabelText("Send adjustment"));
+			await waitFor(() =>
+				expect(describeMeal).toHaveBeenLastCalledWith(
+					expect.objectContaining({ text: "zzz pie" }),
+				),
+			);
+			expect(await screen.findAllByText("Egg (raw)")).toHaveLength(1);
 		});
 
 		it("needs no AI when every part is recognised", async () => {
@@ -637,6 +687,9 @@ describe("Hulp bij invoeren", () => {
 			describeMeal.mockResolvedValue({
 				kind: "meal",
 				seen: "A pie",
+				title: "Pie",
+				sources: [],
+				question: null,
 				items: [pie],
 			});
 			await renderApp(

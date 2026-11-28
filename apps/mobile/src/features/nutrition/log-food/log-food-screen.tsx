@@ -278,8 +278,6 @@ export function LogFoodScreen({
 	const searchInputRef = useRef<TextInputInstance>(null);
 	const seedQuery = initialQuery ?? browserTarget?.initialQuery;
 	const [query, setQuery] = useState(seedQuery ?? "");
-	// A typed list searches its active part only (APP-626).
-	const searchQuery = browserTarget ? query : typedSearchQuery(query);
 	const [trayHeight, setTrayHeight] = useState(0);
 	const [dragging, setDragging] = useState(false);
 	// Read once per mount: a browser whose "Vandaag" target moves under the
@@ -359,6 +357,9 @@ export function LogFoodScreen({
 	const [barcodeStatus, setBarcodeStatus] = useState<string>();
 	const [unknownBarcode, setUnknownBarcode] = useState<string>();
 	const [linkingBarcode, setLinkingBarcode] = useState<string>();
+	// A typed list searches its active part only (APP-626).
+	const searchQuery =
+		browserTarget || linkingBarcode ? query : typedSearchQuery(query);
 	const [reviewingImport, setReviewingImport] = useState<PersonalFoodDraft>();
 	useCaptureDraftResolution(drafts, draftId);
 	// The native search bar owns its text; seed it with a note being resolved.

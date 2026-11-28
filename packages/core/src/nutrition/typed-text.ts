@@ -315,13 +315,14 @@ function endsWithLabelWord(name: string): boolean {
 const DECIMAL = "\u0000";
 
 /**
- * The typed text in parts: commas, semicolons, new lines, "+", and "en" or
- * "and" between words. A comma between two digits is a decimal comma.
+ * The typed text in parts: commas, semicolons, new lines, and "en", "and"
+ * or "&" between words. Never "+": it is part of names like "Kaas 48+".
+ * A comma between two digits is a decimal comma.
  */
 export function splitTypedText(text: string): string[] {
 	return text
 		.replace(/(\d),(\d)/g, `$1${DECIMAL}$2`)
-		.split(/[,;\n+]|\s+(?:en|and|&)\s+/i)
+		.split(/[,;\n]|\s+(?:en|and|&)\s+/i)
 		.map((part) => part.replaceAll(DECIMAL, ",").replace(/\s+/g, " ").trim())
 		.filter(Boolean);
 }

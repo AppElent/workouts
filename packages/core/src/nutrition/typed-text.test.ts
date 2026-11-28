@@ -71,9 +71,14 @@ describe("parseTypedPart", () => {
 });
 
 describe("splitTypedText", () => {
-	test("splits on commas, en, and, new lines and plus", () => {
+	test("keeps a + in a name: Goudse kaas 48+ is one food to search", () => {
+		expect(splitTypedText("Goudse kaas 48+")).toEqual(["Goudse kaas 48+"]);
+		expect(isTypedList(parseTypedText("Goudse kaas 48+"))).toBe(false);
+	});
+
+	test("splits on commas, en, and and new lines", () => {
 		expect(
-			splitTypedText("2 eieren, 150 g kwark en een appel\nkoffie + melk"),
+			splitTypedText("2 eieren, 150 g kwark en een appel\nkoffie & melk"),
 		).toEqual(["2 eieren", "150 g kwark", "een appel", "koffie", "melk"]);
 		expect(splitTypedText("eggs and toast; tea")).toEqual([
 			"eggs",
