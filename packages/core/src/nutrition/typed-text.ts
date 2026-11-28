@@ -349,7 +349,7 @@ export function isTypedList(parts: readonly TypedPart[]): boolean {
 export function activeTypedName(text: string): string {
 	const parts = splitTypedText(text);
 	// A trailing separator starts a new, still empty part.
-	if (/(?:[,;\n+]|\s(?:en|and|&))\s*$/i.test(text)) return "";
+	if (/(?:[,;\n]|\s(?:en|and|&))\s*$/i.test(text)) return "";
 	const last = parts.at(-1);
 	return last ? parseTypedPart(last).name : "";
 }

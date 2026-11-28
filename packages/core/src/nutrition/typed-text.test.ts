@@ -74,6 +74,9 @@ describe("splitTypedText", () => {
 	test("keeps a + in a name: Goudse kaas 48+ is one food to search", () => {
 		expect(splitTypedText("Goudse kaas 48+")).toEqual(["Goudse kaas 48+"]);
 		expect(isTypedList(parseTypedText("Goudse kaas 48+"))).toBe(false);
+		expect(activeTypedName("2 eieren, goudse kaas 48+")).toBe(
+			"goudse kaas 48+",
+		);
 	});
 
 	test("splits on commas, en, and and new lines", () => {
