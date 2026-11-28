@@ -718,6 +718,25 @@ describe("SecondFactorStep", () => {
 		).toBeNull();
 	});
 
+	it("reads the expired prompt out again on another try", async () => {
+		signIn.supportedSecondFactors = [{ strategy: "email_code" }];
+		mfa.verifyEmailCode.mockImplementation(clerkError("verification_expired"));
+		renderStep();
+		await vi.waitFor(() => expect(mfa.sendEmailCode).toHaveBeenCalledTimes(1));
+		await screen.findByRole("button", { name: "Verify" });
+		const expired =
+			"The code we sent to your email has expired. Choose “Send a new code” below.";
+		enter("Code", "000000");
+		await screen.findByText(expired);
+		expect(document.activeElement).toBe(screen.getByLabelText("Code"));
+		await screen.findByRole("button", { name: "Verify" });
+		enter("Code", "000000");
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent).toBe(expired),
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
 	it("announces a prompt that changes in place, not one a switch brings", async () => {
 		signIn.supportedSecondFactors = ALL;
 		mfa.verifyTOTP.mockImplementation(clerkError("verification_failed"));

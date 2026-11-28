@@ -191,8 +191,10 @@ export function SecondFactorStep({
 					return false;
 				}
 				// The prompt says so, as it does for a lock.
+				// A prompt that already says so is read out again instead.
 				if (expiresCode(error) && sendsCode(strategy)) {
-					setCodeExpired(true);
+					if (codeExpired) promptRef.current?.focus();
+					else setCodeExpired(true);
 					return false;
 				}
 				if (error) throw error;

@@ -99,7 +99,9 @@ export function startedLocked(signIn: SignIn) {
 /**
  * The code just tried locked this method: Clerk marks the verification failed
  * with the last wrong code it takes, and says `verification_failed` only for
- * tries after that, unless its rate limit answers them first.
+ * tries after that, unless its rate limit answers them first. Backup codes
+ * never get there on Clerk: their wrong codes only meet a rate limit that
+ * clears (seen on dev Clerk, APP-889).
  */
 export function lockedBy(
 	signIn: SignIn,
