@@ -27,7 +27,7 @@ export const INSTRUCTIONS = `Foundry is the user's personal training and nutriti
 - Dates for nutrition are the user's local calendar day (YYYY-MM-DD). Times are ISO 8601.
 - Create tools that take an idempotencyKey need a fresh UUID per intended write; reuse it only to retry that same write.
 - Foundry's skills cover planning and logging trainings, logging food, and reviewing progress; load the matching one first.
-- Confirm with the user before logging anything they did not clearly ask for, unless the client asks them for you. Agents cannot delete data; deletions happen in the app.`;
+- Confirm with the user before logging anything they did not clearly ask for, and confirm values you inferred (portions, nutrients, loads) before you save them, unless the client asks the user for you. Agents cannot delete data; deletions happen in the app.`;
 
 export async function createFoundryMcpServer(
 	context: ToolContext,

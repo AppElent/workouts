@@ -382,6 +382,31 @@ describe("Foundry MCP elicitation", () => {
 		);
 	});
 
+	it("refuses an unknown servingIndex before asking", async () => {
+		const { backend, calls } = fakeBackend();
+		const reply = await send<CallResult>(
+			modern(
+				"tools/call",
+				{
+					name: "log_food",
+					arguments: {
+						idempotencyKey: "food-key-3",
+						date: "2026-11-10",
+						meal: "breakfast",
+						foodId: "shipped:banana",
+						servingIndex: 99,
+						quantity: 2,
+					},
+				},
+				ELICIT,
+			),
+			backend,
+		);
+		expect(reply.result?.inputRequests).toBeUndefined();
+		expect(reply.result?.isError).toBe(true);
+		expect(writes(calls)).toHaveLength(0);
+	});
+
 	it("shows the estimates in the log_custom_food question", async () => {
 		const reply = await send<CallResult>(
 			modern(
@@ -396,13 +421,15 @@ describe("Foundry MCP elicitation", () => {
 						portion: "1 bowl",
 						energyKcal: 450,
 						proteinG: 25,
+						fibreG: 0,
+						saltG: 3.5,
 					},
 				},
 				ELICIT,
 			),
 		);
 		expect(reply.result?.inputRequests?.confirm?.params.message).toBe(
-			"Log Pho (1 bowl: 450 kcal, 25 g protein) for lunch on 2026-11-10? These are estimates.",
+			"Log Pho (1 bowl: 450 kcal, 25 g protein, 0 g fibre, 3.5 g salt) for lunch on 2026-11-10? These are estimates.",
 		);
 	});
 

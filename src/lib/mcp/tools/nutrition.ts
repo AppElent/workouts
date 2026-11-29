@@ -261,8 +261,11 @@ export const nutritionTools = [
 		async confirm({ date, meal, foodId, servingIndex, quantity }, { backend }) {
 			const source = await libraryFood(backend, foodId);
 			const serving = libraryServings(source)[servingIndex];
-			const amount = serving ? `${quantity} × ${serving.label.en}` : quantity;
-			return `Log ${source.food.name.en}, ${amount}, for ${meal} on ${date}?`;
+			if (!serving)
+				throw new ToolInputError(
+					"Unknown servingIndex. Use one from search_foods.",
+				);
+			return `Log ${source.food.name.en}, ${quantity} × ${serving.label.en}, for ${meal} on ${date}?`;
 		},
 		async run(
 			{ idempotencyKey, date, meal, foodId, servingIndex, quantity },
@@ -311,6 +314,12 @@ export const nutritionTools = [
 				input.proteinG === undefined ? "" : `${input.proteinG} g protein`,
 				input.carbsG === undefined ? "" : `${input.carbsG} g carbs`,
 				input.fatG === undefined ? "" : `${input.fatG} g fat`,
+				input.saturatedFatG === undefined
+					? ""
+					: `${input.saturatedFatG} g saturated fat`,
+				input.fibreG === undefined ? "" : `${input.fibreG} g fibre`,
+				input.sugarsG === undefined ? "" : `${input.sugarsG} g sugars`,
+				input.saltG === undefined ? "" : `${input.saltG} g salt`,
 			].filter(Boolean);
 			const figures = [`${input.energyKcal} kcal`, ...macros].join(", ");
 			return `Log ${input.name} (${input.portion}: ${figures}) for ${input.meal} on ${input.date}? These are estimates.`;
