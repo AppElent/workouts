@@ -138,12 +138,12 @@ export const auth = {
 		unsupported:
 			"Deze aanmelding kan hier niet worden afgerond. Begin opnieuw om je op een andere manier aan te melden.",
 		protectIntro:
-			"We moeten controleren dat er een persoon een account aanmaakt. De controle opent in een venster.",
+			"We moeten controleren of je een mens bent. De controle opent in een venster.",
 		protectStart: "Controle starten",
 		protectFailed:
 			"De controle is niet gelukt. Probeer het opnieuw, of begin opnieuw om je op een andere manier aan te melden.",
 		legalConsent:
-			"Voor aanmelden moet je nu voorwaarden accepteren die Foundry nog niet kan tonen. Probeer het later opnieuw, of log in als je al een account hebt.",
+			"Om een account aan te maken, moet je voorwaarden accepteren die Foundry nog niet kan tonen. Probeer het later opnieuw, of log in als je al een account hebt.",
 		startOver: "Opnieuw beginnen",
 	},
 	forgotPassword: {

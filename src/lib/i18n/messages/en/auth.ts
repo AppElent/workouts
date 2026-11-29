@@ -140,7 +140,7 @@ export const auth = {
 		protectFailed:
 			"The check didn't pass. Try it again, or start over to sign up another way.",
 		legalConsent:
-			"Signing up now asks you to accept terms that Foundry can't show yet. Try again later, or sign in if you already have an account.",
+			"Signing up needs you to accept terms that Foundry can't show yet. Try again later, or sign in if you already have an account.",
 		startOver: "Start over",
 	},
 	forgotPassword: {

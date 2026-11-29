@@ -54,10 +54,12 @@ its challenge in a dialog of its own, so the web sign-up forms mount no
 `clerk-captcha` element, and `/sso-callback` must stay on `HandleSSOCallback`,
 which shows the challenge for a social sign-up. A failed challenge reads as
 `botCheckFailed`. A social sign-up that reaches `SignUpContinueStep` with the
-check still pending (`protect_check`) gets a button that runs Clerk's dialog
-again (APP-736). `signUpProtectCheckUrl` is not set: only Clerk's legacy
-`handleRedirectCallback` and web3 sign-ups read it, and Foundry uses neither. Native mobile sign-ups go through the Native API and are not
-challenged. Clerk cannot switch an instance back to the legacy mode.
+check still pending (`protect_check`), because the callback's check did not
+run or did not finish, gets a button that runs Clerk's dialog again (APP-736).
+That uses Clerk's `__internal_resolvePendingProtectCheck`, so re-check it on a
+Clerk upgrade. `signUpProtectCheckUrl` is not set: only Clerk's legacy
+`handleRedirectCallback` and web3 sign-ups read it, and Foundry uses neither.
+Native mobile sign-ups go through the Native API and are not challenged. Clerk cannot switch an instance back to the legacy mode.
 
 Email-code sign-in ("Email me a sign-in code") needs **Email verification code**
 enabled as a sign-in option under **User & authentication → Email**; it is on

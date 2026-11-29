@@ -236,7 +236,7 @@ describe("sign-up continue step", () => {
 			["en", /accept terms that Foundry can't show yet/, "Start over"],
 			[
 				"nl",
-				/voorwaarden accepteren die Foundry nog niet kan tonen/,
+				/Om een account aan te maken, moet je voorwaarden accepteren/,
 				"Opnieuw beginnen",
 			],
 		] as const)(
@@ -276,15 +276,16 @@ describe("sign-up continue step", () => {
 			expect(update.current).not.toHaveBeenCalled();
 		});
 
-		it("shows for `protect_check` alone, without the resource", async () => {
+		it("says it cannot finish for `protect_check` without the challenge", async () => {
+			// Clerk has no dialog to show without the challenge itself.
 			socialAttempt({ missingFields: ["protect_check"] });
 			await visit(RESUME);
-			expect(
-				screen.getByRole("button", { name: "Start the check" }),
-			).toBeDefined();
-			expect(screen.queryByRole("alert")?.textContent ?? "").not.toMatch(
-				/can't be finished/,
+			expect(screen.getByRole("alert").textContent).toMatch(
+				/can't be finished here/,
 			);
+			expect(
+				screen.queryByRole("button", { name: "Start the check" }),
+			).toBeNull();
 		});
 
 		it("finishes when the check was all that was left", async () => {
@@ -304,6 +305,18 @@ describe("sign-up continue step", () => {
 			expect(finalize).toHaveBeenCalledTimes(1);
 		});
 
+		it("keeps Start over open while Clerk's dialog is up", async () => {
+			socialAttempt(pending);
+			clerk.__internal_resolvePendingProtectCheck = vi.fn(
+				() => new Promise<void>(() => {}),
+			);
+			await visit(RESUME);
+			await click("Start the check");
+			await click("Start over");
+			expect(reset).toHaveBeenCalledTimes(1);
+			expect(inputLabels()).toEqual(["Email"]);
+		});
+
 		it.each([
 			[
 				"fails or is closed",
@@ -314,9 +327,10 @@ describe("sign-up continue step", () => {
 				},
 			],
 			[
-				"cannot show in this Clerk build",
+				"ends without passing",
+				// Clerk resolves quietly when it could not show its dialog.
 				() => {
-					clerk.__internal_resolvePendingProtectCheck = undefined;
+					clerk.__internal_resolvePendingProtectCheck = vi.fn(async () => {});
 				},
 			],
 		])("offers it again when the check %s", async (_, setUp) => {

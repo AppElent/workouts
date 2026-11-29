@@ -59,9 +59,9 @@ export type ContinuePhase =
 export function continuePhase(signUp: SignUp): ContinuePhase {
 	if (signUp.status === "complete") return { kind: "finish" };
 	const missing: readonly string[] = signUp.missingFields;
-	if (signUp.protectCheck || missing.includes("protect_check")) {
-		return { kind: "protect" };
-	}
+	// Without the challenge Clerk cannot show its dialog: a bare
+	// `protect_check` in `missingFields` is left to `unsupported` below.
+	if (signUp.protectCheck) return { kind: "protect" };
 	if (missing.includes("legal_accepted")) return { kind: "legalConsent" };
 	if (missing.length > 0) {
 		const fields = CONTINUE_FIELDS.filter((f) => missing.includes(f));
@@ -130,14 +130,17 @@ export function verifyFieldCode(
  * Runs Clerk's Protect check for the open sign-up in Clerk's own dialog, the
  * call `HandleSSOCallback` makes on the way back from the provider. Clerk's
  * dialog submits the proof, so the attempt moves on in place. Rejects when the
- * check fails, is closed, or this Clerk build cannot show it.
+ * attempt still waits for the check afterwards: Clerk resolves without a word
+ * when it failed, was closed, or could not show at all.
  *
  * Clerk's sign-up methods run the same dialog before they return, so this is
  * only the retry for a check that did not pass there. `signUpProtectCheckUrl`
  * does not apply: only `handleRedirectCallback` and web3 sign-ups read it.
  */
-export async function runProtectCheck(clerk: Clerk): Promise<void> {
-	const resolve = clerk.__internal_resolvePendingProtectCheck;
-	if (!resolve) throw new Error("Clerk cannot show the Protect check here.");
-	await resolve("signUp");
+export async function runProtectCheck(
+	clerk: Clerk,
+	signUp: SignUp,
+): Promise<void> {
+	await clerk.__internal_resolvePendingProtectCheck?.("signUp");
+	if (signUp.protectCheck) throw new Error("The Protect check is pending.");
 }

@@ -61,6 +61,8 @@ export function SignUpContinueStep({
 	const [loading, setLoading] = useState(false);
 
 	const phase = continuePhase(signUp);
+	// Clerk's Protect dialog may close without settling, so a way out stays.
+	const linksBusy = loading && phase.kind !== "protect";
 	const verifyField = phase.kind === "verify" ? phase.field : null;
 
 	function failure(err: unknown) {
@@ -132,9 +134,9 @@ export function SignUpContinueStep({
 		if (loading) return;
 		return run(async () => {
 			try {
-				await runProtectCheck(clerk);
+				await runProtectCheck(clerk, signUp);
 			} catch {
-				// Clerk's dialog said why; the attempt still waits for the check.
+				// The attempt still waits for the check.
 				setError(copy.protectFailed);
 				return;
 			}
@@ -151,7 +153,7 @@ export function SignUpContinueStep({
 	}
 
 	async function startOver() {
-		if (loading) return;
+		if (linksBusy) return;
 		try {
 			await signUp.reset();
 		} catch {
@@ -175,7 +177,7 @@ export function SignUpContinueStep({
 			<button
 				type="button"
 				className="hover:underline disabled:opacity-60"
-				disabled={loading}
+				disabled={linksBusy}
 				onClick={startOver}
 			>
 				{copy.startOver}
