@@ -146,6 +146,8 @@ export const auth = {
 	},
 	ssoCallback: {
 		title: "Signing you in…",
+		/** Loads the page the sign-in was heading to, when it stays away. */
+		continue: "Continue",
 	},
 	session: {
 		checking: "Checking your sign-in…",

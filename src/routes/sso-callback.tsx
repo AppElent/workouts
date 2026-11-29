@@ -1,10 +1,12 @@
 import { HandleSSOCallback, useAuth } from "@clerk/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { AuthButton } from "#/lib/auth/AuthButton";
 import { AuthCard } from "#/lib/auth/AuthCard";
 import { AUTH_PATHS, safeRedirect, withRedirect } from "#/lib/auth/paths";
 import { ResumePending } from "#/lib/auth/ResumePending";
-import { useI18n } from "#/lib/i18n";
+import { useStalled } from "#/lib/auth/stall";
+import { useI18n, useMessages } from "#/lib/i18n";
 
 export const Route = createFileRoute("/sso-callback")({
 	ssr: false,
@@ -23,11 +25,16 @@ function SsoCallbackPage() {
 	const [hasLoaded, setHasLoaded] = useState(isLoaded);
 	if (isLoaded && !hasLoaded) setHasLoaded(true);
 	const activating = hasLoaded && !isLoaded;
+	// Set once the callback hands off: only that page has to load now.
+	const [leavingTo, setLeavingTo] = useState<string | null>(null);
+	// Set by the way back before Clerk loads: the callback must not start then.
+	const [cancelled, setCancelled] = useState(false);
 	const navigate = useNavigate();
 	const { auth } = messages;
 	// In-app, so `SignUpForm` still sees the open attempt's `errors`. Clerk's
 	// `decorateUrl` may hand back an absolute URL that has to load in full.
 	const go = (url: string) => {
+		setLeavingTo(url);
 		if (/^https?:/.test(url)) window.location.assign(url);
 		else navigate({ href: url, replace: true });
 	};
@@ -42,11 +49,12 @@ function SsoCallbackPage() {
 	);
 	return (
 		<AuthCard title={auth.ssoCallback.title}>
-			{activating ? (
-				// Signed in: only the redirect is left, however long that takes.
-				<p className="text-center text-sm text-text-muted" role="status">
-					{auth.wait}
-				</p>
+			{activating || leavingTo ? (
+				// Signed in, or handed off: only the next page is left. It may still
+				// get there, so no error, but a hang or a stopped load gets a way on.
+				<Leaving
+					onContinue={() => window.location.assign(leavingTo ?? afterAuth)}
+				/>
 			) : (
 				<ResumePending
 					// The callback gets its own time. Clerk swallows its errors, so one
@@ -63,6 +71,9 @@ function SsoCallbackPage() {
 							);
 							return;
 						}
+						// Before then the callback has not started, and must not while
+						// the sign-in page is still on its way.
+						setCancelled(true);
 						navigate({
 							to: "/sign-in",
 							search: { redirect },
@@ -78,15 +89,34 @@ function SsoCallbackPage() {
 			 * dialog first; one that fails it goes to `navigateToSignUp` with the
 			 * reason on `errors.global`, which `SignUpForm` shows (APP-125).
 			 */}
-			<HandleSSOCallback
-				navigateToApp={({ decorateUrl }) => go(decorateUrl(afterAuth))}
-				// A second factor or another sign-in step: `SignInForm` picks up the
-				// open attempt.
-				navigateToSignIn={() => go(signInUrl)}
-				// Missing or unverified fields: `SignUpForm` picks up the open attempt.
-				navigateToSignUp={() => go(continueSignUpUrl)}
-			/>
+			{cancelled ? null : (
+				<HandleSSOCallback
+					navigateToApp={({ decorateUrl }) => go(decorateUrl(afterAuth))}
+					// A second factor or another sign-in step: `SignInForm` picks up the
+					// open attempt.
+					navigateToSignIn={() => go(signInUrl)}
+					// Missing or unverified fields: `SignUpForm` picks up the open attempt.
+					navigateToSignUp={() => go(continueSignUpUrl)}
+				/>
+			)}
 		</AuthCard>
+	);
+}
+
+function Leaving({ onContinue }: { onContinue: () => void }) {
+	const { auth } = useMessages();
+	const stalled = useStalled();
+	return (
+		<div className="flex flex-col gap-3">
+			<p className="text-center text-sm text-text-muted" role="status">
+				{auth.wait}
+			</p>
+			{stalled ? (
+				<AuthButton type="button" onClick={onContinue}>
+					{auth.ssoCallback.continue}
+				</AuthButton>
+			) : null}
+		</div>
 	);
 }
 

@@ -47,11 +47,25 @@ const signUp: Record<string, unknown> = {
 
 /** `useSignUp().errors`: Clerk keeps errors without a field on `global`. */
 const signUpErrors: { global: unknown[] | null } = { global: null };
+/** The props of the mounted `HandleSSOCallback`, and how often it started. */
+const callback: {
+	props: null | {
+		navigateToApp: (p: { decorateUrl: (url: string) => string }) => void;
+		navigateToSignIn: () => void;
+	};
+	runs: number;
+} = { props: null, runs: 0 };
 vi.mock("@clerk/react", async () => {
-	const { useSyncExternalStore } = await import("react");
+	const { useEffect, useSyncExternalStore } = await import("react");
 	return {
-		// Like Clerk's: handles the callback only once loaded.
-		HandleSSOCallback: () => (isLoaded ? <p>Clerk callback</p> : null),
+		// Like Clerk's: handles the callback only once loaded, from an effect.
+		HandleSSOCallback: (props: NonNullable<typeof callback.props>) => {
+			callback.props = props;
+			useEffect(() => {
+				if (isLoaded) callback.runs++;
+			});
+			return isLoaded ? <p>Clerk callback</p> : null;
+		},
 		useSignIn: () => ({ signIn }),
 		useSignUp: () => ({ signUp, errors: signUpErrors }),
 		useAuth: () => ({
@@ -283,10 +297,12 @@ describe.each([
 });
 
 describe("/sso-callback while Clerk does not load", () => {
-	const callback = `/sso-callback?${REDIRECT}`;
+	const callbackUrl = `/sso-callback?${REDIRECT}`;
 
 	beforeEach(() => {
 		isLoaded = false;
+		callback.props = null;
+		callback.runs = 0;
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 	});
 	afterEach(() => {
@@ -296,7 +312,7 @@ describe("/sso-callback while Clerk does not load", () => {
 	});
 
 	it("shows the stalled error after the timeout, with a retry", async () => {
-		const router = await visit(callback);
+		const router = await visit(callbackUrl);
 		await wait(SESSION_STALL_MS - 1);
 		expect(screen.getByRole("status").textContent).toBe("Please wait…");
 		expectNoError();
@@ -309,11 +325,11 @@ describe("/sso-callback while Clerk does not load", () => {
 		vi.stubGlobal("location", { ...window.location, reload });
 		await click("Try again");
 		expect(reload).toHaveBeenCalledTimes(1);
-		expect(router.history.location.href).toBe(callback);
+		expect(router.history.location.href).toBe(callbackUrl);
 	});
 
 	it("shows it in Dutch", async () => {
-		await visit(callback, "nl");
+		await visit(callbackUrl, "nl");
 		await wait(SESSION_STALL_MS);
 		expect(screen.getByRole("alert").textContent).toBe(
 			"Dit duurt langer dan normaal",
@@ -324,7 +340,7 @@ describe("/sso-callback while Clerk does not load", () => {
 	});
 
 	it("goes back to sign-in in place, and stays there if Clerk loads late", async () => {
-		const router = await visit(callback);
+		const router = await visit(callbackUrl);
 		await wait(SESSION_STALL_MS);
 		await click("Back to sign in");
 		await wait(0);
@@ -340,11 +356,24 @@ describe("/sso-callback while Clerk does not load", () => {
 		expect(screen.getByLabelText("Email")).toBeDefined();
 	});
 
+	it("does not start the callback when Clerk loads as the way back leaves", async () => {
+		await visit(callbackUrl);
+		await wait(SESSION_STALL_MS);
+		// One batch: Clerk is there before the sign-in page has rendered.
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+			setLoaded();
+		});
+		await wait(0);
+		expect(callback.runs).toBe(0);
+		expect(document.activeElement).toBe(screen.getByLabelText("Email"));
+	});
+
 	it.each([
 		["in time", SESSION_STALL_MS - 1],
 		["after the error", SESSION_STALL_MS],
 	])("carries on when Clerk loads %s", async (_, ms) => {
-		await visit(callback);
+		await visit(callbackUrl);
 		await wait(ms);
 		await act(async () => setLoaded());
 		expect(screen.getByText("Clerk callback")).toBeDefined();
@@ -354,7 +383,7 @@ describe("/sso-callback while Clerk does not load", () => {
 	});
 
 	it("shows the stalled error for a callback that hangs or failed", async () => {
-		await visit(callback);
+		await visit(callbackUrl);
 		await wait(SESSION_STALL_MS - 1);
 		await act(async () => setLoaded());
 		await wait(SESSION_STALL_MS);
@@ -376,7 +405,7 @@ describe("/sso-callback while Clerk does not load", () => {
 		["at once", 0],
 		["from the stalled error", SESSION_STALL_MS],
 	])("shows no error while Clerk activates the session %s", async (_, ms) => {
-		await visit(callback);
+		await visit(callbackUrl);
 		await act(async () => setLoaded());
 		await wait(ms);
 		// `useAuth` reads as not loaded during `setActive`.
@@ -385,5 +414,54 @@ describe("/sso-callback while Clerk does not load", () => {
 		expect(screen.getByRole("status").textContent).toBe("Please wait…");
 		expect(screen.getByText("Signing you in…")).toBeDefined();
 		expectNoError();
+	});
+
+	it("offers a way on, but no error, when activating the session hangs", async () => {
+		await visit(callbackUrl);
+		await act(async () => setLoaded());
+		await act(async () => setLoaded(false));
+		await wait(SESSION_STALL_MS - 1);
+		expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+		await wait(1);
+		const assign = vi.fn();
+		vi.stubGlobal("location", { ...window.location, assign });
+		await click("Continue");
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/join/tok-1");
+		expect(screen.getByRole("status").textContent).toBe("Please wait…");
+		expectNoError();
+	});
+
+	it("shows no error while a page the callback sent it to loads", async () => {
+		const assign = vi.fn();
+		vi.stubGlobal("location", { ...window.location, assign });
+		await visit(callbackUrl);
+		await act(async () => setLoaded());
+		await wait(SESSION_STALL_MS - 1);
+		await act(async () =>
+			callback.props?.navigateToApp({
+				decorateUrl: () => "https://accounts.example/handoff",
+			}),
+		);
+		expect(assign).toHaveBeenCalledExactlyOnceWith(
+			"https://accounts.example/handoff",
+		);
+		await wait(SESSION_STALL_MS - 1);
+		expect(screen.getByRole("status").textContent).toBe("Please wait…");
+		expectNoError();
+		expect(
+			screen.queryByRole("button", { name: "Back to sign in" }),
+		).toBeNull();
+		await wait(1);
+		await click("Continue");
+		expect(assign).toHaveBeenLastCalledWith("https://accounts.example/handoff");
+		expectNoError();
+	});
+
+	it("says Continue in Dutch", async () => {
+		await visit(callbackUrl, "nl");
+		await act(async () => setLoaded());
+		await act(async () => setLoaded(false));
+		await wait(SESSION_STALL_MS);
+		expect(screen.getByRole("button", { name: "Doorgaan" })).toBeDefined();
 	});
 });

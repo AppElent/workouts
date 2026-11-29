@@ -10,6 +10,7 @@ import {
 	codeExpiry,
 	endsAttempt,
 	expiresCode,
+	lockedBy,
 	locksMethod,
 	type SecondFactorOption,
 	type SecondFactorStrategy,
@@ -33,9 +34,10 @@ import {
  * and sends nothing: a new code is the person's to ask for, and the prompt
  * says so when the one sent has expired, now or while the page stays open, or
  * when too many wrong codes locked the method. Each other method the account has is
- * a link below; switching to a texted or emailed one sends its code first. Too
- * many wrong codes only lock the current method, so the form stays open for a
- * new code or another method. An attempt that expired leaves only the way
+ * a link below, unless it is locked and sends no code; switching to a texted or
+ * emailed one sends its code first. Too many wrong codes only lock the current
+ * method, so the form stays open for a new code or another method; a locked
+ * method is not tried again. An attempt that expired leaves only the way
  * back. Going back drops the Clerk attempt so the next sign-in starts clean.
  */
 export function SecondFactorStep({
@@ -70,10 +72,17 @@ export function SecondFactorStep({
 		started && startedLocked(signIn) ? [started] : [],
 	);
 	const current = options.find((option) => option.strategy === strategy);
-	const others = options.filter((option) => option !== current);
+	// A locked method that sends nothing stays locked, so it is no way on; one
+	// that sends a code unlocks with the new code a switch sends.
+	const others = options.filter(
+		(option) =>
+			option !== current &&
+			(sendsCode(option.strategy) || !locked.includes(option.strategy)),
+	);
 	const methodLocked =
 		others.length > 0 ? copy.methodLocked : copy.methodLockedOnly;
 	const promptId = useId();
+	const promptRef = useRef<HTMLParagraphElement>(null);
 	const [code, setCode] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(initialNotice);
@@ -155,6 +164,15 @@ export function SecondFactorStep({
 	function submit(e: React.FormEvent) {
 		e.preventDefault();
 		if (!strategy || loading || ended) return;
+		// Clerk keeps a locked method locked however long the person waits, and
+		// answers another try with a rate limit that says to wait. The prompt
+		// says what to do: read it out again instead.
+		if (locked.includes(strategy)) {
+			setError(null);
+			setNotice(null);
+			promptRef.current?.focus();
+			return;
+		}
 		if (signIn.status !== "complete" && !code.trim()) {
 			setError(copy.codeMissing);
 			return;
@@ -167,12 +185,18 @@ export function SecondFactorStep({
 					strategy,
 					code.trim(),
 				);
-				// The prompt says so; a locked method tried again gets an error.
-				if (locksMethod(error) && !locked.includes(strategy)) {
+				// The prompt says so, and a locked method is not tried again.
+				if (lockedBy(signIn, strategy, error) && !locked.includes(strategy)) {
 					setLocked([...locked, strategy]);
 					return false;
 				}
-				if (expiresCode(error) && sendsCode(strategy)) setCodeExpired(true);
+				// The prompt says so, as it does for a lock.
+				// A prompt that already says so is read out again instead.
+				if (expiresCode(error) && sendsCode(strategy)) {
+					if (codeExpired) promptRef.current?.focus();
+					else setCodeExpired(true);
+					return false;
+				}
 				if (error) throw error;
 			}
 			if (signIn.status !== "complete") {
@@ -275,8 +299,10 @@ export function SecondFactorStep({
 			<p
 				key={`prompt-${current.strategy}`}
 				id={promptId}
+				ref={promptRef}
+				tabIndex={-1}
 				className={cn(
-					"text-sm",
+					"text-sm outline-none",
 					locked.includes(current.strategy) ? "text-danger" : "text-text-muted",
 				)}
 				aria-live="polite"
