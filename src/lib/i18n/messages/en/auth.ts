@@ -134,6 +134,13 @@ export const auth = {
 			"This sign-up took too long and can't continue. Start over to try again.",
 		unsupported:
 			"This sign-up can't be finished here. Start over to sign up another way.",
+		protectIntro:
+			"We need to check that a person is signing up. The check opens in a window.",
+		protectStart: "Start the check",
+		protectFailed:
+			"The check didn't pass. Try it again, or start over to sign up another way.",
+		legalConsent:
+			"Signing up now asks you to accept terms that Foundry can't show yet. Try again later, or sign in if you already have an account.",
 		startOver: "Start over",
 	},
 	forgotPassword: {

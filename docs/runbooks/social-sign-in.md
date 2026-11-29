@@ -53,7 +53,10 @@ only exposes the legacy `captcha_enabled` flag. ClerkJS shows
 its challenge in a dialog of its own, so the web sign-up forms mount no
 `clerk-captcha` element, and `/sso-callback` must stay on `HandleSSOCallback`,
 which shows the challenge for a social sign-up. A failed challenge reads as
-`botCheckFailed`. Native mobile sign-ups go through the Native API and are not
+`botCheckFailed`. A social sign-up that reaches `SignUpContinueStep` with the
+check still pending (`protect_check`) gets a button that runs Clerk's dialog
+again (APP-736). `signUpProtectCheckUrl` is not set: only Clerk's legacy
+`handleRedirectCallback` and web3 sign-ups read it, and Foundry uses neither. Native mobile sign-ups go through the Native API and are not
 challenged. Clerk cannot switch an instance back to the legacy mode.
 
 Email-code sign-in ("Email me a sign-in code") needs **Email verification code**
@@ -77,7 +80,9 @@ credentials); production needs them.
    do not supply (username, phone, legal acceptance) optional. A required one
    adds a step to first-time social sign-up in every app: mobile shows "Finish
    signing up on the web", and the web asks for it on `/sign-up?resume=social`
-   (`SignUpContinueStep`). Legal acceptance has no field there and blocks it.
+   (`SignUpContinueStep`). Legal acceptance has no field there: the step says
+   the sign-up can't finish yet (APP-736) until Foundry has consent wording and
+   a terms page.
 
 ### 2. Google
 

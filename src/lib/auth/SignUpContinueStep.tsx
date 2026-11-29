@@ -1,4 +1,4 @@
-import { useSignUp } from "@clerk/react";
+import { useClerk, useSignUp } from "@clerk/react";
 import { clerkErrorCode } from "@foundry/core";
 import { useEffect, useRef, useState } from "react";
 import { fmt, useI18n } from "#/lib/i18n";
@@ -13,6 +13,7 @@ import {
 	type ContinueValues,
 	continuePhase,
 	errorField,
+	runProtectCheck,
 	sendFieldCode,
 	updateSignUp,
 	verifyFieldCode,
@@ -35,7 +36,8 @@ const FIELD_PROPS = {
  * Finishes a social sign-up Clerk left at `missing_requirements`: asks only
  * for the fields Clerk reports, then for the code of an unverified email or
  * phone number. Which of the two shows follows the attempt, so whatever Clerk
- * still wants after a submit comes next. Starting over drops the attempt.
+ * still wants after a submit comes next. A Protect check that did not pass in
+ * Clerk's dialog can be run again here. Starting over drops the attempt.
  */
 export function SignUpContinueStep({
 	onSuccess,
@@ -47,6 +49,7 @@ export function SignUpContinueStep({
 	redirect?: string;
 }) {
 	const { signUp } = useSignUp();
+	const clerk = useClerk();
 	const { messages } = useI18n();
 	const { auth } = messages;
 	const copy = auth.signUpContinue;
@@ -125,6 +128,20 @@ export function SignUpContinueStep({
 		});
 	}
 
+	function protectCheck() {
+		if (loading) return;
+		return run(async () => {
+			try {
+				await runProtectCheck(clerk);
+			} catch {
+				// Clerk's dialog said why; the attempt still waits for the check.
+				setError(copy.protectFailed);
+				return;
+			}
+			await finishIfComplete();
+		});
+	}
+
 	function resend() {
 		if (!verifyField || loading) return;
 		return run(async () => {
@@ -172,10 +189,28 @@ export function SignUpContinueStep({
 		</div>
 	);
 
-	if (phase.kind === "unsupported") {
+	if (phase.kind === "unsupported" || phase.kind === "legalConsent") {
 		return (
 			<div className="flex flex-col gap-3">
-				<AuthError message={copy.unsupported} />
+				<AuthError
+					message={
+						phase.kind === "legalConsent" ? copy.legalConsent : copy.unsupported
+					}
+				/>
+				{links}
+			</div>
+		);
+	}
+
+	if (phase.kind === "protect") {
+		return (
+			<div className="flex flex-col gap-3">
+				<h2 className="text-base font-semibold text-text">{copy.title}</h2>
+				<AuthError message={error} />
+				<p className="text-sm text-text-muted">{copy.protectIntro}</p>
+				<AuthButton type="button" loading={loading} onClick={protectCheck}>
+					{copy.protectStart}
+				</AuthButton>
 				{links}
 			</div>
 		);

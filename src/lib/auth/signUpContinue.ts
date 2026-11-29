@@ -4,9 +4,10 @@
  * when the instance requires a field the provider did not give, or an email
  * address or phone number still has to be verified.
  */
-import type { useSignUp } from "@clerk/react";
+import type { useClerk, useSignUp } from "@clerk/react";
 
 export type SignUp = ReturnType<typeof useSignUp>["signUp"];
+type Clerk = ReturnType<typeof useClerk>;
 
 /** The missing fields this form can ask for, in the order it shows them. */
 const CONTINUE_FIELDS = [
@@ -39,15 +40,29 @@ export function isResumable(signUp: SignUp) {
 export type ContinuePhase =
 	| { kind: "details"; fields: ContinueField[] }
 	| { kind: "verify"; field: VerifiableField }
+	/** Clerk Protect holds the attempt until its bot check passes (APP-736). */
+	| { kind: "protect" }
+	/**
+	 * The instance asks to accept terms. Foundry has no terms to show yet, so
+	 * this only says the sign-up cannot finish (APP-736).
+	 */
+	| { kind: "legalConsent" }
 	/** Everything is in; a failed `finalize()` is retried from here. */
 	| { kind: "finish" }
 	/** Clerk wants something this form has no input for. */
 	| { kind: "unsupported" };
 
-/** What to ask next. Fields come first: a typed email then needs its code. */
+/**
+ * What to ask next. A pending Protect check comes first, as Clerk accepts
+ * nothing else until it passes; then fields, as a typed email needs its code.
+ */
 export function continuePhase(signUp: SignUp): ContinuePhase {
 	if (signUp.status === "complete") return { kind: "finish" };
 	const missing: readonly string[] = signUp.missingFields;
+	if (signUp.protectCheck || missing.includes("protect_check")) {
+		return { kind: "protect" };
+	}
+	if (missing.includes("legal_accepted")) return { kind: "legalConsent" };
 	if (missing.length > 0) {
 		const fields = CONTINUE_FIELDS.filter((f) => missing.includes(f));
 		return fields.length === missing.length
@@ -109,4 +124,20 @@ export function verifyFieldCode(
 	return field === "email_address"
 		? signUp.verifications.verifyEmailCode({ code })
 		: signUp.verifications.verifyPhoneCode({ code });
+}
+
+/**
+ * Runs Clerk's Protect check for the open sign-up in Clerk's own dialog, the
+ * call `HandleSSOCallback` makes on the way back from the provider. Clerk's
+ * dialog submits the proof, so the attempt moves on in place. Rejects when the
+ * check fails, is closed, or this Clerk build cannot show it.
+ *
+ * Clerk's sign-up methods run the same dialog before they return, so this is
+ * only the retry for a check that did not pass there. `signUpProtectCheckUrl`
+ * does not apply: only `handleRedirectCallback` and web3 sign-ups read it.
+ */
+export async function runProtectCheck(clerk: Clerk): Promise<void> {
+	const resolve = clerk.__internal_resolvePendingProtectCheck;
+	if (!resolve) throw new Error("Clerk cannot show the Protect check here.");
+	await resolve("signUp");
 }
