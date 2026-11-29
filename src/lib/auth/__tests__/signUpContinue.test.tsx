@@ -305,16 +305,25 @@ describe("sign-up continue step", () => {
 			expect(finalize).toHaveBeenCalledTimes(1);
 		});
 
-		it("keeps Start over open while Clerk's dialog is up", async () => {
+		it("starts over on a fresh page while Clerk's dialog is up", async () => {
 			socialAttempt(pending);
 			clerk.__internal_resolvePendingProtectCheck = vi.fn(
 				() => new Promise<void>(() => {}),
 			);
-			await visit(RESUME);
-			await click("Start the check");
-			await click("Start over");
-			expect(reset).toHaveBeenCalledTimes(1);
-			expect(inputLabels()).toEqual(["Email"]);
+			const assign = vi.fn();
+			vi.stubGlobal("location", { ...window.location, assign });
+			try {
+				await visit(`${RESUME}&redirect=%2Fjoin%2Ftok-1`);
+				await click("Start the check");
+				await click("Start over");
+				expect(reset).toHaveBeenCalledTimes(1);
+				// A fresh page, so Clerk's stuck dialog cannot hold the next attempt.
+				expect(assign).toHaveBeenCalledWith(
+					"/sign-up?redirect=%2Fjoin%2Ftok-1",
+				);
+			} finally {
+				vi.unstubAllGlobals();
+			}
 		});
 
 		it.each([

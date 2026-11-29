@@ -159,6 +159,12 @@ export function SignUpContinueStep({
 		} catch {
 			// The plain form starts a new attempt either way.
 		}
+		// Clerk holds every later Protect check behind an open one, so a
+		// dialog that never settled would stall the next attempt: reload.
+		if (loading) {
+			window.location.assign(withRedirect(AUTH_PATHS.signUp, redirect));
+			return;
+		}
 		onStartOver();
 	}
 
