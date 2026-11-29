@@ -69,6 +69,8 @@ describe("Foundry environment manifest", () => {
 				"PREVIEW_CLOUDFLARE_API_TOKEN",
 				"PREVIEW_CLOUDFLARE_ACCOUNT_ID",
 				"PREVIEW_EXPO_TOKEN",
+				"PREVIEW_E2E_USER_EMAIL",
+				"PREVIEW_E2E_USER_PASSWORD",
 			]),
 		);
 		const previewUrl = placements("preview").find(

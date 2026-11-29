@@ -88,7 +88,15 @@ simulator to settle, and runs the `smoke` flows on an iOS simulator. The
 JUnit report and Maestro logs are uploaded as the `maestro-*` artifact; a failed
 run adds each failed flow's screenshot and view hierarchy, the simulator name and
 runtime (`simulator.txt`), the Metro log, and the final screen.
-It needs only the `PREVIEW_EXPO_TOKEN` repository secret.
+It needs the `PREVIEW_EXPO_TOKEN` repository secret. With the optional
+`PREVIEW_E2E_USER_EMAIL` and `PREVIEW_E2E_USER_PASSWORD` secrets (a CI-only
+`+clerk_test` user on the development Clerk instance, written by
+`pnpm env:apply preview --only github`), the flows sign in as that user, so a
+run cannot cancel a manual check's session on the shared test account; without
+them the run warns and uses the shared account. The `maestro` job of every pull
+request and manual run shares one concurrency group and queues, so two runs
+never cancel each other's session. A push to a labeled PR cancels only its own
+running build; a `maestro` job already queued for the older commit still runs.
 
 Exercise English/Dutch, supported themes, Dynamic Type XL, native navigation,
 keyboard/dismissal, safe areas, and affected gestures. For nutrition persistence

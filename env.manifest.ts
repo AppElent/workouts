@@ -304,4 +304,27 @@ export const ENTRIES = [
 			workflow: { name: "EXPO_TOKEN", environments: ["preview"] },
 		},
 	},
+	// Mobile E2E signs in with its own account, so a run cannot cancel the
+	// Strength Session of someone checking the app on the shared test account.
+	{
+		key: "e2eUserEmail",
+		infisicalKey: "e2e-user-email",
+		description:
+			"+clerk_test address of the CI-only Mobile E2E user on the development instance",
+		optional: true,
+		secret: false,
+		lands: {
+			workflow: { name: "E2E_USER_EMAIL", environments: ["preview"] },
+		},
+	},
+	{
+		key: "e2eUserPassword",
+		infisicalKey: "e2e-user-password",
+		description: "Password of the CI-only Mobile E2E user",
+		optional: true,
+		secret: true,
+		lands: {
+			workflow: { name: "E2E_USER_PASSWORD", environments: ["preview"] },
+		},
+	},
 ];
