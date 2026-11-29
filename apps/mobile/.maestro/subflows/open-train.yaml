@@ -1,0 +1,14 @@
+# Opens the Train tab and waits for it, once more if needed.
+# On the hosted runner a "Train" tap was once lost: the tab never opened and
+# the next step found no Start activity (fbf7b213, attempt 2, APP-905); why
+# is not known. Tapping an open tab again keeps it open.
+appId: com.appelent.foundry.dev
+---
+- retry:
+    maxRetries: 1
+    commands:
+      - tapOn: "Train"
+      - extendedWaitUntil:
+          visible:
+            id: "train-start-activity"
+          timeout: 15000

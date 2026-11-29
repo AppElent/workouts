@@ -37,7 +37,10 @@ jobs:
   maestro:
     needs: build
     runs-on: macos-26
-    timeout-minutes: 45
+    # A backstop only: the slow steps below have their own limits, so a slow
+    # run fails inside a step and the failure diagnostics still run. A
+    # job-level timeout cancels the job and skips them.
+    timeout-minutes: 70
     concurrency:
       group: mobile-e2e-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -59,29 +62,39 @@ jobs:
 
       # Spotlight would index the simulator's files on the same three cores.
       - name: Turn off Spotlight
-        run: sudo mdutil -a -i off || true
+        run: |
+          sudo mdutil -a -i off ||
+            echo "::warning::Spotlight could not be turned off; it may slow the simulator."
 
       # Metro compiles before the simulator boots, so the two don't compete.
       # EXPO_PUBLIC_* values (Clerk, Convex, test account) come from the EAS
       # development environment, as in a local dev build.
       - name: Start Metro
         working-directory: apps/mobile
+        timeout-minutes: 20
         run: |
           EXPO_NO_DOTENV=1 nohup pnpm exec eas env:exec development \
             "pnpm exec expo start --dev-client --port $METRO_PORT" --non-interactive \
             > "$RUNNER_TEMP/metro.log" 2>&1 &
           for _ in $(seq 1 60); do
-            curl -sf "http://127.0.0.1:$METRO_PORT/status" | grep -q running && break
+            curl -sf --max-time 5 "http://127.0.0.1:$METRO_PORT/status" | grep -q running && break
             sleep 5
           done
-          curl -sf "http://127.0.0.1:$METRO_PORT/status" | grep -q running ||
+          curl -sf --max-time 5 "http://127.0.0.1:$METRO_PORT/status" | grep -q running ||
             { cat "$RUNNER_TEMP/metro.log"; exit 1; }
           # The manifest the dev client fetches first, saved to serve below.
           curl -sf -o "$RUNNER_TEMP/manifest.json" --max-time 120 \
             -w "manifest: HTTP %{http_code} in %{time_total}s\n" \
             -H "expo-platform: ios" -H "Accept: application/expo+json,application/json" \
-            "http://127.0.0.1:$METRO_PORT/"
-          BUNDLE_URL=$(jq -er .launchAsset.url "$RUNNER_TEMP/manifest.json")
+            "http://127.0.0.1:$METRO_PORT/" ||
+            { tail -200 "$RUNNER_TEMP/metro.log"; exit 1; }
+          BUNDLE_URL=$(jq -er .launchAsset.url "$RUNNER_TEMP/manifest.json") ||
+            { tail -200 "$RUNNER_TEMP/metro.log"; exit 1; }
+          # Expo builds the bundle URL from the request's host, so asking on
+          # 127.0.0.1 must give a 127.0.0.1 URL. The simulator shares the
+          # runner's loopback, so the client can fetch it there. Any other
+          # host means Metro answered for another address (a LAN IP or a
+          # tunnel) that the client may not reach.
           case "$BUNDLE_URL" in
             "http://127.0.0.1:$METRO_PORT/"*) echo "bundle: $BUNDLE_URL" ;;
             *) echo "::error::Manifest bundle is not on Metro: $BUNDLE_URL"; exit 1 ;;
@@ -89,7 +102,8 @@ jobs:
           # Compile the bundle the client will ask for now, so the app's launch
           # wait doesn't. Other transform options would compile another bundle.
           curl -sf -o /dev/null --max-time 600 \
-            -w "bundle: HTTP %{http_code} in %{time_total}s\n" "$BUNDLE_URL"
+            -w "bundle: HTTP %{http_code} in %{time_total}s\n" "$BUNDLE_URL" ||
+            { tail -200 "$RUNNER_TEMP/metro.log"; exit 1; }
 
       # Expo answers every manifest request by spawning a Node command that
       # resolves the runtime version (`fingerprint` hashes the native project).
@@ -118,7 +132,8 @@ jobs:
           http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
           PY
           nohup python3 -I "$RUNNER_TEMP/manifest-server.py" > "$RUNNER_TEMP/manifest.log" 2>&1 &
-          curl -sf --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null "http://127.0.0.1:$MANIFEST_PORT/"
+          curl -sf --retry 10 --retry-delay 1 --retry-connrefused --max-time 5 \
+            -o /dev/null "http://127.0.0.1:$MANIFEST_PORT/"
 
       # Pinned so a Maestro release cannot change a passing run.
       - name: Install Maestro
@@ -131,6 +146,7 @@ jobs:
       # The newest iOS runtime's first iPhone. Runtime keys sort by number,
       # not text (iOS-26-10 after iOS-26-9).
       - name: Boot simulator and install the app
+        timeout-minutes: 15
         run: |
           xcrun simctl list devices available -j |
             node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;
@@ -164,6 +180,7 @@ jobs:
 
       - name: Run smoke flows
         working-directory: apps/mobile
+        timeout-minutes: 25
         env:
           # The XCTest driver needs more than Maestro's default on a cold
           # hosted runner: PR #162's first run gave up 11s before it came up.
@@ -175,12 +192,16 @@ jobs:
             --debug-output "$RUNNER_TEMP/maestro" --flatten-debug-output .maestro
 
       # A failed flow leaves its screenshot and view hierarchy in the
-      # artifact, next to the simulator, Metro log and final screen.
+      # artifact, next to the simulator, Metro log and final screen. Of the
+      # manifest only the fields that identify the build and bundle are kept;
+      # the rest is the app config, which the diagnosis does not need.
       - if: failure()
         run: |
-          tail -200 "$RUNNER_TEMP/metro.log"
+          tail -200 "$RUNNER_TEMP/metro.log" || true
           mkdir -p "$RUNNER_TEMP/maestro"
-          cp "$RUNNER_TEMP/simulator.txt" "$RUNNER_TEMP/metro.log" "$RUNNER_TEMP/manifest.log" "$RUNNER_TEMP/manifest.json" "$RUNNER_TEMP/maestro/" || true
+          cp "$RUNNER_TEMP/simulator.txt" "$RUNNER_TEMP/metro.log" "$RUNNER_TEMP/manifest.log" "$RUNNER_TEMP/maestro/" || true
+          jq '{id, createdAt, runtimeVersion, launchAsset}' "$RUNNER_TEMP/manifest.json" \
+            > "$RUNNER_TEMP/maestro/manifest.json" || true
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/maestro/final-screen.png" || true
 
       - if: always()
