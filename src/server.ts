@@ -1,3 +1,4 @@
+import { legalRedirect } from "@foundry/core";
 import * as Sentry from "@sentry/cloudflare";
 import handler from "@tanstack/react-start/server-entry";
 import {
@@ -35,6 +36,9 @@ export default {
 		) {
 			return Promise.resolve(versionResponse());
 		}
+		// The privacy policy and support page moved to appelent.nl (APP-630).
+		const legal = legalRedirect(request);
+		if (legal) return Promise.resolve(legal);
 		// Wrangler inherits production bindings even when serving localhost.
 		// Bypass instrumentation before it creates any spans or captures errors.
 		if (isLocalSentryUrl(request.url)) return handler.fetch(request);

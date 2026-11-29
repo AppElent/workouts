@@ -138,12 +138,13 @@ export const FEATURES = defineFeatures([
 		routes: { mobile: ["(app)/appearance"] },
 	},
 	{
-		// Mobile opens the web privacy page from the Account screen.
+		// The web and the phone app link to the shared policy on appelent.nl
+		// (APP-630); the web's old /privacy answers 301 there from src/server.ts.
 		id: "privacy",
 		kind: "floor",
 		status: "parity",
 		platforms: ["web", "mobile"],
-		routes: { web: ["privacy"] },
+		routes: {},
 	},
 
 	// Share target: the hosted-workout join link opens the app when installed
@@ -289,14 +290,6 @@ export const FEATURES = defineFeatures([
 		platforms: ["web"],
 		reason: `The public entry for visitors and shared links; the app opens on the signed-in home (${ADR}).`,
 		routes: { web: ["index"] },
-	},
-	{
-		id: "support",
-		kind: "product",
-		status: "exclusive",
-		platforms: ["web"],
-		reason: `The App Store support URL: a public page anyone can open without the app or an account (${ADR}).`,
-		routes: { web: ["support"] },
 	},
 
 	// Product: mobile by design (phone goal).

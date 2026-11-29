@@ -1,3 +1,4 @@
+import { legalPageUrl } from "@foundry/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ClipboardList, Dumbbell, TrendingUp } from "lucide-react";
 import { useCallback } from "react";
@@ -6,7 +7,7 @@ import {
 	useDataDeletedNotice,
 } from "#/components/account/dataDeletedNotice";
 import { HeaderUser } from "#/lib/auth/HeaderUser";
-import { useMessages } from "#/lib/i18n";
+import { useI18n, useMessages } from "#/lib/i18n";
 
 export const Route = createFileRoute("/")({
 	validateSearch: dataDeletedSearch,
@@ -32,7 +33,8 @@ const features = [
 ];
 
 function IntroPage() {
-	const { privacy, support } = useMessages();
+	const { legal } = useMessages();
+	const { locale } = useI18n();
 	const { deleted } = Route.useSearch();
 	const navigate = useNavigate();
 	useDataDeletedNotice(
@@ -150,13 +152,19 @@ function IntroPage() {
 			</section>
 
 			<footer className="relative z-10 pb-8 text-center text-xs">
-				<Link to="/privacy" className="text-text-muted hover:text-text">
-					{privacy.title}
-				</Link>
+				<a
+					href={legalPageUrl("privacy", locale)}
+					className="text-text-muted hover:text-text"
+				>
+					{legal.privacy}
+				</a>
 				<span className="mx-2 text-text-muted">·</span>
-				<Link to="/support" className="text-text-muted hover:text-text">
-					{support.title}
-				</Link>
+				<a
+					href={legalPageUrl("support", locale)}
+					className="text-text-muted hover:text-text"
+				>
+					{legal.support}
+				</a>
 			</footer>
 		</div>
 	);

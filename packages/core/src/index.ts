@@ -8,6 +8,7 @@ export * from "./exercise";
 export * from "./format";
 export * from "./i18n";
 export * from "./json";
+export * from "./legal";
 export {
 	combinedNutrients,
 	type NutrientTotal,

@@ -1,5 +1,5 @@
 import { useAuth, useClerk, useUser } from "@clerk/expo";
-import { ACCOUNT_PORTAL_URL } from "@foundry/core";
+import { ACCOUNT_PORTAL_URL, legalPageUrl } from "@foundry/core";
 import { useConvex } from "convex/react";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -30,7 +30,6 @@ import { exportAccountData } from "./account-export";
 import { revokeAppleSignIn } from "./apple-revocation";
 import { hasRecentSignIn } from "./recent-sign-in";
 
-const PRIVACY_STATEMENT_URL = "https://foundry.appelent.nl/privacy";
 const ACCOUNT_TASKS = ["name", "photo", "export"] as const;
 type AccountTask = (typeof ACCOUNT_TASKS)[number];
 
@@ -38,7 +37,7 @@ export function AccountScreen() {
 	const { user } = useUser();
 	const clerk = useClerk();
 	const { signOut } = useAuth();
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
 	const c = t.account;
 	const colors = useTokens();
 	const toast = useToast();
@@ -284,7 +283,9 @@ export function AccountScreen() {
 			<FormSection>
 				<DisclosureRow
 					label={t.profile.privacy}
-					onPress={() => WebBrowser.openBrowserAsync(PRIVACY_STATEMENT_URL)}
+					onPress={() =>
+						WebBrowser.openBrowserAsync(legalPageUrl("privacy", locale))
+					}
 				/>
 			</FormSection>
 
