@@ -40,7 +40,7 @@ jobs:
     # A backstop only: the slow steps below have their own limits, so a slow
     # run fails inside a step and the failure diagnostics still run. A
     # job-level timeout cancels the job and skips them.
-    timeout-minutes: 70
+    timeout-minutes: 80
     concurrency:
       group: mobile-e2e-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -93,8 +93,8 @@ jobs:
           # Expo builds the bundle URL from the request's host, so asking on
           # 127.0.0.1 must give a 127.0.0.1 URL. The simulator shares the
           # runner's loopback, so the client can fetch it there. Any other
-          # host means Metro answered for another address (a LAN IP or a
-          # tunnel) that the client may not reach.
+          # host means EXPO_PACKAGER_PROXY_URL or REACT_NATIVE_PACKAGER_HOSTNAME
+          # overrode it (a LAN IP or a tunnel), which the client may not reach.
           case "$BUNDLE_URL" in
             "http://127.0.0.1:$METRO_PORT/"*) echo "bundle: $BUNDLE_URL" ;;
             *) echo "::error::Manifest bundle is not on Metro: $BUNDLE_URL"; exit 1 ;;
