@@ -6,7 +6,7 @@ tags:
   - training
 ---
 - runFlow: subflows/launch.yaml
-- tapOn: "Train"
+- runFlow: subflows/open-train.yaml
 - runFlow: subflows/start-empty-session.yaml
 # The app allows one active session, and the shared account may still hold one
 # from a failed run or a manual check. Cancel it (logged sets are kept) and

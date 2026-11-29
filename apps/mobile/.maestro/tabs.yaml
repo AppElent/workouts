@@ -3,9 +3,7 @@ tags:
   - smoke
 ---
 - runFlow: subflows/launch.yaml
-- tapOn: "Train"
-- assertVisible:
-    id: "train-start-activity"
+- runFlow: subflows/open-train.yaml
 - tapOn: "Nutrition"
 - tapOn: "Progress"
 - tapOn: "Profile"
