@@ -90,7 +90,7 @@ values. Staging, production, and the preview workflow get `VITE_CONVEX_URL` from
 - Test-user values land only in `local` and `dev`. They are public client values on
   the Clerk development instance.
 - The CI-only Mobile E2E user (`e2e-user-email`, `e2e-user-password` in Infisical
-  `staging`) lands only as the `PREVIEW_E2E_USER_*` repository values. It is a
+  `staging`) lands only as the `PREVIEW_E2E_USER_*` repository variable and secret. It is a
   separate `+clerk_test` user on the development instance, never the shared test
   account ([verification](verification.md#mobile)).
 - `environment_name` is a committed Wrangler var per Wrangler environment

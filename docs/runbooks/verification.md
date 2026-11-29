@@ -89,7 +89,7 @@ JUnit report and Maestro logs are uploaded as the `maestro-*` artifact; a failed
 run adds each failed flow's screenshot and view hierarchy, the simulator name and
 runtime (`simulator.txt`), the Metro log, and the final screen.
 It needs the `PREVIEW_EXPO_TOKEN` repository secret. With the optional
-`PREVIEW_E2E_USER_EMAIL` and `PREVIEW_E2E_USER_PASSWORD` secrets (a CI-only
+`PREVIEW_E2E_USER_EMAIL` variable and `PREVIEW_E2E_USER_PASSWORD` secret (a CI-only
 `+clerk_test` user on the development Clerk instance, written by
 `pnpm env:apply preview --only github`), the flows sign in as that user, so a
 run cannot cancel a manual check's session on the shared test account; without

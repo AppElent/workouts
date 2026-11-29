@@ -54,7 +54,7 @@ jobs:
       EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # The CI-only E2E user, so a run cannot cancel a manual check's session
       # on the shared test account. Without these, the flows use that account.
-      E2E_USER_EMAIL: ${{ secrets.PREVIEW_E2E_USER_EMAIL }}
+      E2E_USER_EMAIL: ${{ vars.PREVIEW_E2E_USER_EMAIL }}
       E2E_USER_PASSWORD: ${{ secrets.PREVIEW_E2E_USER_PASSWORD }}
       METRO_PORT: "8090"
       MANIFEST_PORT: "8091"
@@ -86,7 +86,7 @@ jobs:
           if [ -n "$E2E_USER_EMAIL" ] && [ -n "$E2E_USER_PASSWORD" ]; then
             echo "Account: the CI-only E2E user."
           else
-            echo "::warning::PREVIEW_E2E_USER_EMAIL or PREVIEW_E2E_USER_PASSWORD is not set; the flows use the shared test account."
+            echo "::warning::The PREVIEW_E2E_USER_EMAIL variable or PREVIEW_E2E_USER_PASSWORD secret is not set; the flows use the shared test account."
           fi
           EXPO_NO_DOTENV=1 nohup pnpm exec eas env:exec development \
             'if [ -n "$E2E_USER_EMAIL" ] && [ -n "$E2E_USER_PASSWORD" ]; then
