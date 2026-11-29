@@ -58,12 +58,18 @@ const verifyEmailCode = { current: ok() };
 const sendPhoneCode = vi.fn();
 const verifyPhoneCode = { current: ok() };
 
+/** Clerk's Protect dialog; `undefined` for a build that cannot show it. */
+const clerk: {
+	__internal_resolvePendingProtectCheck?: ReturnType<typeof vi.fn>;
+} = {};
+
 /** `useSignUp().errors`: Clerk keeps errors without a field on `global`. */
 const signUpErrors: { global: unknown[] | null } = { global: null };
 vi.mock("@clerk/react", () => ({
 	useSignIn: () => ({ signIn: {} }),
 	useSignUp: () => ({ signUp, errors: signUpErrors }),
 	useAuth: () => auth,
+	useClerk: () => clerk,
 }));
 
 import { LocaleProvider } from "#/lib/i18n";
@@ -80,6 +86,7 @@ function socialAttempt(change: Record<string, unknown> = {}) {
 			unverifiedFields: [],
 			emailAddress: null,
 			phoneNumber: null,
+			protectCheck: null,
 			update: (params: unknown) => update.current(params),
 			finalize,
 			reset,
@@ -164,6 +171,7 @@ describe("sign-up continue step", () => {
 		verifyEmailCode.current = ok();
 		verifyPhoneCode.current = ok();
 		auth.isLoaded = true;
+		clerk.__internal_resolvePendingProtectCheck = vi.fn(async () => {});
 		socialAttempt();
 	});
 	afterEach(cleanup);
@@ -214,12 +222,138 @@ describe("sign-up continue step", () => {
 		});
 
 		it("says so when Clerk wants something the form cannot ask", async () => {
-			socialAttempt({ missingFields: ["username", "legal_accepted"] });
+			socialAttempt({ missingFields: ["username", "web3_wallet"] });
 			await visit(RESUME);
 			expect(screen.getByRole("alert").textContent).toMatch(
 				/can't be finished here/,
 			);
 			expect(screen.getByRole("button", { name: "Start over" })).toBeDefined();
+		});
+	});
+
+	describe("legal consent", () => {
+		it.each([
+			["en", /accept terms that Foundry can't show yet/, "Start over"],
+			[
+				"nl",
+				/Om een account aan te maken, moet je voorwaarden accepteren/,
+				"Opnieuw beginnen",
+			],
+		] as const)(
+			"says in %s that the sign-up cannot finish yet",
+			async (locale, text, startOver) => {
+				socialAttempt({ missingFields: ["username", "legal_accepted"] });
+				await visit(RESUME, locale);
+				expect(screen.getByRole("alert").textContent).toMatch(text);
+				expect(screen.queryByRole("checkbox")).toBeNull();
+				expect(inputLabels()).toEqual([]);
+				expect(screen.getByRole("button", { name: startOver })).toBeDefined();
+			},
+		);
+	});
+
+	describe("Protect check", () => {
+		const pending = {
+			protectCheck: { status: "pending", token: "t", sdkUrl: "https://x" },
+			missingFields: ["protect_check", "username"],
+		};
+
+		it("comes before the fields and runs Clerk's check for the sign-up", async () => {
+			socialAttempt(pending);
+			clerk.__internal_resolvePendingProtectCheck = vi.fn(async () => {
+				Object.assign(signUp, {
+					protectCheck: null,
+					missingFields: ["username"],
+				});
+			});
+			await visit(RESUME);
+			expect(inputLabels()).toEqual([]);
+			await click("Start the check");
+			expect(clerk.__internal_resolvePendingProtectCheck).toHaveBeenCalledWith(
+				"signUp",
+			);
+			expect(inputLabels()).toEqual(["Username"]);
+			expect(update.current).not.toHaveBeenCalled();
+		});
+
+		it("says it cannot finish for `protect_check` without the challenge", async () => {
+			// Clerk has no dialog to show without the challenge itself.
+			socialAttempt({ missingFields: ["protect_check"] });
+			await visit(RESUME);
+			expect(screen.getByRole("alert").textContent).toMatch(
+				/can't be finished here/,
+			);
+			expect(
+				screen.queryByRole("button", { name: "Start the check" }),
+			).toBeNull();
+		});
+
+		it("finishes when the check was all that was left", async () => {
+			socialAttempt({ ...pending, missingFields: ["protect_check"] });
+			clerk.__internal_resolvePendingProtectCheck = vi.fn(async () => {
+				Object.assign(signUp, {
+					protectCheck: null,
+					missingFields: [],
+					status: "complete",
+				});
+			});
+			const router = await visit(`${RESUME}&redirect=%2Fjoin%2Ftok-1`);
+			await click("Start the check");
+			await vi.waitFor(() =>
+				expect(router.state.location.href).toBe("/join/tok-1"),
+			);
+			expect(finalize).toHaveBeenCalledTimes(1);
+		});
+
+		it("starts over on a fresh page while Clerk's dialog is up", async () => {
+			socialAttempt(pending);
+			clerk.__internal_resolvePendingProtectCheck = vi.fn(
+				() => new Promise<void>(() => {}),
+			);
+			const assign = vi.fn();
+			vi.stubGlobal("location", { ...window.location, assign });
+			try {
+				await visit(`${RESUME}&redirect=%2Fjoin%2Ftok-1`);
+				await click("Start the check");
+				await click("Start over");
+				expect(reset).toHaveBeenCalledTimes(1);
+				// A fresh page, so Clerk's stuck dialog cannot hold the next attempt.
+				expect(assign).toHaveBeenCalledWith(
+					"/sign-up?redirect=%2Fjoin%2Ftok-1",
+				);
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it.each([
+			[
+				"fails or is closed",
+				() => {
+					clerk.__internal_resolvePendingProtectCheck = vi.fn(async () => {
+						throw new Error("closed");
+					});
+				},
+			],
+			[
+				"ends without passing",
+				// Clerk resolves quietly when it could not show its dialog.
+				() => {
+					clerk.__internal_resolvePendingProtectCheck = vi.fn(async () => {});
+				},
+			],
+		])("offers it again when the check %s", async (_, setUp) => {
+			socialAttempt(pending);
+			setUp();
+			await visit(RESUME);
+			await click("Start the check");
+			expect(screen.getByRole("alert").textContent).toMatch(
+				/check didn't pass/,
+			);
+			expect(
+				screen.getByRole("button", { name: "Start the check" }),
+			).toBeDefined();
+			expect(finalize).not.toHaveBeenCalled();
 		});
 	});
 

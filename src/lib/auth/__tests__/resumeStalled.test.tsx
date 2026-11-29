@@ -68,6 +68,7 @@ vi.mock("@clerk/react", async () => {
 		},
 		useSignIn: () => ({ signIn }),
 		useSignUp: () => ({ signUp, errors: signUpErrors }),
+		useClerk: () => ({}),
 		useAuth: () => ({
 			isLoaded: useSyncExternalStore(
 				(listener) => {
