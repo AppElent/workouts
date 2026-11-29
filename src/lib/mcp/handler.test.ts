@@ -79,6 +79,12 @@ type ToolResult = {
 	structuredContent?: Record<string, unknown>;
 };
 
+/** SDK 2.x answers a tool that is not registered with -32602, not isError. */
+async function rpcError(response: Response) {
+	expect(response.status).toBe(200);
+	return ((await response.json()) as { error?: { code: number } }).error;
+}
+
 async function callTool(
 	backend: FoundryBackend,
 	name: string,
@@ -201,8 +207,13 @@ describe("Foundry MCP endpoint", () => {
 	});
 
 	it("refuses a write tool the grant does not include", async () => {
-		const call = await callTool(fakeBackend(), "log_set", {}, ["foundry:read"]);
-		expect(call.isError).toBe(true);
+		const error = await rpcError(
+			await handleFoundryMcpRequest(
+				rpc("tools/call", { name: "log_set", arguments: {} }),
+				options(fakeBackend(), ["foundry:read"]),
+			),
+		);
+		expect(error?.code).toBe(-32602);
 	});
 
 	it("reports invalid arguments without calling Convex", async () => {
@@ -562,10 +573,13 @@ describe("Foundry MCP endpoint", () => {
 
 		it("is not callable with a read-only grant", async () => {
 			const backend = fakeBackend();
-			const call = await callTool(backend, "create_routine", input, [
-				"foundry:read",
-			]);
-			expect(call.isError).toBe(true);
+			const error = await rpcError(
+				await handleFoundryMcpRequest(
+					rpc("tools/call", { name: "create_routine", arguments: input }),
+					options(backend, ["foundry:read"]),
+				),
+			);
+			expect(error?.code).toBe(-32602);
 			expect(backend.calls).toHaveLength(0);
 		});
 	});
@@ -1001,7 +1015,10 @@ describe("Foundry MCP views", () => {
 				options(fakeBackend()),
 			),
 		);
-		expect(list.resources).toEqual(
+		const views = list.resources.filter((resource) =>
+			resource.uri.startsWith("ui://"),
+		);
+		expect(views).toEqual(
 			Object.values(VIEW_TOOLS).map((uri) =>
 				expect.objectContaining({ uri, mimeType: "text/html;profile=mcp-app" }),
 			),
@@ -1219,12 +1236,15 @@ describe("Foundry MCP views", () => {
 			(tool) => tool.name,
 		);
 		expect(writeOnly.some((name) => name in VIEW_TOOLS)).toBe(false);
-		const resources = await handleFoundryMcpRequest(
-			rpc("resources/list"),
-			options(fakeBackend(), ["foundry:write"]),
+		const resources = await result<{ resources: { uri: string }[] }>(
+			await handleFoundryMcpRequest(
+				rpc("resources/list"),
+				options(fakeBackend(), ["foundry:write"]),
+			),
 		);
-		const body = (await resources.json()) as { error?: unknown };
-		expect(body.error).toBeDefined();
+		expect(
+			resources.resources.some((resource) => resource.uri.startsWith("ui://")),
+		).toBe(false);
 	});
 
 	it("shows a week of training and nutrition", async () => {

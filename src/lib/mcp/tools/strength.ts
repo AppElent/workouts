@@ -707,6 +707,13 @@ export const strengthTools = [
 				.optional()
 				.describe("ISO 8601 date it was achieved; defaults to now"),
 		},
+		async confirm({ exerciseId, value, unit, date }, { backend }) {
+			const exercise = (await allExercises(backend)).find(
+				(candidate) => candidate._id === exerciseId,
+			);
+			const when = date ? ` on ${date}` : "";
+			return `Record a one-rep max of ${value} ${unit} for ${exercise?.name ?? "this Exercise"}${when}?`;
+		},
 		async run({ idempotencyKey, exerciseId, value, unit, date }, { backend }) {
 			const id = await backend.mutation(api.oneRepMaxes.addManual, {
 				operationId: `mcp:${idempotencyKey}`,

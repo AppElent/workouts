@@ -83,7 +83,7 @@ overrides:
   "postcss-selector-parser@6": "^6.1.5"
   "yaml@2": "^2.8.3"
   "ajv@8": "^8.18.0"
-  # APP-58. hono (via @modelcontextprotocol/sdk, convex-helpers):
+  # APP-58. hono (via convex-helpers):
   # GHSA-46wx-v44x-9hh2, GHSA-4m76-xfj5-7975, GHSA-3gg2-335m-rxc6,
   # GHSA-4h7h-rv7c-7m2v, GHSA-h7mg-cq63-vhpq; fixed in 4.13.16.
   "hono@4": "^4.13.16"

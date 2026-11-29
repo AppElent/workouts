@@ -258,6 +258,12 @@ export const nutritionTools = [
 			servingIndex: z.number().int().min(0),
 			quantity: z.number().positive().max(10000),
 		},
+		async confirm({ date, meal, foodId, servingIndex, quantity }, { backend }) {
+			const source = await libraryFood(backend, foodId);
+			const serving = libraryServings(source)[servingIndex];
+			const amount = serving ? `${quantity} × ${serving.label.en}` : quantity;
+			return `Log ${source.food.name.en}, ${amount}, for ${meal} on ${date}?`;
+		},
 		async run(
 			{ idempotencyKey, date, meal, foodId, servingIndex, quantity },
 			{ backend, access },
@@ -299,6 +305,15 @@ export const nutritionTools = [
 			fibreG: z.number().min(0).max(1000).optional(),
 			sugarsG: z.number().min(0).max(1000).optional(),
 			saltG: z.number().min(0).max(100).optional(),
+		},
+		confirm: (input) => {
+			const macros = [
+				input.proteinG === undefined ? "" : `${input.proteinG} g protein`,
+				input.carbsG === undefined ? "" : `${input.carbsG} g carbs`,
+				input.fatG === undefined ? "" : `${input.fatG} g fat`,
+			].filter(Boolean);
+			const figures = [`${input.energyKcal} kcal`, ...macros].join(", ");
+			return `Log ${input.name} (${input.portion}: ${figures}) for ${input.meal} on ${input.date}? These are estimates.`;
 		},
 		async run(input, { backend, access }) {
 			const figure = (amount: number | undefined): NutrientValue =>

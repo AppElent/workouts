@@ -1,4 +1,8 @@
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+	createMcpHandler,
+	isLegacyRequest,
+	WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
 import { ConvexHttpClient } from "convex/browser";
 import {
 	authChallenge,
@@ -11,7 +15,7 @@ import {
 	parseBearerToken,
 } from "./auth";
 import { createFoundryMcpServer } from "./server";
-import type { FoundryBackend } from "./tools/define";
+import type { FoundryBackend, ToolContext } from "./tools/define";
 
 export type FoundryMcpOptions = {
 	issuer?: string;
@@ -54,7 +58,7 @@ export function corsHeaders(request: Request): Headers {
 		headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
 		headers.set(
 			"Access-Control-Allow-Headers",
-			"Authorization, Content-Type, Accept, Mcp-Protocol-Version",
+			"Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Method, Mcp-Name",
 		);
 		headers.set(
 			"Access-Control-Expose-Headers",
@@ -150,21 +154,34 @@ export async function handleFoundryMcpRequest(
 
 	const backend =
 		options.createBackend?.(access.token) ?? convexBackend(access.token);
-	const server = createFoundryMcpServer({
+	const context = {
 		backend,
 		access,
 		endpointUrl: mcpResourceUrl(request),
 		now: options.now ?? (() => new Date()),
 		userInfo: () =>
 			(options.fetchUserInfo ?? ((a) => fetchUserInfo(issuer, a)))(access),
-	});
+	};
+	const response = (await isLegacyRequest(request))
+		? await serveLegacy(request, context)
+		: await createMcpHandler(() => createFoundryMcpServer(context), {
+				legacy: "reject",
+			}).fetch(request);
+	return withHeaders(response, corsHeaders(request));
+}
+
+/**
+ * 2025-era clients keep plain JSON answers, as before revision 2026-07-28;
+ * the SDK's own stateless fallback answers them with SSE.
+ */
+async function serveLegacy(request: Request, context: ToolContext) {
+	const server = await createFoundryMcpServer(context);
 	const transport = new WebStandardStreamableHTTPServerTransport({
 		sessionIdGenerator: undefined,
 		enableJsonResponse: true,
 	});
 	await server.connect(transport);
-	const response = await transport.handleRequest(request);
-	return withHeaders(response, corsHeaders(request));
+	return transport.handleRequest(request);
 }
 
 function convexBackend(token: string): FoundryBackend {

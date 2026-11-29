@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when connecting to, operating, or changing the Foundry MCP server.
-version: 3.6.0
+version: 3.7.0
 ---
 
 # Foundry MCP
@@ -94,10 +94,49 @@ Rules for every tool:
   catalog text (`src/lib/i18n/messages/en/errors.ts`) or its code and field.
   Internal errors become a generic message and are reported to Sentry.
 
+- `log_food`, `log_custom_food`, and `record_one_rep_max` take an optional
+  `confirmed`. Without `confirmed: true`, a client that declares form
+  elicitation on revision 2026-07-28 first gets `input_required` with a
+  confirmation ("Log Banana, 2 × 1 medium, for breakfast on …?"). Accept writes
+  once; decline, cancel, or an unticked box writes nothing and returns
+  `{ saved: false }`. Other clients, including every 2025-era client, write on
+  the first call and rely on the instructions' confirm-in-chat rule. The
+  food-log view always sends `confirmed: true`.
+
 To add a tool, add it to a file in `src/lib/mcp/tools/` with `defineTool`, set
-`access`, and add a case to `src/lib/mcp/handler.test.ts`. A new create tool
+`access`, and add a case to `src/lib/mcp/handler.test.ts`. A write whose values
+an agent often infers sets `confirm` to the question to ask. A new create tool
 needs a Convex idempotency key (`operationId`, `clientEntryId`, or
 `withCreateReceipt` in `convex/lib/operationReceipt.ts`).
+
+## Skills
+
+The server ships [Agent Skills](https://agentskills.io/specification) through
+the Skills extension (`io.modelcontextprotocol/skills`) for its workflows; the
+`instructions` keep only the general rules. Clients list them with
+`skills/list` and load one only when a request matches.
+
+| Skill                     | Scope           | Tools it walks through                                                                                       |
+| ------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `plan-a-strength-session` | `foundry:write` | `list_exercises`, `start_strength_session`, `add_exercise_to_session` with `plannedSets`, `create_routine`    |
+| `log-a-past-training`     | `foundry:write` | `start_strength_session` with `startedAt`, `log_set` with `loggedAt`, `finish_strength_session` with `endedAt` |
+| `log-food`                | `foundry:write` | `search_foods`, `review_food_log`, `log_food`, `log_custom_food`                                              |
+| `review-progress`         | `foundry:read`  | `show_week_overview`, `show_exercise_progress`, `list_one_rep_maxes`, the nutrition reads, `open_foundry`     |
+
+- Each skill is `src/lib/mcp/skills/<name>/SKILL.md`; its scope is in
+  `SKILL_SCOPES` in `src/lib/mcp/skills/index.ts`. Vite bundles the files
+  (`import.meta.glob` with `?raw`), and `SkillsExtension.load` builds one catalog
+  per scope set.
+- A skill about writes is listed, gettable, and readable only with
+  `foundry:write`, as its tools are. A skill never grants access.
+- Change a skill in the same PR as the tools it names, and bump its
+  `metadata.version`: changed bytes change the digests, so clients ask the user
+  to approve the new version.
+- Skills need protocol revision 2026-07-28. The server answers 2026 requests
+  through `createMcpHandler` (`@modelcontextprotocol/server` 2.x) and 2025-era
+  requests through the stateless JSON transport, from one server factory.
+  2025-era clients see the same tools and the skill files as resources, but not
+  `skills/list`.
 
 ## Views
 
@@ -282,7 +321,9 @@ and staging would need its own Clerk resource and a staging value.
    equal to the endpoint and `scopes_supported` with both Foundry scopes.
 3. Connect Claude Code (above) and ask "Who am I in Foundry?". It should call
    `get_current_user` and show the granted scopes.
-4. Connect Claude.ai separately and ask the same question. Expect the same
+4. In Claude Code, `/mcp` shows Foundry's skills; ask "Log 2 bananas for
+   breakfast in Foundry" and expect it to load `log-food`.
+5. Connect Claude.ai separately and ask the same question. Expect the same
    result. Claude.ai uses its own client and Anthropic's servers, so Claude
    Code working does not prove it.
 
