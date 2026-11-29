@@ -1,14 +1,22 @@
 import { isAppErrorCode, parseConvexError } from "@foundry/core";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import {
+	acceptedContent,
+	CLIENT_CAPABILITIES_META_KEY,
+	type ClientCapabilities,
+	inputRequired,
+	inputResponse,
+	type McpServer,
+	type ServerContext,
+	type ToolAnnotations,
+} from "@modelcontextprotocol/server";
 import * as Sentry from "@sentry/cloudflare";
 import type {
 	FunctionArgs,
 	FunctionReference,
 	FunctionReturnType,
 } from "convex/server";
-import type { z } from "zod";
+import { z } from "zod";
 import { errors } from "#/lib/i18n/messages/en/errors";
 import { MCP_SCOPES, type McpAccess } from "../auth";
 import { type ViewName, viewUri } from "../views/types";
@@ -57,6 +65,16 @@ type ToolDefinition<Input extends Shape> = {
 	 * structured result is unchanged; views and clients that want it still get it.
 	 */
 	summary?: (value: never) => string;
+	/**
+	 * Writes whose values an agent often infers. Where the client supports
+	 * form elicitation, the user confirms this message before anything is
+	 * saved, unless the agent passes `confirmed: true`. Other clients write
+	 * on the first call; the instructions tell the agent to confirm in chat.
+	 */
+	confirm?: (
+		args: z.infer<z.ZodObject<Input>>,
+		context: ToolContext,
+	) => Promise<string> | string;
 	run: (
 		args: z.infer<z.ZodObject<Input>>,
 		context: ToolContext,
@@ -71,6 +89,41 @@ export function defineTool<Input extends Shape>(
 	return definition as unknown as AnyToolDefinition;
 }
 
+const confirmedInput = z
+	.boolean()
+	.optional()
+	.describe(
+		"true only when the user stated or already approved every value. Leave it out when you inferred any value; clients that support it then ask the user before saving.",
+	);
+
+const CONFIRM_KEY = "confirm";
+const confirmAnswer = z.object({ save: z.boolean() });
+const confirmRequest = {
+	type: "object" as const,
+	properties: {
+		save: {
+			type: "boolean" as const,
+			title: "Save to Foundry",
+			default: true,
+		},
+	},
+	required: ["save"],
+};
+
+/**
+ * Form elicitation on protocol revision 2026-07-28, read from the request's
+ * own capabilities. An empty `elicitation` object means form mode. The
+ * stateless 2025 fallback has no capabilities and no way to elicit.
+ */
+export function supportsFormElicitation(ctx: ServerContext | undefined) {
+	const envelope = ctx?.mcpReq.envelope as
+		| Record<string, ClientCapabilities | undefined>
+		| undefined;
+	const elicitation = envelope?.[CLIENT_CAPABILITIES_META_KEY]?.elicitation;
+	if (!elicitation) return false;
+	return elicitation.form !== undefined || elicitation.url === undefined;
+}
+
 /** Registers only the tools the token's scopes allow. */
 export function registerTools(
 	server: McpServer,
@@ -83,7 +136,9 @@ export function registerTools(
 		const config = {
 			title: tool.title,
 			description: tool.description,
-			inputSchema: tool.input,
+			inputSchema: tool.confirm
+				? { ...tool.input, confirmed: confirmedInput }
+				: tool.input,
 			annotations: {
 				title: tool.title,
 				readOnlyHint: tool.access === "read",
@@ -94,9 +149,36 @@ export function registerTools(
 				...tool.annotations,
 			},
 		};
-		const callback = async (args: unknown) => {
+		const callback = async (args: unknown, ctx?: ServerContext) => {
+			const { confirmed, ...input } = args as Record<string, unknown>;
+			if (tool.confirm && confirmed !== true && supportsFormElicitation(ctx)) {
+				const answer = inputResponse(ctx?.mcpReq.inputResponses, CONFIRM_KEY);
+				if (answer.kind === "missing") {
+					let message: string;
+					try {
+						message = await tool.confirm(input as never, context);
+					} catch (error) {
+						return toolError(error);
+					}
+					return inputRequired({
+						inputRequests: {
+							[CONFIRM_KEY]: inputRequired.elicit({
+								mode: "form",
+								message,
+								requestedSchema: confirmRequest,
+							}),
+						},
+					});
+				}
+				const accepted = acceptedContent(
+					ctx?.mcpReq.inputResponses,
+					CONFIRM_KEY,
+					confirmAnswer,
+				);
+				if (accepted?.save !== true) return notSaved();
+			}
 			try {
-				const value = await tool.run(args as never, context);
+				const value = await tool.run(input as never, context);
 				return toolResult(value, tool.summary?.(value as never));
 			} catch (error) {
 				return toolError(error);
@@ -119,6 +201,14 @@ export function registerTools(
 			server.registerTool(tool.name, config, callback);
 		}
 	}
+}
+
+/** The user declined or cancelled the confirmation: nothing was written. */
+function notSaved() {
+	return toolResult(
+		{ saved: false },
+		"Not saved: the user did not confirm. Ask what to change.",
+	);
 }
 
 /** Errors a tool raises on purpose; their message is safe to show. */

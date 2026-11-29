@@ -233,6 +233,8 @@ export function FoodLog({
 						foodId: item.foodId,
 						servingIndex: item.servingIndex,
 						quantity: item.quantity,
+						// The user reviewed these values in this view.
+						confirmed: true,
 					},
 				});
 				const content = response.structuredContent as

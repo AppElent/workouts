@@ -54,8 +54,8 @@ describe("view app tools", () => {
 			const app = newApp();
 			registerViewTools(app, view, new ControlBridge());
 			expect(
-				(app as unknown as { _capabilities: { tools?: unknown } })._capabilities
-					.tools,
+				(app as unknown as { _appCapabilities: { tools?: unknown } })
+					._appCapabilities.tools,
 			).toEqual({ listChanged: true });
 		}
 	});
