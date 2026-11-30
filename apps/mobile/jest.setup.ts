@@ -114,6 +114,9 @@ jest.mock("@sentry/react-native", () => ({
 	disableFeedbackOnShake: jest.fn(),
 	setUser: jest.fn(),
 	captureException: jest.fn(),
+	withScope: jest.fn((callback: (scope: unknown) => void) =>
+		callback({ addEventProcessor: jest.fn() }),
+	),
 	logger: { error: jest.fn() },
 	startSpan: jest.fn((_options, callback) => callback()),
 	expoRouterIntegration: jest.fn(() => ({ name: "ExpoRouter" })),

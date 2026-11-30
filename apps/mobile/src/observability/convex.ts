@@ -1,40 +1,32 @@
+import { reportConvexCallFailures } from "@foundry/core";
 import * as Sentry from "@sentry/react-native";
 import type { ConvexReactClient } from "convex/react";
 import { getFunctionName } from "convex/server";
-import { reportError } from "./errors";
+import { reportConvexCallFailure } from "./errors";
 
-/** Instrument the shared client, including writes made through useMutation. */
+/**
+ * Instrument the shared client: a span for each write, and a privacy-safe
+ * report of every unexpected query, mutation or action failure, including one
+ * the UI catches and only shows (APP-1053). `useMutation` and `useAction` call
+ * through these methods.
+ */
 export function instrumentConvexClient(client: ConvexReactClient) {
 	const mutation = client.mutation.bind(client);
 	const action = client.action.bind(client);
-	client.mutation = (reference, ...args) => {
-		const operation = getFunctionName(reference);
-		return Sentry.startSpan(
-			{ name: operation, op: "convex.mutation" },
-			async () => {
-				try {
-					return await mutation(reference, ...args);
-				} catch (error) {
-					reportError(error, operation);
-					throw error;
-				}
-			},
+	client.mutation = (reference, ...args) =>
+		Sentry.startSpan(
+			{ name: getFunctionName(reference), op: "convex.mutation" },
+			() => mutation(reference, ...args),
 		);
-	};
-	client.action = (reference, ...args) => {
-		const operation = getFunctionName(reference);
-		return Sentry.startSpan(
-			{ name: operation, op: "convex.action" },
-			async () => {
-				try {
-					return await action(reference, ...args);
-				} catch (error) {
-					reportError(error, operation);
-					throw error;
-				}
-			},
+	client.action = (reference, ...args) =>
+		Sentry.startSpan(
+			{ name: getFunctionName(reference), op: "convex.action" },
+			() => action(reference, ...args),
 		);
-	};
+	reportConvexCallFailures(client, {
+		functionName: getFunctionName,
+		report: reportConvexCallFailure,
+	});
 	if (__DEV__ && process.env.EXPO_PUBLIC_DEBUG_QUERIES === "1")
 		logSubscriptions(client);
 	return client;

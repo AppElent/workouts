@@ -4,6 +4,7 @@ export * from "./activity";
 export * from "./auth";
 export * from "./calendar";
 export * from "./convex-error";
+export * from "./convex-failures";
 export * from "./exercise";
 export * from "./format";
 export * from "./i18n";
