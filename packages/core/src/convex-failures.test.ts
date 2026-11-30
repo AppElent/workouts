@@ -227,6 +227,44 @@ describe("reportConvexCallFailures on the paths hooks and caches read", () => {
 		expect(report).not.toHaveBeenCalled();
 	});
 
+	it("keeps the same local failure of two functions apart", () => {
+		const report = vi.fn();
+		const target = {
+			query: () => Promise.resolve(),
+			mutation: () => Promise.resolve(),
+			action: () => Promise.resolve(),
+			// A local argument error names neither function nor request.
+			watchQuery: () => ({
+				localQueryResult: () => {
+					throw new Error("Expected an object, got []");
+				},
+			}),
+		} as unknown as ConvexCallClient;
+		reportConvexCallFailures(target, {
+			functionName: (reference) => String(reference),
+			report,
+		});
+		const watchQuery = target.watchQuery as unknown as (r: string) => {
+			localQueryResult: Read;
+		};
+		const read = (name: string): unknown => {
+			try {
+				return watchQuery(name).localQueryResult();
+			} catch (error) {
+				return error;
+			}
+		};
+		const routines = read("routines:list");
+		const diary = read("nutritionDiary:list");
+		expect(diary).not.toBe(routines);
+		expect(read("routines:list")).toBe(routines);
+		expect(read("nutritionDiary:list")).toBe(diary);
+		expect(report.mock.calls.map(([, failure]) => failure.func)).toEqual([
+			"routines:list",
+			"nutritionDiary:list",
+		]);
+	});
+
 	it("reports a query that throws synchronously and rethrows it", () => {
 		const error = new Error("cached failure");
 		const report = vi.fn();

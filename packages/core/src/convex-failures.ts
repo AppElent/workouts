@@ -178,8 +178,9 @@ export function reportConvexCallFailures(
 		const watchQuery = client.watchQuery.bind(client) as WatchQuery;
 		// A failed query result builds a new error on every read, hooks read it on
 		// every render, and `useQueries` makes a new watch for each read. So the
-		// client keeps the errors it reported, by function and error text (which
-		// carries the result's request ID), and rethrows the reported one: it is
+		// client keeps the errors it reported, by function and error text (a
+		// server failure's text carries the result's request ID; a local one,
+		// such as a rejected argument, may not name the function), and rethrows the reported one: it is
 		// sent once, and an error boundary that catches it later counts it as
 		// reported. A failure after a recovery has a new request ID, so it is new.
 		const reported = new Map<string, Error>();
@@ -191,7 +192,7 @@ export function reportConvexCallFailures(
 					return read();
 				} catch (error) {
 					if (!(error instanceof Error) || isConvexError(error)) throw error;
-					const key = `${error.name}\n${error.message}`;
+					const key = `${nameOf(options, reference)}\n${error.name}\n${error.message}`;
 					const earlier = reported.get(key);
 					if (earlier) throw earlier;
 					if (reported.size >= REMEMBERED_FAILURES)
@@ -203,6 +204,15 @@ export function reportConvexCallFailures(
 			};
 			return watch;
 		}) as WatchQuery;
+	}
+}
+
+/** The function's name, or `""` when it cannot be read. */
+function nameOf(options: Options, reference: never): string {
+	try {
+		return options.functionName(reference);
+	} catch {
+		return "";
 	}
 }
 
