@@ -19,8 +19,8 @@ owns Infisical/EAS/CI setup. Installed SDK versions live in package/lockfiles.
 
 | Surface | Selected behavior |
 | --- | --- |
-| Browser/Worker | Navigation/request traces; React/route and caught Convex failures; Worker SSR 5xx fallback. Git SHA or SENTRY_RELEASE aligns web/Worker/maps. Sentry environment is the built Wrangler environment's `environment_name` (CI overrides with `VITE_SENTRY_ENVIRONMENT`), shared by both bundles. |
-| Mobile | Navigation/app-start/network traces, frame/stall measurements, Hermes/native profiling, masked replay, shake-to-report. Sentry environment follows EAS Update channel, with development/production fallback. |
+| Browser/Worker | Navigation/request traces; React/route failures; Convex call failures as function and error class only; Worker SSR 5xx fallback. Git SHA or SENTRY_RELEASE aligns web/Worker/maps. Sentry environment is the built Wrangler environment's `environment_name` (CI overrides with `VITE_SENTRY_ENVIRONMENT`), shared by both bundles. |
+| Mobile | Navigation/app-start/network traces, frame/stall measurements, Hermes/native profiling, Convex call failures as function and error class only, masked replay, shake-to-report. Sentry environment follows EAS Update channel, with development/production fallback. |
 | Convex | Production reports its own failed crons and scheduled jobs (`convex/jobFailures.ts`, see [Production](#production)); the free-plan log forwarder serves manual runs. |
 
 | Signal | Foundry sampling |
@@ -122,10 +122,20 @@ Maintainer's hourly incident check files new Sentry issues in Linear.
   Infisical `sentry-dsn` there for `pnpm env:apply production --only convex`.
 - A new cron goes through `internal.jobFailures.runCron` with
   `viaScheduler(target, args)`; `convex/jobFailures.test.ts` fails otherwise.
-- Failures of queries, mutations and actions a client calls reach Sentry
-  only when the client lets the error through to its own reporting.
-  A failure the UI catches and shows (a form's error state) is not reported
-  (APP-1044).
+- Failures of queries, mutations and actions a client calls are reported by
+  the client (APP-1053), also when the UI catches and only shows them (a
+  form's error state): both apps' `instrumentConvexClient` runs the
+  `ConvexReactClient` through `reportConvexCallFailures` (`@foundry/core`),
+  which `useMutation` and `useAction` call through. The event has the same
+  shape as a scheduled job: type `ConvexCallFailed`, value
+  `<function>: <error class> (message withheld)`, tags `func` and `func_type`
+  (`query`, `mutation`, `action`), one Sentry issue per function, plus the
+  client-side stack. It is sent under the client's own tag (`foundry-web`,
+  `foundry-mobile`), never `foundry-convex`. An expected `ConvexError` (a
+  refusal) is left out, and so is an action the client rejects because its
+  connection dropped. The error counts as reported, so an error boundary or the
+  unhandled-rejection handler does not send it again with its message. A
+  `useQuery` failure throws into render and is reported as any render error is.
 
 Do not run `pnpm sentry:convex` against production: Sentry would get each
 scheduled failure twice.
