@@ -157,8 +157,12 @@ describe("reportConvexCallFailures", () => {
 describe("reportConvexCallFailures on the paths hooks and caches read", () => {
 	type Read = () => unknown;
 
-	/** A watch that fails like Convex: a new error on every read. */
-	function watching(outcome: { fail: boolean; name?: string }) {
+	/**
+	 * A client that fails like Convex: a new error on every read, for the
+	 * result's request ID. `read` makes a new watch each time, as `useQueries`
+	 * does on every render.
+	 */
+	function watching(outcome: { requestId?: number; name?: string }) {
 		const report = vi.fn();
 		const target = {
 			query: () => Promise.resolve(),
@@ -166,10 +170,10 @@ describe("reportConvexCallFailures on the paths hooks and caches read", () => {
 			action: () => Promise.resolve(),
 			watchQuery: () => ({
 				localQueryResult: () => {
-					if (!outcome.fail) return "routines";
+					if (outcome.requestId === undefined) return "routines";
 					throw Object.assign(
 						new Error(
-							"[CONVEX Q(routines:list)] [Request ID: 1] Server Error\nUncaught TypeError: 80 kg",
+							`[CONVEX Q(routines:list)] [Request ID: ${outcome.requestId}] Server Error\nUncaught TypeError: 80 kg`,
 						),
 						outcome.name ? { name: outcome.name } : {},
 					);
@@ -180,27 +184,27 @@ describe("reportConvexCallFailures on the paths hooks and caches read", () => {
 			functionName: (reference) => String(reference),
 			report,
 		});
-		const watch = (
-			target.watchQuery as unknown as (r: string) => { localQueryResult: Read }
-		)("routines:list");
-		return { watch, report };
-	}
-
-	it("reports a failed watch once across renders, and again after it recovers", () => {
-		const outcome = { fail: true };
-		const { watch, report } = watching(outcome);
-		const thrown = (read: Read) => {
+		const watchQuery = target.watchQuery as unknown as (r: string) => {
+			localQueryResult: Read;
+		};
+		const read = (): unknown => {
 			try {
-				read();
+				return watchQuery("routines:list").localQueryResult();
 			} catch (error) {
 				return error;
 			}
-			return undefined;
 		};
-		const first = thrown(watch.localQueryResult);
+		return { read, report };
+	}
+
+	it("reports a failed result once across renders and new watches", () => {
+		const outcome: { requestId?: number } = { requestId: 1 };
+		const { read, report } = watching(outcome);
+		const first = read();
 		expect(first).toBeInstanceOf(Error);
 		// The reported error object again, so a boundary counts it as sent.
-		expect(thrown(watch.localQueryResult)).toBe(first);
+		expect(read()).toBe(first);
+		expect(read()).toBe(first);
 		expect(report).toHaveBeenCalledTimes(1);
 		expect(report.mock.calls[0]?.[0]).toBe(first);
 		expect(report.mock.calls[0]?.[1]).toEqual({
@@ -208,16 +212,18 @@ describe("reportConvexCallFailures on the paths hooks and caches read", () => {
 			kind: "query",
 			errorClass: "TypeError",
 		});
-		outcome.fail = false;
-		expect(watch.localQueryResult()).toBe("routines");
-		outcome.fail = true;
-		expect(() => watch.localQueryResult()).toThrow();
+		outcome.requestId = undefined;
+		expect(read()).toBe("routines");
+		// A failure after recovery is a new result with its own request ID.
+		outcome.requestId = 2;
+		expect(read()).not.toBe(first);
 		expect(report).toHaveBeenCalledTimes(2);
 	});
 
 	it("leaves a watch's ConvexError out", () => {
-		const { watch, report } = watching({ fail: true, name: "ConvexError" });
-		expect(() => watch.localQueryResult()).toThrow();
+		const { read, report } = watching({ requestId: 1, name: "ConvexError" });
+		expect(read()).toBeInstanceOf(Error);
+		expect(read()).toBeInstanceOf(Error);
 		expect(report).not.toHaveBeenCalled();
 	});
 

@@ -103,7 +103,8 @@ it("sends a failed subscription once across renders, without its message", async
 		query: () => Promise.resolve(),
 		mutation: () => Promise.resolve(),
 		action: () => Promise.resolve(),
-		// Convex builds a new error on every read of a failed result.
+		// Convex builds a new error on every read of a failed result, and
+		// `useQueries` makes a new watch on every render.
 		watchQuery: () => ({
 			localQueryResult: () => {
 				throw new Error(
@@ -112,14 +113,12 @@ it("sends a failed subscription once across renders, without its message", async
 			},
 		}),
 	} as unknown as ConvexReactClient);
-	const watch = client.watchQuery(
-		makeFunctionReference<"query">("routines:list"),
-		{},
-	);
 	let thrown: unknown;
 	for (let render = 0; render < 3; render++) {
 		try {
-			watch.localQueryResult();
+			client
+				.watchQuery(makeFunctionReference<"query">("routines:list"), {})
+				.localQueryResult();
 		} catch (error) {
 			thrown = error;
 		}
@@ -136,4 +135,14 @@ it("sends a failed subscription once across renders, without its message", async
 			values: [{ value: "routines:list: TypeError (message withheld)" }],
 		},
 	});
+});
+
+it("does not send an expected ConvexError an error boundary catches", async () => {
+	const refusal = Object.assign(new Error('{"code":"notFound"}'), {
+		name: "ConvexError",
+		data: { code: "notFound" },
+	});
+	reportError(refusal, "route.render");
+	await Sentry.flush(100);
+	expect(sent).toHaveLength(0);
 });

@@ -47,7 +47,8 @@ export type ConvexCallFailure = {
 /** The client's own rejection of an action whose connection dropped. */
 const CONNECTION_LOST = "Connection lost while action was in flight";
 
-function isConvexError(error: unknown): boolean {
+/** A refusal the server meant to send, which nobody needs to fix. */
+export function isConvexError(error: unknown): boolean {
 	return (
 		typeof error === "object" &&
 		error !== null &&
@@ -175,22 +176,27 @@ export function reportConvexCallFailures(
 	}
 	if (client.watchQuery) {
 		const watchQuery = client.watchQuery.bind(client) as WatchQuery;
+		// A failed query result builds a new error on every read, hooks read it on
+		// every render, and `useQueries` makes a new watch for each read. So the
+		// client keeps the errors it reported, by function and error text (which
+		// carries the result's request ID), and rethrows the reported one: it is
+		// sent once, and an error boundary that catches it later counts it as
+		// reported. A failure after a recovery has a new request ID, so it is new.
+		const reported = new Map<string, Error>();
 		client.watchQuery = ((reference: never, ...rest: never[]) => {
 			const watch = watchQuery(reference, ...rest);
 			const read = watch.localQueryResult.bind(watch);
-			// Every read of a failed result builds a new error, and a hook reads
-			// it on every render. While the failure stays the same, the watch
-			// rethrows the error it reported, so it is sent once and an error
-			// boundary that catches it later counts it as reported.
-			let failed: unknown;
 			watch.localQueryResult = () => {
 				try {
-					const value = read();
-					failed = undefined;
-					return value;
+					return read();
 				} catch (error) {
-					if (failed !== undefined && sameFailure(failed, error)) throw failed;
-					failed = error;
+					if (!(error instanceof Error) || isConvexError(error)) throw error;
+					const key = `${error.name}\n${error.message}`;
+					const earlier = reported.get(key);
+					if (earlier) throw earlier;
+					if (reported.size >= REMEMBERED_FAILURES)
+						reported.delete(reported.keys().next().value as string);
+					reported.set(key, error);
 					report(options, error, reference, "query");
 					throw error;
 				}
@@ -200,14 +206,8 @@ export function reportConvexCallFailures(
 	}
 }
 
-function sameFailure(a: unknown, b: unknown): boolean {
-	return (
-		a instanceof Error &&
-		b instanceof Error &&
-		a.name === b.name &&
-		a.message === b.message
-	);
-}
+/** Failed query results a client remembers, oldest dropped first. */
+const REMEMBERED_FAILURES = 100;
 
 function report(
 	options: Options,

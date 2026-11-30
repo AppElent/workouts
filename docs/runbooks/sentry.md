@@ -128,15 +128,17 @@ Maintainer's hourly incident check files new Sentry issues in Linear.
   `ConvexReactClient` through `reportConvexCallFailures` (`@foundry/core`),
   which `useMutation` and `useAction` call through, and which also watches
   `watchQuery`, the path `useQuery`, `useQueries` (the phone's query cache)
-  and `useQuery_experimental` read: a failing subscription is reported once
-  until it recovers, and its reported error is the one rethrown on later
-  renders, so an error boundary does not send it again. The event has the same
+  and `useQuery_experimental` read: a failed query result is reported once
+  (the client remembers it by function and error text, which carries the
+  result's request ID), and the reported error is the one rethrown on later
+  reads, so an error boundary does not send it again. The event has the same
   shape as a scheduled job: type `ConvexCallFailed`, value
   `<function>: <error class> (message withheld)`, tags `func` and `func_type`
   (`query`, `mutation`, `action`), one Sentry issue per function, plus the
   client-side stack. It is sent under the client's own tag (`foundry-web`,
   `foundry-mobile`), never `foundry-convex`. An expected `ConvexError` (a
-  refusal) is left out, and so is an action the client rejects because its
+  refusal) is left out, also when an error boundary or another caller passes
+  it to `reportError`, and so is an action the client rejects because its
   connection dropped. The error counts as reported, so an error boundary or the
   unhandled-rejection handler does not send it again with its message.
 

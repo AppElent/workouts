@@ -1,13 +1,18 @@
 import {
 	type ConvexCallFailure,
+	isConvexError,
 	withholdConvexCallFailure,
 } from "@foundry/core";
 import * as Sentry from "@sentry/react";
 
 const reported = new WeakSet<Error>();
 
-/** Keep the original stack and avoid reporting the same caught error twice. */
+/**
+ * Keep the original stack and avoid reporting the same caught error twice. An
+ * expected `ConvexError` (a refusal the UI shows) is not reported (APP-1053).
+ */
 export function reportError(error: unknown, operation: string) {
+	if (isConvexError(error)) return;
 	const value = once(error);
 	if (!value) return;
 	Sentry.captureException(value, { tags: { operation, handled: true } });
