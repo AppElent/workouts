@@ -50,6 +50,8 @@ export const ENTRIES = [
 			"vite-build": { name: "VITE_SENTRY_DSN", environments: WEB },
 			"expo-build": { name: "EXPO_PUBLIC_SENTRY_DSN", environments: APP },
 			"expo-local": { name: "EXPO_PUBLIC_SENTRY_DSN", environments: ["local"] },
+			// convex/jobFailures.ts reports failed crons and scheduled jobs (APP-1032).
+			"convex-functions": { name: "SENTRY_DSN", environments: ["production"] },
 		},
 	},
 	{

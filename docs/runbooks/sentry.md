@@ -21,7 +21,7 @@ owns Infisical/EAS/CI setup. Installed SDK versions live in package/lockfiles.
 | --- | --- |
 | Browser/Worker | Navigation/request traces; React/route and caught Convex failures; Worker SSR 5xx fallback. Git SHA or SENTRY_RELEASE aligns web/Worker/maps. Sentry environment is the built Wrangler environment's `environment_name` (CI overrides with `VITE_SENTRY_ENVIRONMENT`), shared by both bundles. |
 | Mobile | Navigation/app-start/network traces, frame/stall measurements, Hermes/native profiling, masked replay, shake-to-report. Sentry environment follows EAS Update channel, with development/production fallback. |
-| Convex | Free-plan log forwarder for failed executions, including scheduled functions; production runs in the shared incident inbox (see [Production](#production)). |
+| Convex | Production reports its own failed crons and scheduled jobs (`convex/jobFailures.ts`, see [Production](#production)); the free-plan log forwarder serves manual runs. |
 
 | Signal | Foundry sampling |
 | --- | --- |
@@ -97,28 +97,28 @@ performance/distributed traces nor authenticated-user attribution.
 
 ### Production
 
-Production failures are forwarded by the shared
-[incident inbox](https://github.com/AppElent/developer-home/blob/main/services/incident-inbox/README.md) in `AppElent/developer-home`, not by this repo's
-script (since 17 Nov 2026). One launchd agent on Eric's always-on Mac,
-`com.appelent.incident-inbox` (run from `~/Developer/.services/developer-home`),
-reads `eric-jansen:workout-tracker:prod` with the logged-in Convex CLI and sends failed executions to this
-app's Sentry project with the same `app=foundry-convex` tag and
-`environment=production`. Its incident poll then files each new Sentry issue in
-Linear (team `APP`, labels `app:foundry` and Source `convex`). Events are grouped
-by throwing function and message, so one helper failing under several queries
-is one Sentry issue; the `func` tag still names the query.
+Since 30 Nov 2026 the deployment reports its own failed crons and scheduled
+jobs (APP-1032); the incident inbox on Eric's Mac that forwarded production
+failures is off. `convex/jobFailures.ts` runs every cron's target through
+`jobFailures.runCron`, which makes each run a scheduled job, and its hourly
+`report` cron reads the failed jobs from `_scheduled_functions` and posts each
+to this app's Sentry project: tag `app=foundry-convex`, `func` = the function,
+`environment=production`, one Sentry issue per failing function. It sends the
+function name and the redacted error text, never arguments. A job scheduled
+more than 25 hours before it fails is not read (`LOOKBACK_MS`). The
+Maintainer's hourly incident check files new Sentry issues in Linear.
 
-- Log: `~/Library/Logs/incident-inbox.log`. A healthy start logs
-  `convex foundry: reading eric-jansen:workout-tracker:prod`.
-- Restart: `launchctl kickstart -k "gui/$(id -u)/com.appelent.incident-inbox"`.
-- Deployment, tag and DSN (`SENTRY_DSN_FOUNDRY`) are set in the inbox's `config.mjs` and
-  its env file; change them there, not here.
+- Variable: `SENTRY_DSN` on `fine-akita-444` (production; the staging web's own `fearless-mouse-671` stays without it, so a staging failure is never sent as production), the same public value
+  as `VITE_SENTRY_DSN`. Without it `report` sends nothing. Set it alone with
+  `npx convex env set --prod SENTRY_DSN '<dsn>'`; `env.manifest.ts` routes
+  Infisical `sentry-dsn` there for `pnpm env:apply production --only convex`.
+- A new cron goes through `internal.jobFailures.runCron` with
+  `viaScheduler(target, args)`; `convex/jobFailures.test.ts` fails otherwise.
+- Failures of queries, mutations and actions a client calls reach Sentry
+  through the client's own reporting.
 
-Do not run `pnpm sentry:convex` against production while the inbox runs:
-Sentry would get each failure twice. The old per-app agent
-`com.appelent.convex-sentry.foundry`, its clone `~/Developer/.services/workouts`
-and the `convex-sentry-run` wrapper are retired
-([APP-98](https://linear.app/appelent/issue/APP-98), [APP-222](https://linear.app/appelent/issue/APP-222)).
+Do not run `pnpm sentry:convex` against production: Sentry would get each
+scheduled failure twice.
 
 If adopting managed Convex reporting, stop the corresponding reader to avoid
 duplicate ingestion. Verify plan support and per-deployment behavior using the
