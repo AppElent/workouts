@@ -189,8 +189,11 @@ type SharedTable =
 	| "hostedWorkouts"
 	| "hostedWorkoutParticipants"
 	| "hostedWorkoutSubmissions";
-/** Tables that hold no account data (finished migration runs). */
-type SystemTable = "exerciseMigrations";
+/** Tables that hold no account data (finished migration runs, job-failure bookkeeping). */
+type SystemTable =
+	| "exerciseMigrations"
+	| "jobFailureCursor"
+	| "jobFailureWatch";
 /**
  * Mirrors of the AppElent login (Clerk), not Foundry data: Delete Foundry data
  * only keeps them because the login stays; `purgeDeletedUser` drops them with

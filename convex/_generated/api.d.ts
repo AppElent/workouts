@@ -12,6 +12,7 @@ import type * as account from "../account.js";
 import type * as accountPortal from "../accountPortal.js";
 import type * as activities from "../activities.js";
 import type * as bodyMetrics from "../bodyMetrics.js";
+import type * as crons from "../crons.js";
 import type * as enduranceActivities from "../enduranceActivities.js";
 import type * as exercises from "../exercises.js";
 import type * as exportData from "../exportData.js";
@@ -19,6 +20,7 @@ import type * as hostedWorkoutParticipants from "../hostedWorkoutParticipants.js
 import type * as hostedWorkoutSubmissions from "../hostedWorkoutSubmissions.js";
 import type * as hostedWorkouts from "../hostedWorkouts.js";
 import type * as http from "../http.js";
+import type * as jobFailures from "../jobFailures.js";
 import type * as lib_appleSignIn from "../lib/appleSignIn.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_clerkUsers from "../lib/clerkUsers.js";
@@ -71,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   accountPortal: typeof accountPortal;
   activities: typeof activities;
   bodyMetrics: typeof bodyMetrics;
+  crons: typeof crons;
   enduranceActivities: typeof enduranceActivities;
   exercises: typeof exercises;
   exportData: typeof exportData;
@@ -78,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   hostedWorkoutSubmissions: typeof hostedWorkoutSubmissions;
   hostedWorkouts: typeof hostedWorkouts;
   http: typeof http;
+  jobFailures: typeof jobFailures;
   "lib/appleSignIn": typeof lib_appleSignIn;
   "lib/auth": typeof lib_auth;
   "lib/clerkUsers": typeof lib_clerkUsers;
