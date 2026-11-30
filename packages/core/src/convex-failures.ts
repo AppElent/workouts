@@ -123,11 +123,21 @@ export function withholdConvexCallFailure<E extends ConvexFailureEvent>(
 
 type Call = (reference: never, ...rest: never[]) => Promise<unknown>;
 
+/** The slice of a query watch this module reads through. */
+type Watch = { localQueryResult: () => unknown };
+type WatchQuery = (reference: never, ...rest: never[]) => Watch;
+
 /** The calls of a `ConvexReactClient` this module watches. */
 export type ConvexCallClient = {
 	query: Call;
 	mutation: Call;
 	action: Call;
+	watchQuery?: WatchQuery;
+};
+
+type Options = {
+	functionName: (reference: never) => string;
+	report: (error: unknown, failure: ConvexCallFailure) => void;
 };
 
 const KINDS: readonly ConvexCallKind[] = ["query", "mutation", "action"];
@@ -135,33 +145,84 @@ const KINDS: readonly ConvexCallKind[] = ["query", "mutation", "action"];
 /**
  * Makes every query, mutation and action the client runs report an unexpected
  * failure, including one the UI catches and only shows (a form's error state).
- * `useMutation` and `useAction` call through these methods. The caller still
- * gets the same rejection; reporting never throws into it.
+ * `useMutation` and `useAction` call through these methods, and `useQuery`,
+ * `useQueries` and `useQuery_experimental` read through `watchQuery`. The
+ * caller still gets the same rejection or throw; reporting never throws into
+ * it.
+ *
+ * The report hangs off the returned promise, so a rejection the caller ignores
+ * no longer reaches the unhandled-rejection handler: an unexpected one is
+ * reported here instead, an expected one (a `ConvexError`) is dropped.
  */
 export function reportConvexCallFailures(
 	client: ConvexCallClient,
-	options: {
-		functionName: (reference: never) => string;
-		report: (error: unknown, failure: ConvexCallFailure) => void;
-	},
+	options: Options,
 ): void {
 	for (const kind of KINDS) {
 		const call = client[kind].bind(client) as Call;
 		client[kind] = ((reference: never, ...rest: never[]) => {
-			const result = call(reference, ...rest);
-			result.catch((error: unknown) => {
-				try {
-					const failure = convexCallFailure(
-						error,
-						options.functionName(reference),
-						kind,
-					);
-					if (failure) options.report(error, failure);
-				} catch {
-					// Reporting must never break the call it watches.
-				}
-			});
+			let result: Promise<unknown>;
+			try {
+				result = call(reference, ...rest);
+			} catch (error) {
+				// `query` throws synchronously for a result already cached as failed.
+				report(options, error, reference, kind);
+				throw error;
+			}
+			result.catch((error: unknown) => report(options, error, reference, kind));
 			return result;
 		}) as Call;
+	}
+	if (client.watchQuery) {
+		const watchQuery = client.watchQuery.bind(client) as WatchQuery;
+		client.watchQuery = ((reference: never, ...rest: never[]) => {
+			const watch = watchQuery(reference, ...rest);
+			const read = watch.localQueryResult.bind(watch);
+			// Every read of a failed result builds a new error, and a hook reads
+			// it on every render. While the failure stays the same, the watch
+			// rethrows the error it reported, so it is sent once and an error
+			// boundary that catches it later counts it as reported.
+			let failed: unknown;
+			watch.localQueryResult = () => {
+				try {
+					const value = read();
+					failed = undefined;
+					return value;
+				} catch (error) {
+					if (failed !== undefined && sameFailure(failed, error)) throw failed;
+					failed = error;
+					report(options, error, reference, "query");
+					throw error;
+				}
+			};
+			return watch;
+		}) as WatchQuery;
+	}
+}
+
+function sameFailure(a: unknown, b: unknown): boolean {
+	return (
+		a instanceof Error &&
+		b instanceof Error &&
+		a.name === b.name &&
+		a.message === b.message
+	);
+}
+
+function report(
+	options: Options,
+	error: unknown,
+	reference: never,
+	kind: ConvexCallKind,
+) {
+	try {
+		const failure = convexCallFailure(
+			error,
+			options.functionName(reference),
+			kind,
+		);
+		if (failure) options.report(error, failure);
+	} catch {
+		// Reporting must never break the call it watches.
 	}
 }

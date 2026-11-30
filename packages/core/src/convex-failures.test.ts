@@ -153,3 +153,111 @@ describe("reportConvexCallFailures", () => {
 		await expect((target.action as unknown as Run)()).rejects.toBe(error);
 	});
 });
+
+describe("reportConvexCallFailures on the paths hooks and caches read", () => {
+	type Read = () => unknown;
+
+	/** A watch that fails like Convex: a new error on every read. */
+	function watching(outcome: { fail: boolean; name?: string }) {
+		const report = vi.fn();
+		const target = {
+			query: () => Promise.resolve(),
+			mutation: () => Promise.resolve(),
+			action: () => Promise.resolve(),
+			watchQuery: () => ({
+				localQueryResult: () => {
+					if (!outcome.fail) return "routines";
+					throw Object.assign(
+						new Error(
+							"[CONVEX Q(routines:list)] [Request ID: 1] Server Error\nUncaught TypeError: 80 kg",
+						),
+						outcome.name ? { name: outcome.name } : {},
+					);
+				},
+			}),
+		} as unknown as ConvexCallClient;
+		reportConvexCallFailures(target, {
+			functionName: (reference) => String(reference),
+			report,
+		});
+		const watch = (
+			target.watchQuery as unknown as (r: string) => { localQueryResult: Read }
+		)("routines:list");
+		return { watch, report };
+	}
+
+	it("reports a failed watch once across renders, and again after it recovers", () => {
+		const outcome = { fail: true };
+		const { watch, report } = watching(outcome);
+		const thrown = (read: Read) => {
+			try {
+				read();
+			} catch (error) {
+				return error;
+			}
+			return undefined;
+		};
+		const first = thrown(watch.localQueryResult);
+		expect(first).toBeInstanceOf(Error);
+		// The reported error object again, so a boundary counts it as sent.
+		expect(thrown(watch.localQueryResult)).toBe(first);
+		expect(report).toHaveBeenCalledTimes(1);
+		expect(report.mock.calls[0]?.[0]).toBe(first);
+		expect(report.mock.calls[0]?.[1]).toEqual({
+			func: "routines:list",
+			kind: "query",
+			errorClass: "TypeError",
+		});
+		outcome.fail = false;
+		expect(watch.localQueryResult()).toBe("routines");
+		outcome.fail = true;
+		expect(() => watch.localQueryResult()).toThrow();
+		expect(report).toHaveBeenCalledTimes(2);
+	});
+
+	it("leaves a watch's ConvexError out", () => {
+		const { watch, report } = watching({ fail: true, name: "ConvexError" });
+		expect(() => watch.localQueryResult()).toThrow();
+		expect(report).not.toHaveBeenCalled();
+	});
+
+	it("reports a query that throws synchronously and rethrows it", () => {
+		const error = new Error("cached failure");
+		const report = vi.fn();
+		const target = {
+			query: () => {
+				throw error;
+			},
+			mutation: () => Promise.resolve(),
+			action: () => Promise.resolve(),
+		} as unknown as ConvexCallClient;
+		reportConvexCallFailures(target, {
+			functionName: () => "routines:list",
+			report,
+		});
+		expect(() => (target.query as unknown as () => unknown)()).toThrow(error);
+		expect(report).toHaveBeenCalledWith(error, {
+			func: "routines:list",
+			kind: "query",
+			errorClass: "Error",
+		});
+	});
+
+	it("reports an ignored rejection instead of leaving it unhandled", async () => {
+		const error = new Error("boom");
+		const report = vi.fn();
+		const unhandled = vi.fn();
+		process.on("unhandledRejection", unhandled);
+		const target = {
+			query: () => Promise.reject(error),
+			mutation: () => Promise.reject(error),
+			action: () => Promise.reject(error),
+		} as unknown as ConvexCallClient;
+		reportConvexCallFailures(target, { functionName: () => "x:y", report });
+		void (target.action as unknown as () => Promise<unknown>)();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		process.off("unhandledRejection", unhandled);
+		expect(report).toHaveBeenCalledTimes(1);
+		expect(unhandled).not.toHaveBeenCalled();
+	});
+});

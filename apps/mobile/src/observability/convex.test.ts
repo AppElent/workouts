@@ -94,13 +94,17 @@ it("does not report an expected ConvexError", async () => {
 	expect(Sentry.captureException).not.toHaveBeenCalled();
 });
 
-it("leaves query watchers untouched unless query debugging is enabled", () => {
-	const watchQuery = jest.fn();
+it("leaves query watch updates unlogged unless query debugging is enabled", () => {
+	const onUpdate = jest.fn();
 	const client = instrumentConvexClient({
 		query: jest.fn(),
 		mutation: jest.fn(),
 		action: jest.fn(),
-		watchQuery,
+		watchQuery: () => ({ onUpdate, localQueryResult: jest.fn() }),
 	} as unknown as ConvexReactClient);
-	expect(client.watchQuery).toBe(watchQuery);
+	const watch = client.watchQuery(
+		makeFunctionReference<"query">("routines:list"),
+		{},
+	);
+	expect(watch.onUpdate).toBe(onUpdate);
 });

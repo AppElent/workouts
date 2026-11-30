@@ -97,3 +97,43 @@ it("returns a successful result untouched", async () => {
 	await Sentry.flush(100);
 	expect(sent).toHaveLength(0);
 });
+
+it("sends a failed subscription once across renders, without its message", async () => {
+	const client = instrumentConvexClient({
+		query: () => Promise.resolve(),
+		mutation: () => Promise.resolve(),
+		action: () => Promise.resolve(),
+		// Convex builds a new error on every read of a failed result.
+		watchQuery: () => ({
+			localQueryResult: () => {
+				throw new Error(
+					"[CONVEX Q(routines:list)] [Request ID: 1] Server Error\nUncaught TypeError: jane@example.nl",
+				);
+			},
+		}),
+	} as unknown as ConvexReactClient);
+	const watch = client.watchQuery(
+		makeFunctionReference<"query">("routines:list"),
+		{},
+	);
+	let thrown: unknown;
+	for (let render = 0; render < 3; render++) {
+		try {
+			watch.localQueryResult();
+		} catch (error) {
+			thrown = error;
+		}
+	}
+	// A hook that throws into render hands the error to the boundary.
+	reportError(thrown, "route.render");
+	await Sentry.flush(100);
+
+	expect(sent).toHaveLength(1);
+	expect(JSON.stringify(sent[0])).not.toContain("jane");
+	expect(sent[0]).toMatchObject({
+		tags: { func: "routines:list", func_type: "query" },
+		exception: {
+			values: [{ value: "routines:list: TypeError (message withheld)" }],
+		},
+	});
+});
