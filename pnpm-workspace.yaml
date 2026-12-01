@@ -100,6 +100,13 @@ overrides:
   # @clerk/react, and pnpm auto-installs optional peers. The app is on
   # @clerk/react (Clerk Core 3), so keep the old package out of the graph.
   "convex>@clerk/clerk-react": "-"
+  # APP-1090. Keep the phone app's Clerk auth stack where it was when the web
+  # app's @clerk/react moved to 6.19: without these, pnpm re-resolves
+  # @clerk/expo's transitive Clerk packages too, which then ship in the next
+  # OTA update untested. Drop them with the next planned @clerk/expo upgrade.
+  "@clerk/expo>@clerk/react": "6.18.4"
+  "@clerk/react@6.18.4>@clerk/shared": "4.43.1"
+  "@clerk/clerk-js>@clerk/shared": "4.43.1"
 
 # APP-113. A peer range that lags behind a version we run on purpose. The entry
 # accepts one version; drop it once its parent is upgraded.
