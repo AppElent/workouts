@@ -61,8 +61,6 @@ export const account = {
 		refusals: {
 			activeActivity:
 				"Finish or cancel the running Activity before deleting your data.",
-			hostedWorkout:
-				"This account is involved in a Hosted Workout. Deleting is unavailable to protect shared records.",
 		},
 	},
 };

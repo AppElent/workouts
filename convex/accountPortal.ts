@@ -4,10 +4,10 @@ import { getOptionalUserId, requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import {
 	accountDeletionBlocker,
+	accountDeletionBlockerCode,
 	type ExportCursor,
 	type ExportTable,
 	exportTables,
-	personalDataBlockerCode,
 	readExportStep,
 	readPersonalTable,
 } from "./lib/personalData";
@@ -62,7 +62,7 @@ export const deletionBlocker = query({
 	args: {},
 	returns: v.union(
 		v.null(),
-		v.object({ code: personalDataBlockerCode, params: v.object({}) }),
+		v.object({ code: accountDeletionBlockerCode, params: v.object({}) }),
 	),
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
