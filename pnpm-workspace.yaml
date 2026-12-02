@@ -79,7 +79,19 @@ overrides:
   "minimatch@5": "^5.1.8"
   "joi@17": "^17.13.8"
   "seroval@1": "^1.6.3"
+  # APP-1109. Dependabot alert #68 (tar >=7.5.22 <8, UnpackSync) stays open:
+  # its only fix is tar 8, a rewrite that eas-cli 24.14.0 (which pins tar 7
+  # exactly, as does 27.11.0) cannot run on. Under tar 8, extract() without
+  # `file` returns a Promise instead of a writable stream, which breaks
+  # `eas project:new` (commandUtils/new/commands.js pipes a tarball into it),
+  # and list() entries are no longer async iterable, which breaks `eas upload`
+  # (commands/upload.js reads the fingerprint and Info.plist with for-await).
+  # eas-cli never calls UnpackSync. Revisit when eas-cli moves to tar 8.
   "tar@7": "^7.5.21"
+  # APP-1109. Dependabot alert #67: cross-spawn >=7.0.0 <7.1.0 command
+  # injection when spawning batch files on Windows. Same selector as
+  # Fairway, Gather and Arcade Club (APP-1077/1078/1079).
+  "cross-spawn@>=7 <7.1.2": "^7.1.2"
   "postcss-selector-parser@6": "^6.1.5"
   "yaml@2": "^2.8.3"
   "ajv@8": "^8.18.0"
