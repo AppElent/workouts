@@ -69,9 +69,9 @@ tap. Study: [profile](../../designs/app/profile_final.html).
     carries the participant together with the account's WOD and WOD result.
     Other athletes keep their own sessions, WODs and WOD results; a session
     whose event is gone opens as an ordinary session. The deletion
-    copy names both. `deletionBlocker` no longer returns `hostedWorkout`; the
-    code stays in the validator for installed apps. Test-data reset still
-    refuses Hosted Workout involvement.
+    copy names both. `deletionBlocker` answers only a running Activity; the
+    `hostedWorkout` code and its copy belong to test-data reset alone, which
+    still refuses Hosted Workout involvement.
   - *Delete my whole AppElent account.* Names the other apps whose data goes
     too. The same deletion, then Clerk's self-deletion, which signs out; on
     iOS the sign-in screen confirms that the login is gone. Unavailable when the Clerk instance disables self-deletion.

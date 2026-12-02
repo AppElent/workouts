@@ -257,9 +257,19 @@ const PERSONAL_DATA_BLOCKERS = [
 ] as const satisfies readonly AppErrorCode[];
 type PersonalDataBlocker = (typeof PERSONAL_DATA_BLOCKERS)[number];
 
-export const personalDataBlockerCode = literals(PERSONAL_DATA_BLOCKERS);
 export const personalDataBlockerValidator = v.union(
-	personalDataBlockerCode,
+	literals(PERSONAL_DATA_BLOCKERS),
+	v.null(),
+);
+
+const ACCOUNT_DELETION_BLOCKERS = [
+	"activeActivity",
+] as const satisfies readonly PersonalDataBlocker[];
+type AccountDeletionBlocker = (typeof ACCOUNT_DELETION_BLOCKERS)[number];
+
+export const accountDeletionBlockerCode = literals(ACCOUNT_DELETION_BLOCKERS);
+export const accountDeletionBlockerValidator = v.union(
+	accountDeletionBlockerCode,
 	v.null(),
 );
 
@@ -275,13 +285,12 @@ function runningActivity(ctx: QueryCtx | MutationCtx, userId: string) {
 /**
  * Why deleting the account's data in the app is unsafe: only a running
  * Activity, which would be lost mid-session. Hosted Workouts are deleted with
- * the account (`deleteHostedWorkoutData`), so this never answers
- * `"hostedWorkout"`; the validator keeps it for installed clients.
+ * the account (`deleteHostedWorkoutData`) instead of blocking it.
  */
 export async function accountDeletionBlocker(
 	ctx: QueryCtx | MutationCtx,
 	userId: string,
-): Promise<PersonalDataBlocker | null> {
+): Promise<AccountDeletionBlocker | null> {
 	return (await runningActivity(ctx, userId)) ? "activeActivity" : null;
 }
 

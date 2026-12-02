@@ -39,7 +39,7 @@ export type AppleRevocation = "notLinked" | "revoked" | "notRevoked";
  * the card checked (an Activity started in another tab). Expected, so they stop
  * the deletion with the blocker's message and are not reported.
  */
-const DELETION_BLOCKERS = ["activeActivity", "hostedWorkout"] as const;
+const DELETION_BLOCKERS = ["activeActivity"] as const;
 export type AppleRevocationBlocker = (typeof DELETION_BLOCKERS)[number];
 
 function deletionBlocker(code: string | undefined) {

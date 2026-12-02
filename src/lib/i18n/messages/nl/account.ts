@@ -61,8 +61,6 @@ export const account = {
 		refusals: {
 			activeActivity:
 				"Rond de actieve activiteit af of annuleer deze voordat je je gegevens verwijdert.",
-			hostedWorkout:
-				"Dit account is betrokken bij een gezamenlijke training. Verwijderen is niet beschikbaar om gedeelde gegevens te beschermen.",
 		},
 	},
 };

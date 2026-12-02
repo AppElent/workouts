@@ -21,14 +21,13 @@ import { appError } from "./lib/errors";
 import { deleteHostedWorkoutData } from "./lib/hosted";
 import {
 	accountDeletionBlocker,
-	personalDataBlockerValidator as blocker,
+	accountDeletionBlockerValidator as blocker,
 	deletePersonalData,
 } from "./lib/personalData";
 
 /**
  * Why deleting this account's data is currently unsafe, if at all: only a
- * running Activity. `"hostedWorkout"` stays in the validator for installed
- * clients but is no longer returned.
+ * running Activity.
  */
 export const deletionBlocker = query({
 	args: {},

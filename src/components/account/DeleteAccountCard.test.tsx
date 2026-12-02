@@ -13,7 +13,7 @@ import { LocaleProvider } from "#/lib/i18n";
 import { DeleteAccountCard } from "./DeleteAccountCard";
 
 const mocks = vi.hoisted(() => ({
-	blocker: null as "activeActivity" | "hostedWorkout" | null | undefined,
+	blocker: null as "activeActivity" | null | undefined,
 	online: true,
 	deleteData: vi.fn(),
 	revokeAction: vi.fn(),
@@ -253,7 +253,7 @@ it("says so when signing out fails after the Foundry data is gone", async () => 
 
 it("shows the server's refusal when deleting fails", async () => {
 	mocks.deleteData.mockRejectedValue(
-		new ConvexError({ code: "hostedWorkout" }),
+		new ConvexError({ code: "activeActivity" }),
 	);
 	setup();
 	fireEvent.click(button("Delete Foundry data only"));
@@ -262,7 +262,7 @@ it("shows the server's refusal when deleting fails", async () => {
 	);
 	expect(
 		await notifications().findByText(
-			/involved in a Hosted Workout\. Deleting is unavailable/,
+			"Finish or cancel the running Activity before deleting your data.",
 		),
 	).toBeTruthy();
 	expect(button("Delete Foundry data only").disabled).toBe(false);

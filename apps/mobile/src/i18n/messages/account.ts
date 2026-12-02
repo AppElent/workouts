@@ -78,8 +78,6 @@ export const accountEn = {
 		refusals: {
 			activeActivity:
 				"Finish or cancel the running Activity before deleting your data.",
-			hostedWorkout:
-				"This account is involved in a Hosted Workout. Deleting is unavailable to protect shared records.",
 		},
 	},
 };
@@ -168,8 +166,6 @@ export const accountNl: typeof accountEn = {
 		refusals: {
 			activeActivity:
 				"Rond de actieve activiteit af of annuleer deze voordat je je gegevens verwijdert.",
-			hostedWorkout:
-				"Dit account is betrokken bij een gezamenlijke training. Verwijderen is niet beschikbaar om gedeelde gegevens te beschermen.",
 		},
 	},
 };
