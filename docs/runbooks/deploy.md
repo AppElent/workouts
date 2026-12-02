@@ -66,12 +66,24 @@ app update records no deployment either (`deployment: false`).
 
 `colorless-sturgeon-704` is shared by every worktree in the default `none` backend
 mode, and any `convex dev --once` from a branch overwrites it with that branch's
-functions. Nothing pushes it from `main` automatically: that would need a dev deploy
-key in GitHub, and the next branch push would undo it anyway.
+functions.
 
-Whoever merges a pull request that changes `convex/` or `packages/core/` (Eric,
-the manager, or the autopilot merge queue) pushes `main` to it right after the
-merge, from a checkout at the new `origin/main`:
+CI keeps it on `main`: **Convex dev** (`.github/workflows/convex-dev.yml`) pushes
+`main`'s functions to it after every merge that changes `convex/`, `packages/core/`,
+or the install (`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`). It runs in
+the `dev` GitHub Environment (deployment branch `main` only) with a Convex **dev**
+deploy key as `CONVEX_DEPLOY_KEY`, from Infisical `dev` `convex-deploy-key`, written
+by `pnpm env:apply dev --only github`. It is its own workflow in concurrency group
+`deploy-dev`, so it never waits on, blocks, or cancels the staging or production
+deploy, and a failed dev push leaves those untouched. It fails before installing
+anything when the key is missing or not a `dev:` key. The key never lands in
+`local`: a deploy key in `.env.local` makes the local Convex guard deny every
+Convex command.
+
+A manual push is only the fallback for a failed or missing run. Whoever merges a
+pull request that changes the backend checks the **Convex dev** run; when it
+failed, rerun it with **Actions → Convex dev → Run workflow** on `main`, or push
+`main` from a checkout at the new `origin/main`:
 
 ```sh
 pnpm convex:push-dev   # or pnpm deploy:dev to refresh foundry-dev too
@@ -84,7 +96,8 @@ back when it is done, or uses an
 [isolated backend](worktree-setup.md#isolated-backends) instead.
 
 On 25 Nov 2026 dev missed two merged training changes (APP-926): the push was
-written as Eric's step, and the factory merges that day never ran it. An
+written as Eric's step, and the factory merges that day never ran it; CI has
+pushed it since APP-1125. An
 `ArgumentValidationError: Object contains extra field …` from dev for a field `main`
 accepts means dev is behind; to compare a function's arguments, run
 `CONVEX_DEPLOY_KEY= CONVEX_DEPLOYMENT_TOKEN= CONVEX_DEPLOYMENT=dev:colorless-sturgeon-704 pnpm exec convex function-spec`
@@ -97,6 +110,10 @@ accepts means dev is behind; to compare a function's arguments, run
   Sentry's latest `foundry` release matches its `release`.
 - A manual run from a branch other than `main` fails at `Guard ref`.
 - The next Convex drift run is green.
+- A backend merge's **Convex dev** run is green, and
+  `CONVEX_DEPLOY_KEY= CONVEX_DEPLOYMENT_TOKEN= CONVEX_DEPLOYMENT=dev:colorless-sturgeon-704 pnpm exec convex function-spec`
+  lists a function that merge added. A dispatch from another branch fails at
+  `Guard ref`; without a `dev:` key in the Environment, at `Check dev key`.
 
 ## Troubleshooting
 

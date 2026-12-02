@@ -157,9 +157,23 @@ describe("Foundry environment manifest", () => {
 		expect(github.map((placement) => placement.variable)).toContain(
 			"CONVEX_DEPLOY_KEY",
 		);
+	});
+
+	// .github/workflows/convex-dev.yml pushes main to the shared dev deployment
+	// with this key (APP-1125). deploy:dev and convex:push-dev blank it, and a
+	// deploy key in .env.local would make the local Convex guard deny every
+	// Convex command, so it reaches only the dev GitHub Environment.
+	it("lands the dev deploy key only in the dev GitHub Environment", () => {
+		const devKey = placements("dev").filter(
+			(placement) => placement.variable === "CONVEX_DEPLOY_KEY",
+		);
+		expect(devKey.map((placement) => placement.destination)).toEqual([
+			{ kind: "github", scope: "dev" },
+		]);
+		expect(devKey[0].entry.key).toBe("convexDeployKey");
 		expect(
-			placements("dev").some(
-				(placement) => placement.variable === "CONVEX_DEPLOY_KEY",
+			placements("local").some(
+				(placement) => placement.entry.key === "convexDeployKey",
 			),
 		).toBe(false);
 	});

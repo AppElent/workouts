@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "repository": "AppElent/developer-home",
   "scope": "project",
-  "ref": "main",
-  "commit": "d5d177521e3d6973109a5604c018f90fe58b77f1",
-  "manifestHash": "dcd312e85417cb214ea54bbac5675e303ad081dfb5528a73076148ab0ffbc122",
+  "ref": "d37ebcc51fe4ea9ee529e866e375c8ca673bdeb8",
+  "commit": "d37ebcc51fe4ea9ee529e866e375c8ca673bdeb8",
+  "manifestHash": "53a03aca5e09009982a66158d56990718eeae50aea22afdd9b1318058c722552",
   "files": {
     "scripts/baseline-mobile.mjs": {
       "sha256": "2ca4cd7d820efda7ad5b902c0c987b724d87197e2c1a4e15d446e39a1085aedf"
@@ -221,12 +221,12 @@
       "sha256": "b2513d59d94c150761b4a285552d5b6aeaa4f2b8b141cf4b9453cf7a93d146b3"
     },
     "docs/standards/sentry-monitoring.md": {
-      "sha256": "04c15f5b144d526a7c9a89c5713a4c48c4cfc7985ab30128d624ab456595aee2",
-      "version": "2.3.0"
+      "sha256": "1343b73b7c3cddfcaad3fa316c14d69b9ab9ed8208a67c57550da6362a55ec8d",
+      "version": "2.4.0"
     },
     "docs/standards/sentry-monitoring/setup.md": {
-      "sha256": "e5074b6cca77038f95b8efa4d74ec6295f2e146a0da8ba2362b506a426116daf",
-      "version": "1.1.0"
+      "sha256": "5464ac451238bec08990c83088b5c63504c4adfdeebc592f986aea6c5e52fbb5",
+      "version": "1.2.0"
     },
     "docs/standards/verification.md": {
       "sha256": "89d59cd2154d83ef1e1b954c1fe09062078527e0806cb071304533b5eb856035",
@@ -318,8 +318,8 @@
       "version": "1.1.2"
     },
     "docs/standards/mcp.md": {
-      "sha256": "4cf2ce320131dbd904967adda2f073f622c6c08856eeb48a6c0899e0d5a3efec",
-      "version": "4.1.0"
+      "sha256": "ed5b7b7ac4e1a1aa5d3ea76a0dc2e0216af5a1270f815dfb696a5e0293ed1126",
+      "version": "4.2.0"
     },
     "docs/standards/pwa.md": {
       "sha256": "847f3533259814cdac4afec4fe04622f96b04891cf04a52de89a1c040b289764",
@@ -409,15 +409,15 @@
       "sha256": "4cb3d7947e1f06f21e35fc76e011c84db45925d83d8f7664e0a5ca2d491c453b"
     },
     "docs/standards/dependency-updates.md": {
-      "sha256": "478bdadca712318c5bafe129489c61bb0964bfcd6dbe3bd4320d32841ad471b2",
-      "version": "2.2.1"
+      "sha256": "b3edd20e04b9ca6e70b1ee146125f119e104d59302fabd07912023358d1c5f3d",
+      "version": "4.0.0"
     },
     "docs/standards/dependency-updates/templates/dependabot.yml": {
       "sha256": "4fc270d852c23460f53d2c220ccdf6f94ae55482bf952006c285c397f4298297"
     },
     "docs/standards/deployments.md": {
-      "sha256": "e9276f753c1c7fb2341b30c416326f785a6c16a880603523633a1851ba49a9bb",
-      "version": "1.4.1"
+      "sha256": "11b3cf67e572b355df485a6802422fa6ed59c29e5a25c8c8db7c8dafd234a3e0",
+      "version": "1.5.0"
     },
     "docs/standards/deployments/templates/deploy.yml": {
       "sha256": "a7e7f489853041842f352b388d89503164ef2b99b4d5520dcad39e6ec8d7ffd2"
@@ -457,8 +457,8 @@
       "sha256": "46b56e44bf07a901ca6f23c11b6bf4d78c68a11b70c01195efeb1e8d7cba8c81"
     },
     "docs/standards/convex.md": {
-      "sha256": "17947756b35e79b260b4ddcd3714a93190d0d1a08f16a71dafce6387240ab624",
-      "version": "2.3.1"
+      "sha256": "833fd4dbb3f042153603f3e7a9342eddcb5aa2c5ae1584b79b857b49fa11ba90",
+      "version": "2.5.0"
     },
     "docs/standards/repo-layout.md": {
       "sha256": "558571b4e54468c304e6fb4b3b3c4dde2e38efe20e02ccfbeb01aea62d74967f",
@@ -504,7 +504,7 @@
       "sha256": "3676673615c25e7ceb75fa7534b68dcdbe99856c715fb79a11c4bafab99e4ea6"
     },
     "docs/standards/mobile-run.md": {
-      "sha256": "2abf8051fa73a10da42a41953330fc25f7e6d144539ea61b7bd7a0017ceebcfb",
+      "sha256": "0978bd31951ed3eb1abb542ec12ed910b93cccd35a231c8819be746f6a51ca68",
       "version": "2.4.0"
     },
     "scripts/run-mobile.mjs": {
@@ -551,12 +551,18 @@
     "docs/standards/keyboard-composer.md": {
       "sha256": "235b11f1d85f9449b66312e048494d35f5401f3295d77a8f1aa27ec6d200dcc7",
       "version": "1.0.0"
+    },
+    "docs/standards/deployments/templates/convex-dev.yml": {
+      "sha256": "7e86839cdd9b6c0f679089b1ef341c9fa7aeec593ac1e7ad449bb7498000ab39"
+    },
+    "docs/standards/sentry-monitoring/examples/convex-job-failures.ts": {
+      "sha256": "bf88f3d0caf26650dd0fa56aa59e1f8470e558e3bfca86af89fa9a7f3438847f"
     }
   },
   "blocks": {
     "AGENTS.md": "5dd11c522805ab3041f27582a641d667534c3594f06ab023a435219f3894dcea",
     "CLAUDE.md": "05ec656f72dec6d13b6d836753684ba24107ef1a96e0ee4e980a4df1ad8141a5",
-    "CODING_STANDARDS.md": "8b50c71e0b8e21a8d4a046d2b2ffc810be4796ceb03f53f873d0a3c29e0ac34c",
+    "CODING_STANDARDS.md": "e06690df747fc2fc886e29452bf3ee464812b7d830c5940279a41b005dac5220",
     "DESIGN_SYSTEM.md": "31dbf9585857225ca1e3e2123036d938f569d1fb429233452a169c870ebf7a09"
   }
 }

@@ -213,14 +213,18 @@ export const ENTRIES = [
 	{
 		key: "convexDeployKey",
 		infisicalKey: "convex-deploy-key",
-		description: "Deploy key: preview kind in staging, production kind in prod",
+		description:
+			"Deploy key: dev kind in dev, preview kind in staging, production kind in prod",
 		secret: true,
 		lands: {
+			// Dev: .github/workflows/convex-dev.yml pushes main to the shared dev
+			// deployment after each backend merge (APP-1125). Never `local`: a deploy
+			// key in .env.local makes the local Convex guard deny every command.
 			// Production: deploy:production's explicit Convex target, ahead of any
 			// CONVEX_DEPLOYMENT or worktree-scoped key in .env.local.
 			workflow: {
 				name: "CONVEX_DEPLOY_KEY",
-				environments: ["preview", "production"],
+				environments: ["dev", "preview", "production"],
 			},
 		},
 	},

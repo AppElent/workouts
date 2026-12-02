@@ -1,0 +1,67 @@
+# From docs/standards/deployments/templates/convex-dev.yml (deployments 1.5.0).
+# The `dev` GitHub Environment holds a Convex dev deploy key for the shared dev
+# deployment (colorless-sturgeon-704) as CONVEX_DEPLOY_KEY, written by
+# `pnpm env:apply dev --only github`. See docs/runbooks/deploy.md.
+#
+# Keeps the shared dev deployment on main's functions. It is its own workflow,
+# so it never blocks, queues behind, or cancels a staging or production deploy
+# (deploy.yml), and a failed dev push leaves those untouched.
+name: Convex dev
+
+on:
+  push:
+    branches: [main]
+    # The backend: Convex functions, the shared core they import (@foundry/core),
+    # and what installs or builds it.
+    paths:
+      - "convex/**"
+      - "packages/core/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/actions/setup/**"
+      - ".github/workflows/convex-dev.yml"
+  # Manual rerun of main, for a missed or failed push.
+  workflow_dispatch:
+
+# One push to dev at a time; a newer merge queues behind the running one and
+# replaces any older run still waiting, so dev ends on the latest main.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  push-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dev
+    permissions: { contents: read }
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+    steps:
+      - name: Guard ref
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Dev pushes run from main only (got ${GITHUB_REF})."
+          exit 1
+
+      # The deploy key alone picks the deployment, and an Environment without
+      # its own key silently inherits a repository one, so check the prefix.
+      - name: Check dev key
+        run: |
+          case "$CONVEX_DEPLOY_KEY" in
+            dev:*) ;;
+            *) echo "::error::CONVEX_DEPLOY_KEY in the dev Environment is missing or not a dev: key."; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: ./.github/actions/setup
+
+      # Core exports compiled files; a fresh runner has no dist yet.
+      - run: pnpm build:packages
+
+      # With a dev: key, `convex deploy` pushes to that dev deployment, never
+      # production. No --cmd: nothing builds or ships besides the functions.
+      - name: Push functions to dev
+        run: pnpm exec convex deploy
