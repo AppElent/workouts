@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when deploying Foundry's web app and backend, or changing deploy.yml or the deploy scripts.
-version: 2.2.0
+version: 2.2.1
 ---
 
 # Deploy
@@ -83,7 +83,9 @@ Convex command.
 A manual push is only the fallback for a failed or missing run. Whoever merges a
 pull request that changes the backend checks the **Convex dev** run; when it
 failed, rerun it with **Actions → Convex dev → Run workflow** on `main`, or push
-`main` from a checkout at the new `origin/main`:
+`main` from a checkout at the new `origin/main`. A failed run can also mean a branch
+left data on shared dev that `main`'s schema rejects; fix that data or that branch,
+not `main`:
 
 ```sh
 pnpm convex:push-dev   # or pnpm deploy:dev to refresh foundry-dev too
