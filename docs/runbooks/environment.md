@@ -78,7 +78,10 @@ deployment itself and runs `convex dev --once` directly under
 fails the run if it was cancelled. A worktree
 with its own backend pushes to it with plain `pnpm exec convex dev --once`.
 `pnpm convex:push-dev` does only the Convex half of `deploy:dev`, without
-Infisical or a Worker deploy: what a merger runs to bring dev up to `main`.
+Infisical or a Worker deploy: the fallback a merger runs to bring dev up to `main`
+when the **Convex dev** workflow failed ([deploy](deploy.md#shared-dev-deployment)).
+That workflow reads the dev deploy key (`convex-deploy-key` in Infisical `dev`) from
+the `dev` GitHub Environment; it never lands in `local`.
 `deploy:production` targets Convex with the production `CONVEX_DEPLOY_KEY` from
 Infisical `prod`, which wins over any selector or worktree key in `.env.local`, and
 deploys the Worker with the `CLOUDFLARE_API_TOKEN` from the GitHub Environment's
