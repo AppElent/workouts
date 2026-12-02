@@ -52,8 +52,8 @@ describe("Convex dev workflow", () => {
 
 	it("deploys only from main, in the dev Environment, with a dev: key", () => {
 		expect(workflow).toMatch(/\n\s+environment: dev\n/);
-		expect(workflow).toContain(
-			"CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}",
+		expect(workflow).toMatch(
+			/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/,
 		);
 		expect(steps).toContain("if: github.ref != 'refs/heads/main'");
 		expect(steps).toMatch(/case "\$CONVEX_DEPLOY_KEY" in\n\s+dev:\*\) ;;/);
