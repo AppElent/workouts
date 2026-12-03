@@ -45,7 +45,9 @@ tap. Study: [profile](../../designs/app/profile_final.html).
     `summary` counts each exported table (capped at 1,000), `deletionBlocker`
     wraps the one above, and `exportPage` pages the same export. Foundry
     tracks no latest write, so `lastActiveAt` is `null`. `deleteAppData`
-    follows [APP-392](https://linear.app/appelent/issue/APP-392).
+    deletes one batch per call through `deleteDataBatch`, the same checks and
+    purge as `account.deleteData` (connected apps, a changed subject and a
+    running Activity are refused), and keeps the login.
   - *Shared login.* Gather, Foundry, Fairway and Arcade Club share one
     AppElent (Clerk) login, so deletion offers two choices, Foundry data only
     first ([APP-392](https://linear.app/appelent/issue/APP-392)).

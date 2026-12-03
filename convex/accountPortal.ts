@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
+import { deleteDataBatch } from "./account";
 import { getOptionalUserId, requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import {
@@ -15,9 +16,9 @@ import {
 /**
  * The AppElent account portal contract (developer-home
  * `standards/account-portal.md`, contract 1). Thin wrappers over the export
- * registry (`lib/personalData`) and `account.deletionBlocker`; the caller
- * comes from the token only. Foundry keeps no profile row, so nothing here
- * writes. `deleteAppData` follows with APP-392.
+ * registry (`lib/personalData`), `account.deletionBlocker` and the shared
+ * account purge; the caller comes from the token only. Foundry keeps no
+ * profile row, so only `deleteAppData` writes, and only deletes.
  */
 
 const CONTRACT = 1 as const;
@@ -126,4 +127,19 @@ export const exportPage = query({
 			next: next ? JSON.stringify(next) : null,
 		};
 	},
+});
+
+/**
+ * Deletes one bounded batch of the caller's Foundry data, as in-app Delete
+ * Foundry data does (`account.deleteData`): the same `deleteDataBatch`. The
+ * Clerk login and its Sign in with Apple grant stay. The portal repeats it
+ * until `done`; a caller without Foundry data is `done` at once.
+ */
+export const deleteAppData = mutation({
+	args: { expectedSubject: v.string() },
+	returns: v.object({ done: v.boolean() }),
+	// The portal uses the shared Clerk session token, which is no connected app.
+	handler: async (ctx, { expectedSubject }) => ({
+		done: await deleteDataBatch(ctx, expectedSubject),
+	}),
 });
