@@ -66,9 +66,11 @@ minimumReleaseAgeExclude:
 
 # Force-patch a transitive vuln without downgrading the direct dependency.
 # ws <8.21.0 has a memory-exhaustion DoS (GHSA-96hv-2xvq-fx4p); convex still
-# pulls a vulnerable range, so pin ws here.
+# pulls a vulnerable range, so pin ws here. APP-1145: ws <8.23.0 also has
+# GHSA-37g9-w4hg-h9qr (Dependabot #70); convex, react-native, eas-cli and
+# expo-device-hub still resolve 8.22.x, so hold ws 8 at ^8.23.0.
 overrides:
-  ws: ">=8.21.0"
+  ws: "^8.23.0"
   # Dependabot advisories on transitive packages whose parents still pin a
   # vulnerable version (eas-cli: nanoid, minimatch, joi, tar, yaml, ajv;
   # miniflare: undici; solid-js: seroval; @tailwindcss/typography:
