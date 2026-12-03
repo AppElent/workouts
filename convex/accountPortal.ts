@@ -1,6 +1,8 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
-import { getOptionalUserId, requireUserId } from "./lib/auth";
+import { mutation, query } from "./_generated/server";
+import { purgeAccountBatch } from "./account";
+import { getOptionalUserId, requireSubject, requireUserId } from "./lib/auth";
+import { rejectConnectedApps } from "./lib/connectedApps";
 import { appError } from "./lib/errors";
 import {
 	accountDeletionBlocker,
@@ -15,9 +17,9 @@ import {
 /**
  * The AppElent account portal contract (developer-home
  * `standards/account-portal.md`, contract 1). Thin wrappers over the export
- * registry (`lib/personalData`) and `account.deletionBlocker`; the caller
- * comes from the token only. Foundry keeps no profile row, so nothing here
- * writes. `deleteAppData` follows with APP-392.
+ * registry (`lib/personalData`), `account.deletionBlocker` and the shared
+ * account purge; the caller comes from the token only. Foundry keeps no
+ * profile row, so only `deleteAppData` writes, and only deletes.
  */
 
 const CONTRACT = 1 as const;
@@ -125,5 +127,24 @@ export const exportPage = query({
 			tables: step.rows.length > 0 ? { [step.table]: step.rows } : {},
 			next: next ? JSON.stringify(next) : null,
 		};
+	},
+});
+
+/**
+ * Deletes one bounded batch of the caller's Foundry data, as in-app Delete
+ * Foundry data does (`account.deleteData`): same purge, same refusals. The
+ * Clerk login and its Sign in with Apple grant stay. The portal repeats it
+ * until `done`; a caller without Foundry data is `done` at once.
+ */
+export const deleteAppData = mutation({
+	args: { expectedSubject: v.string() },
+	returns: v.object({ done: v.boolean() }),
+	handler: async (ctx, { expectedSubject }) => {
+		// The portal uses the shared Clerk session token, which passes this.
+		await rejectConnectedApps(ctx);
+		const userId = await requireSubject(ctx, expectedSubject);
+		const reason = await accountDeletionBlocker(ctx, userId);
+		if (reason) throw appError(reason);
+		return { done: await purgeAccountBatch(ctx, userId) };
 	},
 });

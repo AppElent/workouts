@@ -229,4 +229,89 @@ describe("account portal", () => {
 				alice.query(api.accountPortal.exportPage, { cursor }),
 			).rejects.toThrow("invalid");
 	});
+	it("drains a populated caller's data with `deleteAppData`, keeping others'", async () => {
+		const t = await seeded();
+		await t.run(async (ctx) => {
+			// More than one purge batch.
+			for (let date = 0; date < 2500; date++)
+				await ctx.db.insert("bodyMetrics", {
+					userId: "alice",
+					date,
+					weight: 80,
+					unit: "kg",
+				});
+		});
+		const alice = t.withIdentity({ subject: "alice" });
+		const bobBefore = await drain(t, "bob");
+		expect(await alice.query(api.accountPortal.summary, {})).not.toBeNull();
+		let calls = 0;
+		let done = false;
+		while (!done) {
+			({ done } = await alice.mutation(api.accountPortal.deleteAppData, {
+				expectedSubject: "alice",
+			}));
+			calls++;
+			expect(calls).toBeLessThan(50);
+		}
+		expect(calls).toBeGreaterThan(1);
+		expect(await alice.query(api.accountPortal.summary, {})).toBeNull();
+		expect(await drain(t, "alice")).toEqual({ tables: {}, pages: 1 });
+		expect(await drain(t, "bob")).toEqual(bobBefore);
+		// Repeating after `done` stays done and writes nothing.
+		const before = await allRows(t);
+		expect(
+			await alice.mutation(api.accountPortal.deleteAppData, {
+				expectedSubject: "alice",
+			}),
+		).toEqual({ done: true });
+		expect(await allRows(t)).toEqual(before);
+	});
+
+	it("is done at once for a never-used caller, with no rows created", async () => {
+		const t = await seeded();
+		const before = await allRows(t);
+		expect(
+			await t
+				.withIdentity({ subject: "carol" })
+				.mutation(api.accountPortal.deleteAppData, {
+					expectedSubject: "carol",
+				}),
+		).toEqual({ done: true });
+		expect(await allRows(t)).toEqual(before);
+	});
+
+	it("refuses `deleteAppData` for another subject, signed out, a connected app, or a running Activity", async () => {
+		const t = await seeded();
+		const alice = t.withIdentity({ subject: "alice" });
+		const before = await allRows(t);
+		await expect(
+			alice.mutation(api.accountPortal.deleteAppData, {
+				expectedSubject: "bob",
+			}),
+		).rejects.toThrow("accountChanged");
+		await expect(
+			t.mutation(api.accountPortal.deleteAppData, { expectedSubject: "alice" }),
+		).rejects.toThrow("unauthenticated");
+		await expect(
+			t
+				.withIdentity({
+					subject: "alice",
+					client_id: "mcp-client",
+					scope: "foundry:read foundry:write",
+				})
+				.mutation(api.accountPortal.deleteAppData, {
+					expectedSubject: "alice",
+				}),
+		).rejects.toThrow("readOnly");
+		expect(await allRows(t)).toEqual(before);
+
+		await alice.mutation(api.workoutSessions.create, {});
+		const blocked = await allRows(t);
+		await expect(
+			alice.mutation(api.accountPortal.deleteAppData, {
+				expectedSubject: "alice",
+			}),
+		).rejects.toThrow("activeActivity");
+		expect(await allRows(t)).toEqual(blocked);
+	});
 });

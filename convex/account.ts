@@ -188,9 +188,9 @@ const PURGE_BUDGET = 2000;
  * in other events, then its personal training and nutrition data, Food photo
  * files included. Returns whether nothing is left. Shipped catalogs are
  * untouched, and Foundry keeps no profile row, so a later sign-in starts with
- * a fresh, empty account.
+ * a fresh, empty account. The account portal's `deleteAppData` runs it too.
  */
-async function purgeAccountBatch(ctx: MutationCtx, userId: string) {
+export async function purgeAccountBatch(ctx: MutationCtx, userId: string) {
 	const budget = await deleteHostedWorkoutData(ctx, userId, PURGE_BUDGET);
 	if (budget === null) return false;
 	return deletePersonalData(ctx, userId, { budget, keepPreferences: false });
