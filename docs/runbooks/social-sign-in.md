@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when enabling, configuring, or debugging Apple, Google, or Microsoft sign-in on the shared Appelent Clerk application.
-version: 2.4.0
+version: 2.5.0
 ---
 
 # Social sign-in
@@ -41,11 +41,17 @@ the Apple revocation key below.
 | Web PR preview deploys | Clerk development instance (Infisical `staging` references the `dev` values); unaffected |
 | EAS builds → Clerk instance | `development` → development; `preview` and `production` → production |
 
-Google is offered only by builds on the development Clerk instance (a
-`pk_test_` publishable key), because only that instance has working Google
-credentials. Web and mobile share the rule through `socialSignInProviders`;
-add Google to its production list once production has its own Google OAuth
-client.
+Google stays off on both instances: [auth](../standards/auth.md#clerk-plan)
+3.7.0 allows only Clerk free-plan features, with Apple and Microsoft as the social
+connections (Eric, 27 Nov 2026). Turning Google, MFA, Organizations or another paid
+feature on, also on the development instance for a test, needs Eric's yes first.
+The development instance had Google disabled on 2 Dec 2026, yet the code below
+still offers it there; removing that button is APP-1137.
+
+Until APP-1137 lands, the code offers Google only on builds against the
+development Clerk instance (a `pk_test_` publishable key); web and mobile share
+that rule through `socialSignInProviders`. Production builds never offer it. If
+Eric turns Google back on, production also needs its own Google OAuth client.
 
 Bot sign-up protection is Clerk's **Challenge suspicious sign-ups**, not the
 legacy Smart CAPTCHA (APP-125). The switch is a Dashboard step; the config API
@@ -77,7 +83,8 @@ credentials); production needs them.
 ### 1. Clerk instance
 
 1. **Configure → SSO connections → Add connection → For all users**: add
-   Google, Microsoft, and Apple.
+   Microsoft and Apple. Google stays off (see above); its steps below are for
+   when Eric turns it back on.
 2. **Configure → User & authentication**: keep every sign-up field providers
    do not supply (username, phone, legal acceptance) optional. A required one
    adds a step to first-time social sign-up in every app: mobile shows "Finish

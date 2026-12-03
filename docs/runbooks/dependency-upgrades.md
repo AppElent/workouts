@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when upgrading dependencies.
-version: 1.1.1
+version: 1.2.0
 ---
 
 # Dependency upgrades
@@ -19,10 +19,16 @@ Report versions, compatibility changes, failures, and untested browser/device pa
 
 ## Dependabot
 
-[`.github/dependabot.yml`](../../.github/dependabot.yml) opens weekly grouped
-minor/patch PRs and monthly GitHub Actions PRs; security updates are separate.
+[`.github/dependabot.yml`](../../.github/dependabot.yml) opens monthly grouped
+minor/patch PRs (an exception in `CODING_STANDARDS.md`) and monthly GitHub Actions PRs; security updates are separate.
 Version updates skip majors, Expo SDK-aligned packages, and patched
 `convex-helpers` (security updates still cover them);
 upgrade those with the skill above. Its cooldown must stay at or above
 `minimumReleaseAge` in `pnpm-workspace.yaml`. Dependabot PRs get no Actions
-secrets, so the preview deploy skips them. Review the changelog before merging.
+secrets, so the preview deploy skips them.
+
+Merge policy ([dependency updates](../standards/dependency-updates.md) 4.0.0): a
+patch-only PR (`blast-radius:low`: every update a patch, nothing under
+`.github/`) merges on green CI without a changelog review. Every other Dependabot
+PR, a dev dependency's minor update included (`blast-radius:med`), merges by hand
+after CI passes and the changelog is reviewed. Foundry has no auto-merge.
