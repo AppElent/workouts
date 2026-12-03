@@ -188,29 +188,43 @@ const PURGE_BUDGET = 2000;
  * in other events, then its personal training and nutrition data, Food photo
  * files included. Returns whether nothing is left. Shipped catalogs are
  * untouched, and Foundry keeps no profile row, so a later sign-in starts with
- * a fresh, empty account. The account portal's `deleteAppData` runs it too.
+ * a fresh, empty account.
  */
-export async function purgeAccountBatch(ctx: MutationCtx, userId: string) {
+async function purgeAccountBatch(ctx: MutationCtx, userId: string) {
 	const budget = await deleteHostedWorkoutData(ctx, userId, PURGE_BUDGET);
 	if (budget === null) return false;
 	return deletePersonalData(ctx, userId, { budget, keepPreferences: false });
 }
 
 /**
+ * One checked batch of the signed-in account's own deletion, shared by
+ * in-app `deleteData` and the account portal's `accountPortal.deleteAppData`:
+ * refuses connected apps, another account than `expectedSubject` and a
+ * running Activity, then runs `purgeAccountBatch`. Returns whether nothing is
+ * left.
+ */
+export async function deleteDataBatch(
+	ctx: MutationCtx,
+	expectedSubject: string,
+) {
+	await rejectConnectedApps(ctx);
+	const userId = await requireSubject(ctx, expectedSubject);
+	const reason = await accountDeletionBlocker(ctx, userId);
+	if (reason) throw appError(reason);
+	return purgeAccountBatch(ctx, userId);
+}
+
+/**
  * Deletes one bounded batch of the signed-in account's personal data
- * (`purgeAccountBatch`). Callers repeat until `done`; an interrupted run
+ * (`deleteDataBatch`). Callers repeat until `done`; an interrupted run
  * resumes where it stopped.
  */
 export const deleteData = mutation({
 	args: { expectedSubject: v.string() },
 	returns: v.object({ done: v.boolean() }),
-	handler: async (ctx, { expectedSubject }) => {
-		await rejectConnectedApps(ctx);
-		const userId = await requireSubject(ctx, expectedSubject);
-		const reason = await accountDeletionBlocker(ctx, userId);
-		if (reason) throw appError(reason);
-		return { done: await purgeAccountBatch(ctx, userId) };
-	},
+	handler: async (ctx, { expectedSubject }) => ({
+		done: await deleteDataBatch(ctx, expectedSubject),
+	}),
 });
 
 /**

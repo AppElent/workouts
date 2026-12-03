@@ -1,8 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { purgeAccountBatch } from "./account";
-import { getOptionalUserId, requireSubject, requireUserId } from "./lib/auth";
-import { rejectConnectedApps } from "./lib/connectedApps";
+import { deleteDataBatch } from "./account";
+import { getOptionalUserId, requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import {
 	accountDeletionBlocker,
@@ -132,19 +131,15 @@ export const exportPage = query({
 
 /**
  * Deletes one bounded batch of the caller's Foundry data, as in-app Delete
- * Foundry data does (`account.deleteData`): same purge, same refusals. The
+ * Foundry data does (`account.deleteData`): the same `deleteDataBatch`. The
  * Clerk login and its Sign in with Apple grant stay. The portal repeats it
  * until `done`; a caller without Foundry data is `done` at once.
  */
 export const deleteAppData = mutation({
 	args: { expectedSubject: v.string() },
 	returns: v.object({ done: v.boolean() }),
-	handler: async (ctx, { expectedSubject }) => {
-		// The portal uses the shared Clerk session token, which passes this.
-		await rejectConnectedApps(ctx);
-		const userId = await requireSubject(ctx, expectedSubject);
-		const reason = await accountDeletionBlocker(ctx, userId);
-		if (reason) throw appError(reason);
-		return { done: await purgeAccountBatch(ctx, userId) };
-	},
+	// The portal uses the shared Clerk session token, which is no connected app.
+	handler: async (ctx, { expectedSubject }) => ({
+		done: await deleteDataBatch(ctx, expectedSubject),
+	}),
 });
