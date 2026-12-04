@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Foundry kaarten en grafieken</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a long study page; each component in a 4-cell matrix (dark/light × default/XXXL),
+   then before/after phones. Colours are the runtime tokens from apps/mobile/src/theme/palette.ts
+   and tokens.ts (sportMeta / lightSportMeta). Type sizes follow tokens.ts `type`, multiplied by --k. */
+:root{
+  --bg:#f4f5f0;--surface:#ffffff;--surface2:#e9ece3;--surface3:#dfe3d7;--text:#1a2015;--muted:#535e49;--faint:#606b57;
+  --border:rgba(26,32,21,.12);--sep:rgba(60,62,50,.10);--accent:#466400;--accentFill:#c8f73c;--accentDim:rgba(70,100,0,.10);--onAccent:#0a0b09;
+  --warn:#865500;--warnSoft:rgba(134,85,0,.09);--danger:#b42332;
+  --sStr:#466400;--sStrDim:rgba(70,100,0,.10);--sRun:#9d430a;--sRunDim:rgba(157,67,10,.10);
+  --sRide:#086878;--sRideDim:rgba(8,104,120,.10);--sWod:#b42342;--sWodDim:rgba(180,35,66,.10);
+  --bar:#cfd5c4;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--surface3:#262a23;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--sep:rgba(255,255,255,.14);--accent:#c8f73c;--accentFill:#c8f73c;--accentDim:rgba(200,247,60,.13);--onAccent:#0a0b09;
+  --warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--danger:#ff6b6b;
+  --sStr:#c8f73c;--sStrDim:rgba(200,247,60,.14);--sRun:#ff8a4c;--sRunDim:rgba(255,138,76,.14);
+  --sRide:#4fd1e3;--sRideDim:rgba(79,209,227,.14);--sWod:#ff5d73;--sWodDim:rgba(255,93,115,.14);
+  --bar:#33382f;color-scheme:dark;
+}}
+:root[data-theme="dark"], .force-dark{
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--surface3:#262a23;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--sep:rgba(255,255,255,.14);--accent:#c8f73c;--accentFill:#c8f73c;--accentDim:rgba(200,247,60,.13);--onAccent:#0a0b09;
+  --warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--danger:#ff6b6b;
+  --sStr:#c8f73c;--sStrDim:rgba(200,247,60,.14);--sRun:#ff8a4c;--sRunDim:rgba(255,138,76,.14);
+  --sRide:#4fd1e3;--sRideDim:rgba(79,209,227,.14);--sWod:#ff5d73;--sWodDim:rgba(255,93,115,.14);
+  --bar:#33382f;color-scheme:dark;
+}
+.force-light{
+  --bg:#f4f5f0;--surface:#ffffff;--surface2:#e9ece3;--surface3:#dfe3d7;--text:#1a2015;--muted:#535e49;--faint:#606b57;
+  --border:rgba(26,32,21,.12);--sep:rgba(60,62,50,.10);--accent:#466400;--accentFill:#c8f73c;--accentDim:rgba(70,100,0,.10);--onAccent:#0a0b09;
+  --warn:#865500;--warnSoft:rgba(134,85,0,.09);--danger:#b42332;
+  --sStr:#466400;--sStrDim:rgba(70,100,0,.10);--sRun:#9d430a;--sRunDim:rgba(157,67,10,.10);
+  --sRide:#086878;--sRideDim:rgba(8,104,120,.10);--sWod:#b42342;--sWodDim:rgba(180,35,66,.10);
+  --bar:#cfd5c4;color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,"SF Pro Text",system-ui,sans-serif}
+main{max-width:1500px;margin:0 auto;padding-block:24px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:21px;margin:56px 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h2 small{font-weight:500;color:var(--muted);font-size:14px;margin-left:8px}
+h3{font-size:16px;margin:28px 0 6px}
+p.lead{color:var(--muted);max-width:780px;margin:0 0 12px}
+.meta{color:var(--muted);font-size:13px}
+a{color:var(--accent)}
+code{font:13px ui-monospace,"SF Mono",Menlo,monospace;background:var(--surface2);border-radius:6px;padding:1px 5px}
+.toolbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding-block:8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:flex-end}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px}
+.seg button{font:600 13px system-ui;background:transparent;color:var(--text);border:0;border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.seg button:focus-visible,.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seglabel{font:600 12px system-ui;color:var(--muted);margin-right:6px}
+.card-doc{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px 18px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.opt{border-top:1px solid var(--sep);padding:8px 0 2px;font-size:14px}
+.opt b{display:inline-block;min-width:22px}
+.rec{display:inline-block;font:700 11px system-ui;letter-spacing:.04em;text-transform:uppercase;background:var(--accentDim);color:var(--accent);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:1px}
+.rule{font-size:15px;max-width:860px}
+.rule li{margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--sep);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto}
+
+/* ---------- matrix ---------- */
+.matrix{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:12px}
+.cell{border-radius:22px;background:var(--bg);color:var(--text);border:1px solid var(--border);padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.cell > .tag{font:600 11px system-ui;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.spec{margin-top:8px;color:var(--muted);font-size:14px;max-width:900px}
+.spec b{color:var(--text)}
+
+/* ---------- phone ---------- */
+.pair{display:flex;flex-wrap:wrap;gap:22px;margin-top:14px;align-items:flex-start}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;width:360px;max-width:100%}
+figcaption{font-size:13px;color:var(--muted);line-height:18px}
+figcaption b{display:block;color:var(--text);font-weight:600}
+.ph{--k:1;width:360px;max-width:100%;border-radius:40px;background:var(--bg);color:var(--text);border:1px solid var(--borderStrong,var(--border));box-shadow:0 0 0 6px var(--surface2);padding:10px 16px 22px;display:flex;flex-direction:column;gap:calc(var(--k)*10px);overflow:hidden;font-size:calc(var(--k)*15px)}
+.xxxl{--k:1.35}
+.cell{--k:1}
+.cell.xxxl{--k:1.35}
+.sb{display:flex;justify-content:space-between;font:600 14px system-ui;padding:4px 12px 6px}
+.lt{font:700 calc(var(--k)*34px)/1.1 system-ui;letter-spacing:-.8px;margin:6px 0 0;color:var(--text)}
+.lt.before-lime{color:var(--accent)}
+.sub{color:var(--muted);font-size:calc(var(--k)*15px)}
+.nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:44px}
+.nav .t{text-align:center;font:600 calc(var(--k)*17px) system-ui}
+.circ{width:40px;height:40px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;color:var(--text)}
+.eyebrow{font:800 calc(var(--k)*11px)/1.3 system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.over{font:700 calc(var(--k)*12px)/1.3 system-ui;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.over.acc{color:var(--accent)}
+.num{font-variant-numeric:tabular-nums}
+
+/* components */
+.card{background:var(--surface);border-radius:18px;padding:calc(var(--k)*14px) 16px;display:flex;flex-direction:column;gap:calc(var(--k)*10px);min-width:0}
+.card.tap{position:relative}
+.chead{display:flex;align-items:center;gap:8px;min-width:0}
+.chead .ct{font:700 calc(var(--k)*18px)/1.25 system-ui;flex:1;min-width:0}
+.chev{color:var(--faint);flex:none}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tiles.two{grid-template-columns:repeat(2,1fr)}
+.tile{background:var(--surface);border-radius:14px;padding:calc(var(--k)*11px) 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile.in{background:var(--surface2)}
+.tile .v{font:800 calc(var(--k)*21px)/1.15 system-ui;font-variant-numeric:tabular-nums;color:var(--text);overflow-wrap:anywhere}
+.tile .v small{font:600 calc(var(--k)*13px) system-ui;color:var(--muted);margin-left:2px}
+.tile .l{font:800 calc(var(--k)*11px)/1.3 system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.tile.hl .v{color:var(--accent)}
+.tile.miss .v{color:var(--faint)}
+.xxxl .tiles{grid-template-columns:1fr;gap:0;background:var(--surface);border-radius:14px}
+.xxxl .tiles .tile{display:grid;grid-template-columns:1fr auto;align-items:baseline;border-radius:0;gap:2px 10px;background:transparent}
+.xxxl .tiles .tile .l{grid-column:1;grid-row:1}
+.xxxl .tiles .tile .v{grid-column:2;grid-row:1;text-align:right}
+.xxxl .tiles .tile .d{grid-column:1 / -1;grid-row:2}
+.xxxl .tiles .tile + .tile{border-top:1px solid var(--sep)}
+.d{font:500 calc(var(--k)*13px)/1.35 system-ui;color:var(--muted);display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}
+.d .ar{font-size:.85em}
+.d b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:4px;background:var(--accentDim);color:var(--accent);border-radius:999px;padding:2px 9px;font:700 calc(var(--k)*12px)/1.5 system-ui;white-space:nowrap}
+.statrow{display:flex;flex-wrap:wrap;gap:6px 20px}
+.statrow .s{display:flex;flex-direction:column;min-width:0}
+.statrow .s .v{font:800 calc(var(--k)*21px)/1.15 system-ui;font-variant-numeric:tabular-nums}
+.statrow .s .v small{font:600 calc(var(--k)*13px) system-ui;color:var(--muted);margin-left:2px}
+.statrow .s .l{font:500 calc(var(--k)*13px) system-ui;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--sep);padding-top:calc(var(--k)*10px);font:500 calc(var(--k)*15px) system-ui;min-height:44px;gap:8px}
+.foot .lnk{color:var(--accent);font-weight:600}
+.empty{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.empty .ic{width:calc(var(--k)*36px);height:calc(var(--k)*36px);border-radius:10px;background:var(--surface2);display:grid;place-items:center;color:var(--muted)}
+.empty .et{font:700 calc(var(--k)*17px)/1.3 system-ui}
+.empty .eb{color:var(--muted);font-size:calc(var(--k)*15px);line-height:1.4}
+.pill{display:flex;justify-content:center;align-items:center;gap:6px;min-height:calc(var(--k)*50px);border-radius:999px;background:var(--accentFill);color:var(--onAccent);font:700 calc(var(--k)*17px) system-ui;padding:0 18px;text-align:center}
+.pill.sec{background:var(--surface2);color:var(--text)}
+.tact{color:var(--accent);font:600 calc(var(--k)*15px) system-ui;min-height:44px;display:flex;align-items:center}
+.vo{display:flex;gap:8px;align-items:flex-start;font:500 12px/1.4 system-ui;color:var(--muted);border:1px dashed var(--borderStrong,var(--sep));border-radius:10px;padding:7px 9px;background:transparent}
+.vo svg{flex:none;margin-top:1px}
+.vo i{font-style:normal;color:var(--text)}
+svg text{font-family:-apple-system,system-ui,sans-serif}
+
+/* highlight */
+.hlc{display:flex;gap:12px;align-items:flex-start}
+.trophy{width:calc(var(--k)*40px);height:calc(var(--k)*40px);border-radius:12px;background:var(--accentDim);color:var(--accent);display:grid;place-items:center;flex:none}
+.hlc .h1{font:700 calc(var(--k)*17px)/1.3 system-ui}
+.hlc .h2{color:var(--muted);font-size:calc(var(--k)*14px);line-height:1.4}
+.chg{display:flex;flex-direction:column}
+.chg .r{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:calc(var(--k)*8px) 0;border-top:1px solid var(--sep);align-items:baseline}
+.chg .r:first-child{border-top:0}
+.chg .n{font:600 calc(var(--k)*15px) system-ui;min-width:0}
+.chg .ft{grid-column:1;color:var(--muted);font-size:calc(var(--k)*13px);font-variant-numeric:tabular-nums}
+.chg .dl{grid-row:1 / span 2;grid-column:2;font:700 calc(var(--k)*14px) system-ui;font-variant-numeric:tabular-nums;text-align:right;color:var(--text)}
+.chg .dl.isrec{color:var(--accent)}
+.chg .dl small{display:block;font:500 calc(var(--k)*12px) system-ui;color:var(--muted)}
+.xxxl .chg .r{grid-template-columns:1fr}
+.xxxl .chg .dl{grid-row:auto;grid-column:1;text-align:left}
+
+/* activity row */
+.arow{display:flex;gap:12px;align-items:center;background:var(--surface);border-radius:14px;padding:calc(var(--k)*10px) 12px;min-height:calc(var(--k)*60px)}
+.alist{display:flex;flex-direction:column;background:var(--surface);border-radius:14px;overflow:hidden}
+.alist .arow{border-radius:0}
+.alist .arow + .arow{box-shadow:inset 64px 1px 0 -63px var(--sep)}
+.alist .arow + .arow{border-top:1px solid var(--sep)}
+.stile{width:calc(var(--k)*40px);height:calc(var(--k)*40px);border-radius:11px;display:grid;place-items:center;flex:none}
+.amain{flex:1;min-width:0}
+.at{font:600 calc(var(--k)*17px)/1.25 system-ui;letter-spacing:-.2px;overflow-wrap:anywhere}
+.as{color:var(--muted);font-size:calc(var(--k)*14px);font-variant-numeric:tabular-nums}
+.am{text-align:right;flex:none}
+.am .mv{font:700 calc(var(--k)*16px) system-ui;font-variant-numeric:tabular-nums}
+.am .ml{color:var(--muted);font-size:calc(var(--k)*12px)}
+.am2{display:none}
+.xxxl .arow{align-items:flex-start}
+.xxxl .am{display:none}
+.xxxl .am2{display:block;font:700 calc(var(--k)*15px) system-ui;font-variant-numeric:tabular-nums;margin-top:2px}
+
+/* macro */
+.mac{display:flex;gap:16px;align-items:center}
+.xxxl .mac{flex-direction:column;align-items:stretch}
+.xxxl .mac .ringwrap{align-self:center}
+.ringwrap{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
+.ringwrap .rl{font:600 calc(var(--k)*13px)/1.3 system-ui;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums;max-width:calc(var(--k)*130px)}
+.ringwrap .rl.warn{color:var(--warn)}
+.mrows{flex:1;display:flex;flex-direction:column;gap:calc(var(--k)*9px);min-width:0}
+.mr{display:flex;flex-direction:column;gap:4px}
+.mr .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mr .nm{font:600 calc(var(--k)*14px) system-ui;color:var(--muted)}
+.mr .vl{font:700 calc(var(--k)*15px) system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mr .vl small{font-weight:500;color:var(--muted)}
+.mr .track{height:6px;border-radius:3px;background:var(--surface3);overflow:hidden}
+.mr .fill{height:100%;background:var(--accent);border-radius:3px}
+.meal{background:var(--surface);border-radius:18px;padding:calc(var(--k)*12px) 16px;display:flex;align-items:center;gap:10px}
+.meal .mt{font:700 calc(var(--k)*17px) system-ui}
+.meal .ms{color:var(--muted);font-size:calc(var(--k)*14px)}
+.meal .k{margin-left:auto;font:600 calc(var(--k)*15px) system-ui;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.plus{width:36px;height:36px;border-radius:50%;background:var(--surface2);color:var(--accent);display:grid;place-items:center;flex:none;font:400 24px/1 system-ui}
+.wstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.wstrip div{border-radius:12px;padding:6px 0;font:600 calc(var(--k)*12px)/1.3 system-ui;color:var(--muted)}
+.wstrip div b{display:block;font:600 calc(var(--k)*18px) system-ui;color:var(--text)}
+.wstrip .sel{background:var(--accentFill);color:var(--onAccent)}
+.wstrip .sel b{color:var(--onAccent)}
+.chips{display:flex;gap:8px;overflow:hidden}
+.chip{background:var(--surface2);border-radius:999px;padding:8px 14px;font:600 calc(var(--k)*14px) system-ui;white-space:nowrap;color:var(--muted)}
+.ghost{border:1px solid var(--sep);border-radius:999px;padding:12px 18px;font:500 calc(var(--k)*16px) system-ui;align-self:flex-start}
+.note{font-size:13px;color:var(--muted);max-width:900px}
+.dont{color:var(--danger);font-weight:700}
+.do{color:var(--accent);font-weight:700}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="toolbar" role="toolbar" aria-label="Weergave">
+  <span><span class="seglabel">Thema</span><span class="seg" id="segTheme"><button type="button" id="thSys" data-v="">Systeem</button><button type="button" id="thLight" data-v="light">Licht</button><button type="button" id="thDark" data-v="dark">Donker</button></span></span>
+  <span><span class="seglabel">Taal</span><span class="seg" id="segLang"><button type="button" id="lnNl" data-v="nl">NL</button><button type="button" id="lnEn" data-v="en">EN</button></span></span>
+  <span><span class="seglabel">Tekst</span><span class="seg" id="segSize"><button type="button" id="szDef" data-v="1">Standaard</button><button type="button" id="szX" data-v="1.35">XXXL</button></span></span>
+</div>
+<main>
+<h1>Kaarten, grafieken en de accentregel · ronde 1</h1>
+<p class="meta"><a href="https://linear.app/appelent/issue/APP-1219">APP-1219</a> · Foundry telefoon (iOS, Android; web volgt dezelfde regel) · 4 december 2026 · voor de hillclimb-issues APP-1228, APP-1225, APP-1226 en APP-1222</p>
+<p class="lead">Eén gedeelde stijl voor samenvattingskaarten, stat-tegels, lege staten, grafieken, verschillen, records, activiteitsrijen en de macro-indeling. Gebouwd uit de runtime-tokens (<code>palette.ts</code>, <code>tokens.ts</code>) en de goedgekeurde sessie- en dagboekontwerpen. Zet met de knoppen bovenaan taal en tekstgrootte om; elke component staat hieronder al in donker en licht, standaard en XXXL.</p>
+
+<h2>Keuzes voor Eric <small>aanbeveling eerst</small></h2>
+<div class="grid2">
+  <div class="card-doc"><h3 style="margin-top:0">1 · Verschillen (delta's)</h3>
+    <div class="opt"><b>A</b> Altijd het absolute verschil met eenheid en woorden ("▲ 320 kg meer dan vorige keer"). Nooit een percentage. <span class="rec">Aanbevolen</span><br><span class="meta">Kan nooit "▲ 1279%" worden; leest hetzelfde bij een kleine en een grote basis.</span></div>
+    <div class="opt"><b>B</b> Absoluut, plus een percentage als de basis groot genoeg is (≥ 10 eenheden en verschil ≤ ±100%).<br><span class="meta">Meer informatie, maar twee regels om te onthouden en te testen.</span></div>
+  </div>
+  <div class="card-doc"><h3 style="margin-top:0">2 · Kleur van een verschil</h3>
+    <div class="opt"><b>A</b> Neutraal: pijl en woorden in tekstkleur. Lime alleen bij een record. <span class="rec">Aanbevolen</span><br><span class="meta">Minder volume is niet "fout" (deload); de pijl en het woord dragen de richting, niet de kleur.</span></div>
+    <div class="opt"><b>B</b> Groen omhoog, rood omlaag.<br><span class="meta">Bekend uit beurs-apps, maar oordeelt waar het niet hoort en leunt op kleur.</span></div>
+  </div>
+  <div class="card-doc"><h3 style="margin-top:0">3 · Kcal-ring zonder calorie-doel</h3>
+    <div class="opt"><b>A</b> Gestippelde lege ring met de gegeten kcal in het midden, eronder "Geen calorie-doel" en de actie "Doel instellen ›" naar Doelen. <span class="rec">Aanbevolen</span><br><span class="meta">De kaart houdt dezelfde vorm met en zonder doel; het ontbrekende is benoemd.</span></div>
+    <div class="opt"><b>B</b> Geen ring: kcal als tegel en een rij "Calorie-doel instellen ›".<br><span class="meta">Rustiger, maar de kaart springt van vorm zodra je een doel instelt.</span></div>
+  </div>
+  <div class="card-doc"><h3 style="margin-top:0">4 · Nadruk in een staafgrafiek</h3>
+    <div class="opt"><b>A</b> De huidige periode in accent met haar waarde erboven en een vet label; de rest neutraal. <span class="rec">Aanbevolen</span><br><span class="meta">Eén gemarkeerde waarde per grafiek, zoals de accentregel vraagt.</span></div>
+    <div class="opt"><b>B</b> Alle staven neutraal; accent alleen als een periode een record of het doel haalt.<br><span class="meta">Strenger, maar de meeste weken heeft de grafiek dan geen ankerpunt.</span></div>
+  </div>
+</div>
+
+<h2>De accentregel <small>tekst voor DESIGN_SYSTEM.md en apps/mobile/DESIGN_SYSTEM.md</small></h2>
+<div class="card-doc rule">
+<p style="margin-top:0"><b>Accent rule.</b> Titles, large titles and navigation bar titles use <code>text</code>. Lime (<code>accentFill</code> as a fill, <code>accent</code>/<code>accentInk</code> as ink) marks only:</p>
+<ul>
+<li><b>Actions</b>: the primary pill, text actions such as "Doel instellen ›", the + on a meal.</li>
+<li><b>The selected state</b>: the selected day, segment or tab.</li>
+<li><b>Progress toward a goal</b>: a macro bar, the kcal ring, the session's progress strip.</li>
+<li><b>Highlighted data</b>: at most one value per card that the screen is about right now: a record, the current period in a chart.</li>
+</ul>
+<p>Plain data values (tiles, totals, list metrics) use <code>text</code>, their labels <code>textMuted</code>. A delta is neutral: an arrow and words, never colour alone. Sport tints (<code>sportMeta</code>) name an activity type and are not the accent. Warn (<code>warn</code>) is for over a limit, never for a normal drop.</p>
+<p class="meta" style="margin-bottom:0"><span class="do">Wel</span> "Doel instellen ›" in lime, de geselecteerde dag in lime, een record-badge. <span class="dont">Niet</span> "Samenvatting" of "Voortgang" in lime, het volume in de samenvatting in lime, een lime titel boven een lijst.</p>
+</div>
+
+<h2>Componenten</h2>
+<p class="lead">Elk blok: donker en licht, standaard en XXXL (fontScale 1,35, de drempel van de sessie). De taalknop zet alles in het Engels.</p>
+<div id="components"></div>
+
+<h2>Voor en na</h2>
+<p class="lead">Links het scherm zoals het nu is (hillclimb-schermafdrukken ronde 2 en 4), rechts met deze componenten. Zelfde gegevens: vrijdag 4 december 2026, week 49. Thema, taal en tekstgrootte volgen de knoppen.</p>
+<div id="screens"></div>
+
+<h2>Bronnen <small>wat ze bijdragen, geen pixels</small></h2>
+<div class="card-doc scroll"><table>
+<tr><th>Bron</th><th>Bijdrage</th></tr>
+<tr><td>Foundry sessie-redesign (<code>designs/app/session_redesign_final.md</code>)</td><td>Record-badge (lime-dim pil met trofee), Now-card, overline-stijl, <code>TrendLine</code> zonder kader en "▲ x kg in n weken".</td></tr>
+<tr><td>Foundry dagboek en week (<code>designs/nutrition/diary_final.html</code>, <code>week_final.html</code>)</td><td>Weekstrook met lime selectie, maaltijdkaarten, inhoudskaart met radius 24.</td></tr>
+<tr><td>Apple Fitness en Gezondheid (samenvattingskaarten)</td><td>Kaart = één onderwerp, waarde en context op één regel, de hele kaart tikt door naar het detail.</td></tr>
+<tr><td>Strava (activiteitenfeed)</td><td>Per type één kernmetric: afstand en tempo voor een run, afstand voor een rit.</td></tr>
+<tr><td>MacroFactor en Cronometer (macro-doelen)</td><td>"waarde / doel" op één regel; een macro zonder doel krijgt geen balk.</td></tr>
+</table></div>
+
+<h2>Na goedkeuring</h2>
+<p class="lead">Final <code>designs/app/cards-charts_final.html</code> met companion <code>cards-charts_final.md</code> (componenten, exacte copy NL/EN, bindingen, staten), een rij in <code>designs/README.md</code>, en de accentregel in beide DESIGN_SYSTEM-bestanden (APP-1219, kind build). APP-1228 PR 2, APP-1225, APP-1226 en APP-1222 bouwen ertegen. Bindingen: <code>src/ui/chart*.tsx</code> en <code>trend-line.tsx</code> voor grafieken, <code>empty-state.ios.tsx</code> voor de lege staat, <code>screen-header.tsx</code> en <code>coach-tab-stack.tsx</code> voor titels, <code>sportMeta</code> voor de tegels. Geen Convex-wijziging.</p>
+</main>
+
+<script>
+(function(){
+const T={
+nl:{wk:"wk",kg:"kg",kcal:"kcal",g:"g",km:"km",min:"min",
+ vol:"Volume",dur:"Duur",sets:"Sets",acts:"Activiteiten",weight:"Gewicht",best:"Beste",
+ thisWeek:"Deze week",soFar:"tot nu",avg:"gem.",goal:"Doel",
+ more:"meer dan vorige keer",less:"minder dan vorige keer",same:"gelijk aan vorige keer",
+ moreWeek:"meer dan vorige week",lessWeek:"minder dan vorige week",
+ vsPush:"meer dan Push A op 24 nov",
+ record:"Record",newRecord:"Nieuw record",recordsN:n=>n+" records",
+ benchBest:"Bankdrukken · 85 kg × 5",benchPrev:"2,5 kg boven je vorige beste (82,5 kg × 5, 6 nov)",
+ since:"Sinds vorige keer",sinceSub:"Push A · 24 november",
+ ex:{bench:"Bankdrukken",ohp:"Schouderdrukken",incl:"Incline dumbbell press",tri:"Triceps pushdown",dips:"Dips",squat:"Back squat",dl:"Deadlift"},
+ kgUp:"kg zwaarder",repUp:"rep meer",sameT:"gelijk",
+ noMeasure:"Nog geen meting",weighIn:"Weeg je ›",
+ emptyWeekT:"Nog geen activiteiten deze week",emptyWeekB:"Start een krachtsessie of leg een run of rit vast.",start:"Activiteit starten",
+ emptyVolT:"Nog geen volume om te tonen",emptyVolB:"Na je eerste krachtsessie zie je hier je volume per week.",
+ volPerWeek:"Volume per week",last8:"laatste 8 weken",allProgress:"Alle voortgang",
+ voBars:"Volume per week, laatste 8 weken. Deze week tot nu 8.240 kilo, 3.860 kilo minder dan vorige week. Hoogste week: week 45, 12.400 kilo. Gemiddeld 10.500 kilo.",
+ voTrend:"Gewicht, 6 weken: van 82,4 naar 81,1 kilo, 1,3 kilo minder.",
+ voRing:"Calorieën: 1.460 van 2.300, nog 840.",
+ voRingNo:"Calorieën: 1.460. Geen calorie-doel ingesteld.",
+ voRingOver:"Calorieën: 2.420 van 2.300, 120 boven je doel.",
+ weightTrend:"Gewicht",six:"6 weken",down13:"1,3 kg minder in 6 weken",
+ left:n=>"nog "+n,over:n=>n+" boven doel",ofGoal:"van",noGoal:"Geen calorie-doel",setGoal:"Doel instellen ›",nothingYet:"Nog niets gelogd",
+ prot:"Eiwit",carb:"Koolh.",fat:"Vet",
+ dayT:"Je voeding vandaag",allGoals:"Alle doelen",
+ run:"Hardlopen",ride:"Fietsrit",pushA:"Push A",pullA:"Pull A",wod:"Fran",
+ today:"vandaag",tue:"di 1 dec",wed:"wo 2 dec",sun:"zo 29 nov",mon:"ma 30 nov",
+ pace:"/km",
+ home:"Home",date:"vrijdag 4 december",ready:"Klaar om te bewegen",recent:"Recente activiteiten",runLog:"Hardloopsessie vastleggen",rideLog:"Fietsrit vastleggen",
+ summary:"Samenvatting",exercises:"Oefeningen",done:"Klaar",
+ today2:"Vandaag",bf:"Ontbijt",lunch:"Lunch",din:"Diner",snack:"Tussendoortjes",nothing:"Nog niets",
+ bfS:"Kwark met granola, koffie",lunchS:"Volkoren brood met kip, appel",snackS:"Eiwitshake, banaan",
+ progress:"Voortgang",pickEx:"Kies een oefening om de trends te zien.",exPicker:"Oefeningen",exHead:"OEFENING",
+ recentRecords:"Recente records",cardio:"Hardlopen en fietsen",thisMonth:"deze maand",
+ before:"Voor",after:"Na",
+ tagDD:"Donker · standaard",tagLD:"Licht · standaard",tagDX:"Donker · XXXL",tagLX:"Licht · XXXL",
+ sumCard:"Samenvattingskaart",statTile:"Stat-tegel",emptyState:"Wat ontbreekt",chart:"Grafiek",deltaC:"Verschil",highlight:"Highlights",arowC:"Activiteitsrij",macroC:"Macro-indeling",
+ small:"kleine basis",days:["MA","DI","WO","DO","VR","ZA","ZO"],
+ workSets:"werksets"
+},
+en:{wk:"W",kg:"kg",kcal:"kcal",g:"g",km:"km",min:"min",
+ vol:"Volume",dur:"Duration",sets:"Sets",acts:"Activities",weight:"Weight",best:"Best",
+ thisWeek:"This week",soFar:"so far",avg:"avg",goal:"Goal",
+ more:"more than last time",less:"less than last time",same:"same as last time",
+ moreWeek:"more than last week",lessWeek:"less than last week",
+ vsPush:"more than Push A on 24 Nov",
+ record:"Record",newRecord:"New record",recordsN:n=>n+" records",
+ benchBest:"Bench press · 85 kg × 5",benchPrev:"2.5 kg above your previous best (82.5 kg × 5, 6 Nov)",
+ since:"Since last time",sinceSub:"Push A · 24 November",
+ ex:{bench:"Bench press",ohp:"Overhead press",incl:"Incline dumbbell press",tri:"Triceps pushdown",dips:"Dips",squat:"Back squat",dl:"Deadlift"},
+ kgUp:"kg heavier",repUp:"more rep",sameT:"same",
+ noMeasure:"No weigh-in yet",weighIn:"Weigh in ›",
+ emptyWeekT:"No activities this week yet",emptyWeekB:"Start a strength session or log a run or ride.",start:"Start activity",
+ emptyVolT:"No volume to show yet",emptyVolB:"After your first strength session you'll see your volume per week here.",
+ volPerWeek:"Volume per week",last8:"last 8 weeks",allProgress:"All progress",
+ voBars:"Volume per week, last 8 weeks. This week so far 8,240 kilos, 3,860 kilos less than last week. Highest week: week 45, 12,400 kilos. Average 10,500 kilos.",
+ voTrend:"Weight, 6 weeks: from 82.4 to 81.1 kilos, 1.3 kilos less.",
+ voRing:"Calories: 1,460 of 2,300, 840 left.",
+ voRingNo:"Calories: 1,460. No calorie goal set.",
+ voRingOver:"Calories: 2,420 of 2,300, 120 over your goal.",
+ weightTrend:"Weight",six:"6 weeks",down13:"1.3 kg less in 6 weeks",
+ left:n=>n+" left",over:n=>n+" over goal",ofGoal:"of",noGoal:"No calorie goal",setGoal:"Set a goal ›",nothingYet:"Nothing logged yet",
+ prot:"Protein",carb:"Carbs",fat:"Fat",
+ dayT:"Your nutrition today",allGoals:"All goals",
+ run:"Run",ride:"Ride",pushA:"Push A",pullA:"Pull A",wod:"Fran",
+ today:"today",tue:"Tue 1 Dec",wed:"Wed 2 Dec",sun:"Sun 29 Nov",mon:"Mon 30 Nov",
+ pace:"/km",
+ home:"Home",date:"Friday 4 December",ready:"Ready to move",recent:"Recent activities",runLog:"Log a run",rideLog:"Log a ride",
+ summary:"Summary",exercises:"Exercises",done:"Done",
+ today2:"Today",bf:"Breakfast",lunch:"Lunch",din:"Dinner",snack:"Snacks",nothing:"Nothing yet",
+ bfS:"Quark with granola, coffee",lunchS:"Wholemeal bread with chicken, apple",snackS:"Protein shake, banana",
+ progress:"Progress",pickEx:"Pick an exercise to see its trends.",exPicker:"Exercises",exHead:"EXERCISE",
+ recentRecords:"Recent records",cardio:"Running and cycling",thisMonth:"this month",
+ before:"Before",after:"After",
+ tagDD:"Dark · default",tagLD:"Light · default",tagDX:"Dark · XXXL",tagLX:"Light · XXXL",
+ sumCard:"Summary card",statTile:"Stat tile",emptyState:"What's missing",chart:"Chart",deltaC:"Delta",highlight:"Highlights",arowC:"Activity row",macroC:"Macro layout",
+ small:"small base",days:["MO","TU","WE","TH","FR","SA","SU"],
+ workSets:"working sets"
+}};
+let L="nl",K=1;
+const t=k=>T[L][k];
+const loc=()=>L==="nl"?"nl-NL":"en-GB";
+const f=(n,d=0)=>new Intl.NumberFormat(loc(),{minimumFractionDigits:d,maximumFractionDigits:d}).format(n);
+
+/* icons (stroke, currentColor) */
+const I={
+ chev:s=>`<svg class="chev" width="${s||14}" height="${s||14}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`,
+ back:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`,
+ dumbbell:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M3.5 9.5v5M18 7v10M20.5 9.5v5M6 12h12"/></svg>`,
+ run:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="1.8" fill="currentColor" stroke="none"/><path d="M9 21l3-6 3 2.5V21M6.5 11.5l3-3.5 4 1 2.5 3 3 .5M12 15l1.5-6"/></svg>`,
+ bike:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16l4-7h6l3 7M9.5 9L12 16h1.5M8 6h3"/></svg>`,
+ flame:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.7 3-5.8 3.6-9.3 2.4 1.4 3.4 3.7 3.4 5.6.9-.6 1.5-1.8 1.6-3 2.4 1.9 4.4 4.3 4.4 6.9 0 3.5-2.5 6-6.5 6z"/></svg>`,
+ trophy:s=>`<svg width="${s||20}" height="${s||20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0V4zM8 6H5v1.5A3 3 0 008 10.5M16 6h3v1.5a3 3 0 01-3 3M12 13v4M8.5 20h7M9.5 17h5"/></svg>`,
+ chart:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-6"/></svg>`,
+ target:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>`,
+ cal:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>`,
+ scale:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10a3.5 3.5 0 016 0M12 10l1-1.6"/></svg>`,
+ vo:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9a4 4 0 010 6M19.5 6.5a7.5 7.5 0 010 11"/></svg>`,
+ dots:`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`
+};
+const sport={strength:["--sStr","--sStrDim",I.dumbbell],running:["--sRun","--sRunDim",I.run],cycling:["--sRide","--sRideDim",I.bike],wod:["--sWod","--sWodDim",I.flame]};
+const vo=txt=>`<div class="vo">${I.vo}<span>VoiceOver: <i>"${txt}"</i></span></div>`;
+const arrow=d=>d>0?"▲":d<0?"▼":"=";
+
+/* ---- components ---- */
+function delta(v,unit,words,dec=0){
+  const a=Math.abs(v);
+  return `<div class="d"><span class="ar" aria-hidden="true">${arrow(v)}</span><b>${f(a,dec)} ${unit}</b><span>${words}</span></div>`;
+}
+function tile(o){
+  const cls=["tile",o.in?"in":"",o.hl?"hl":"",o.miss?"miss":""].join(" ");
+  return `<div class="${cls}"><div class="v">${o.v}${o.u?`<small>${o.u}</small>`:""}</div><div class="l">${o.l}</div>${o.d||""}</div>`;
+}
+function statTiles(){
+  return `<div class="tiles">${tile({v:"1:02",l:t("dur")})}${tile({v:"16",l:t("sets")})}${tile({v:f(4280),u:t("kg"),l:t("vol"),d:delta(320,t("kg"),L==="nl"?"meer":"more")})}</div>
+  <div class="tiles two">${tile({v:"85 × 5",u:t("kg"),l:t("ex").bench,hl:1,d:`<div class="d"><span class="badge">${I.trophy(13)}${t("record")}</span></div>`})}${tile({v:"—",l:t("weight"),miss:1,d:`<div class="d"><span>${t("noMeasure")}</span><span class="tact" style="min-height:0">${t("weighIn")}</span></div>`})}</div>`;
+}
+function bars(k,{empty}={}){
+  const data=[9800,11200,10400,12400,8100,11800,12100,8240],wk=[42,43,44,45,46,47,48,49];
+  const W=320,H=Math.round(132*k),top=Math.round(22*k),bot=Math.round(20*k),ch=H-top-bot,max=13000,bw=26,gap=(W-8*bw)/8;
+  const fs=Math.round(10*k),avg=10505,ay=top+ch-(avg/max)*ch;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("voBars")}">`;
+  s+=`<line x1="0" x2="${W}" y1="${top+ch}" y2="${top+ch}" style="stroke:var(--sep)" stroke-width="1"/>`;
+  data.forEach((v,i)=>{const x=gap/2+i*(bw+gap),h=(v/max)*ch,cur=i===7;
+    s+=`<rect x="${x}" y="${top+ch-h}" width="${bw}" height="${h}" rx="5" style="fill:var(${cur?"--accent":"--bar"})"/>`;
+    const show=k<1.2||i%2===1||cur;
+    if(show)s+=`<text x="${x+bw/2}" y="${H-4}" text-anchor="middle" font-size="${fs}" style="fill:var(${cur?"--text":"--muted"})" font-weight="${cur?700:400}">${cur?t("thisWeek").split(" ")[0]==="Deze"?t("wk")+" "+wk[i]:t("wk")+wk[i]:(L==="nl"?t("wk")+" ":t("wk"))+wk[i]}</text>`;
+    if(cur)s+=`<text x="${x+bw/2}" y="${top+ch-h-6}" text-anchor="middle" font-size="${Math.round(12*k)}" font-weight="700" style="fill:var(--text)">${f(v/1000,1)}k</text>`;
+  });
+  s+=`<line x1="0" x2="${W}" y1="${ay}" y2="${ay}" style="stroke:var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  s+=`<text x="0" y="${ay-5}" font-size="${fs}" style="fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px">${t("avg")} ${f(10.5,1)}k</text>`;
+  return s+"</svg>";
+}
+function trend(k){
+  const pts=[82.4,82.1,82.3,81.8,81.6,81.4,81.5,81.2,81.1],W=320,H=Math.round(86*k),pad=Math.round(14*k),lo=80.8,hi=82.7;
+  const xy=pts.map((v,i)=>[8+i*((W-60)/(pts.length-1)),pad+(hi-v)/(hi-lo)*(H-2*pad)]);
+  const d=xy.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  const last=xy[xy.length-1],first=xy[0],fs=Math.round(11*k);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("voTrend")}">
+  <path d="${d} L${last[0]} ${H} L${first[0]} ${H} Z" style="fill:var(--accentDim)"/>
+  <path d="${d}" fill="none" style="stroke:var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="${first[0]}" cy="${first[1]}" r="3" style="fill:var(--muted)"/>
+  <circle cx="${last[0]}" cy="${last[1]}" r="4.5" style="fill:var(--accent);stroke:var(--surface)" stroke-width="2"/>
+  <text x="${last[0]+8}" y="${last[1]+fs/3}" font-size="${fs}" font-weight="700" style="fill:var(--text)">${f(81.1,1)}</text>
+  <text x="${first[0]+6}" y="${first[1]-6}" font-size="${fs}" style="fill:var(--muted)">${f(82.4,1)}</text></svg>`;
+}
+function ring(k,{eaten,goal}){
+  const S=Math.round(108*k),sw=Math.round(9*k),r=(S-sw)/2,c=2*Math.PI*r,cx=S/2;
+  const p=goal?Math.min(eaten/goal,1):0;
+  let s=`<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" aria-hidden="true">`;
+  s+=goal?`<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" style="stroke:var(--surface3)" stroke-width="${sw}"/>`
+         :`<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" style="stroke:var(--faint)" stroke-width="2" stroke-dasharray="4 5"/>`;
+  if(goal&&p>0)s+=`<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" style="stroke:var(--accent)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(c*p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cx})"/>`;
+  s+=`<text x="${cx}" y="${cx+2}" text-anchor="middle" font-size="${Math.round(22*k)}" font-weight="800" style="fill:var(--text)">${f(eaten)}</text>`;
+  s+=`<text x="${cx}" y="${cx+Math.round(18*k)}" text-anchor="middle" font-size="${Math.round(11*k)}" style="fill:var(--muted)">${goal?t("ofGoal")+" "+f(goal):t("kcal")}</text></svg>`;
+  return s;
+}
+function macroRow(name,v,target){
+  return `<div class="mr"><div class="top"><span class="nm">${name}</span><span class="vl">${f(v)}${target?` <small>/ ${f(target)} ${t("g")}</small>`:` <small>${t("g")}</small>`}</span></div>${target?`<div class="track"><div class="fill" style="width:${Math.min(100,v/target*100)}%"></div></div>`:""}</div>`;
+}
+function macro(k,mode){
+  const st={normal:{e:1460,g:2300,p:92,c:160,fa:48},nogoal:{e:1460,g:0,p:92,c:160,fa:48},empty:{e:0,g:2300,p:0,c:0,fa:0},over:{e:2420,g:2300,p:141,c:262,fa:83}}[mode];
+  let lbl;
+  if(mode==="nogoal")lbl=`<div class="rl">${t("noGoal")}</div><div class="tact" style="min-height:44px;font-size:calc(var(--k)*14px)">${t("setGoal")}</div>`;
+  else if(mode==="over")lbl=`<div class="rl warn">▲ ${t("over")(f(120))}</div>`;
+  else if(mode==="empty")lbl=`<div class="rl">${t("nothingYet")}</div>`;
+  else lbl=`<div class="rl">${t("left")(f(840))} ${t("kcal")}</div>`;
+  const voT=mode==="nogoal"?t("voRingNo"):mode==="over"?t("voRingOver"):mode==="empty"?(L==="nl"?"Calorieën: 0 van 2.300. Nog niets gelogd.":"Calories: 0 of 2,300. Nothing logged yet."):t("voRing");
+  return `<div class="card" style="border-radius:24px"><div class="mac"><div class="ringwrap">${ring(k,{eaten:st.e,goal:st.g})}${lbl}</div>
+  <div class="mrows"><div class="ct" style="font:700 calc(var(--k)*17px) system-ui">${t("dayT")}</div>${macroRow(t("prot"),st.p,130)}${macroRow(t("carb"),st.c,0)}${macroRow(t("fat"),st.fa,70)}</div></div>
+  <div class="foot"><span>${t("allGoals")}</span>${I.chev()}</div></div>${vo(voT)}`;
+}
+function arow(o){
+  const [c,dim,ic]=sport[o.s];
+  return `<div class="arow"><div class="stile" style="background:var(${dim});color:var(${c})">${ic}</div>
+  <div class="amain"><div class="at">${o.t}${o.rec?` <span class="badge" style="vertical-align:2px">${I.trophy(12)}${t("record")}</span>`:""}</div><div class="as">${o.sub}</div><div class="am2">${o.m}${o.ml?` <span class="as" style="font-weight:500">${o.ml}</span>`:""}</div></div>
+  <div class="am"><div class="mv">${o.m}</div>${o.ml?`<div class="ml">${o.ml}</div>`:""}</div></div>`;
+}
+function acts(n){
+  const a=[
+   {s:"strength",t:t("pushA"),sub:t("today")+" · 1:02",m:f(4280)+" kg",ml:"16 "+t("sets").toLowerCase(),rec:1},
+   {s:"running",t:t("run"),sub:t("wed")+" · 32:10",m:f(5.4,1)+" km",ml:"5:57 /km"},
+   {s:"strength",t:t("pullA"),sub:t("tue")+" · 58 "+t("min"),m:f(3960)+" kg",ml:"15 "+t("sets").toLowerCase()},
+   {s:"cycling",t:t("ride"),sub:t("sun")+" · 1:24",m:f(38.2,1)+" km",ml:"27,3 km/u".replace("27,3",f(27.3,1)).replace("km/u",L==="nl"?"km/u":"km/h")},
+   {s:"wod",t:t("wod"),sub:"za 28 nov".replace("za 28 nov",L==="nl"?"za 28 nov":"Sat 28 Nov"),m:"6:42",ml:L==="nl"?"tijd":"time"}];
+  return `<div class="alist">${a.slice(0,n||a.length).map(arow).join("")}</div>`;
+}
+function emptyCard(icon,title,body,action,primary){
+  return `<div class="card"><div class="empty"><div class="ic">${icon}</div><div class="et">${title}</div><div class="eb">${body}</div>${action?(primary?`<div class="pill" style="align-self:stretch;margin-top:6px">${action}</div>`:`<div class="tact">${action}</div>`):""}</div></div>`;
+}
+function weekCard(k){
+  return `<div class="card tap"><div class="chead"><span class="over" style="flex:1">${t("thisWeek")}</span>${I.chev()}</div>
+  <div class="statrow"><div class="s"><span class="v">3</span><span class="l">${t("acts").toLowerCase()}</span></div><div class="s"><span class="v">2:32</span><span class="l">${t("dur").toLowerCase()}</span></div><div class="s"><span class="v">${f(8240)}<small>kg</small></span><span class="l">${t("vol").toLowerCase()}</span></div></div>
+  ${weekDots(k)}
+  ${delta(-3860,"kg",t("lessWeek"))}</div>`;
+}
+function weekDots(k){
+  const d=t("days"),on={1:"strength",2:"running",4:"strength"};
+  return `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${d.map((x,i)=>{const s=on[i];const st=s?sport[s]:null;
+   return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;font:600 calc(var(--k)*11px) system-ui;color:var(${i===4?"--text":"--muted"})"><span style="width:calc(var(--k)*24px);height:calc(var(--k)*24px);border-radius:8px;display:grid;place-items:center;background:${st?`var(${st[1]})`:"var(--surface2)"};color:${st?`var(${st[0]})`:"transparent"};${i===4?"box-shadow:0 0 0 1.5px var(--text)":""}">${st?st[2].replace(/width="22" height="22"/,'width="14" height="14"'):""}</span>${x}</div>`}).join("")}</div>`;
+}
+function volCard(k){
+  return `<div class="card tap"><div class="chead"><div style="flex:1;min-width:0"><div class="over">${t("volPerWeek")}</div><div class="statrow" style="margin-top:4px"><div class="s"><span class="v">${f(8240)}<small>kg</small></span><span class="l">${t("thisWeek").toLowerCase()} · ${t("soFar")}</span></div></div></div>${I.chev()}</div>${bars(k)}</div>${vo(t("voBars"))}`;
+}
+function weightCard(k){
+  return `<div class="card tap"><div class="chead"><div style="flex:1;min-width:0"><div class="over">${t("weightTrend")} · ${t("six")}</div><div class="statrow" style="margin-top:4px"><div class="s"><span class="v">${f(81.1,1)}<small>kg</small></span></div></div></div>${I.chev()}</div>${trend(k)}${delta(-1.3,"kg",L==="nl"?"in 6 weken":"in 6 weeks",1)}</div>${vo(t("voTrend"))}`;
+}
+function recordCard(){
+  return `<div class="card"><div class="hlc"><div class="trophy">${I.trophy(22)}</div><div style="min-width:0"><div class="over acc">${t("newRecord")}</div><div class="h1">${t("benchBest")}</div><div class="h2">${t("benchPrev")}</div></div></div></div>`;
+}
+function changeCard(){
+  const e=t("ex");
+  const rows=[
+   [e.bench,"82,5 × 5 → 85 × 5",`+${f(2.5,1)} kg`,t("record"),1],
+   [e.ohp,"50 × 6 → 50 × 7","+1 rep",""],
+   [e.dips,"+5 kg × 2 → +10 kg × 6",`+${f(170)} kg`,L==="nl"?"volume · kleine basis":"volume · small base"],
+   [e.tri,"32,5 × 12 → 30 × 12",`−${f(2.5,1)} kg`,""],
+   [e.incl,"26 × 10",t("sameT"),""]];
+  return `<div class="card"><div class="chead"><div style="flex:1"><div class="over">${t("since")}</div><div class="sub" style="font-size:calc(var(--k)*13px)">${t("sinceSub")}</div></div></div><div class="chg">${rows.map(r=>`<div class="r"><span class="n">${r[0]}</span><span class="ft">${L==="en"?r[1].replace(/(\d),(\d)/g,"$1.$2"):r[1]}</span><span class="dl ${r[4]?"isrec":""}">${r[2]}${r[3]?`<small>${r[4]?"":""}${r[3]}</small>`:""}</span></div>`).join("")}</div></div>`;
+}
+function deltaSpec(){
+  return `<div class="card"><div class="over">${L==="nl"?"Zo":"Like this"}</div>
+   ${delta(320,"kg",t("vsPush"))}
+   ${delta(-3860,"kg",t("lessWeek"))}
+   ${delta(170,"kg",L==="nl"?"meer volume op dips (vorige keer 10 kg)":"more volume on dips (last time 10 kg)")}
+   ${delta(0,"",t("same")).replace("<b>0 </b>","")}
+   <div class="d"><span class="badge">${I.trophy(13)}${t("record")}</span><span>+${f(2.5,1)} kg ${L==="nl"?"op je beste":"on your best"}</span></div>
+   <div class="over" style="margin-top:6px">${L==="nl"?"Nooit":"Never"}</div>
+   <div class="d" style="text-decoration:line-through;color:var(--danger)">▲ 1279%</div>
+   <div class="d" style="text-decoration:line-through;color:var(--danger)">${L==="nl"?"Alleen een groene pijl, zonder woorden":"A green arrow alone, no words"}</div></div>`;
+}
+
+/* ---- matrix ---- */
+const COMPS=[
+ ["sumCard",k=>weekCard(k)+volCard(k),"<b>Samenvattingskaart.</b> Overline met het onderwerp, de hele kaart tikt door (chevron rechtsboven). Kernwaarden op één regel in tekstkleur met eenheid klein en grijs. Daaronder hooguit één grafiek of strook en één verschil. Radius 18 (<code>cardLg</code>), <code>surface</code>."],
+ ["statTile",k=>statTiles(),"<b>Stat-tegel.</b> Waarde (<code>type.stat</code>, 21) in tekstkleur, label als eyebrow. Optioneel een verschil eronder. Accent alleen als <i>hl</i>: een record, met de record-badge van de sessie. Ontbrekende waarde: \"—\" in faint plus de actie. Bij XXXL worden tegels rijen in één lijst (label links, waarde rechts)."],
+ ["emptyState",k=>emptyCard(I.cal,t("emptyWeekT"),t("emptyWeekB"),t("start"),1)+emptyCard(I.chart,t("emptyVolT"),t("emptyVolB"),""),"<b>Wat ontbreekt.</b> In de kaart waar de inhoud zou staan: icoon in <code>surface2</code>, wat er ontbreekt (titel), waarom of wanneer het verschijnt, en één actie als die bestaat. Geen nul-tegels (\"0 activiteiten\", \"0:00\")."],
+ ["chart",k=>volCard(k)+weightCard(k),"<b>Grafiek.</b> Kaal, geschaald op het eigen bereik (staven vanaf nul). Eén gemarkeerde waarde in accent met label erboven en vet aslabel, de rest <code>--bar</code>. Gemiddelde als gestippelde lijn mét tekst. Elk diagram krijgt een VoiceOver-zin (<code>accessibilityLabel</code>) met periode, huidige waarde, verschil, hoogste en gemiddelde; niets hangt af van kleur. XXXL: hogere grafiek, om het andere aslabel."],
+ ["deltaC",k=>deltaSpec(),"<b>Verschil.</b> Pijl ▲/▼ of =, het absolute verschil vet met eenheid, en waarmee vergeleken (\"meer dan vorige keer\"). Neutraal van kleur. Nooit een percentage (keuze 1A). Een record krijgt de badge, geen kleur op het getal."],
+ ["highlight",k=>recordCard()+changeCard(),"<b>Highlights.</b> <i>Nieuw record</i>: trofee-tegel in <code>accentDim</code>, overline in accent, de set, en het verschil met het vorige beste. <i>Sinds vorige keer</i>: per oefening de topset toen → nu en het verschil; een record in accent met het woord Record; kleine basis toont het absolute volume. Sluit aan op de record-badge en Now-card van de sessie."],
+ ["arowC",k=>acts(),"<b>Activiteitsrij.</b> Sporttegel 40 pt met <code>sportMeta</code>-kleur en icoon, titel, datum · duur, rechts de kernmetric per type: kracht volume + sets, run afstand + tempo, rit afstand + snelheid, WOD tijd. Bij XXXL schuift de metric onder de titel."],
+ ["macroC",k=>macro(k,"normal")+macro(k,"nogoal")+macro(k,"over")+macro(k,"empty"),"<b>Macro-indeling.</b> Ring met gegeten / doel en \"nog 840 kcal\". Macro's als <i>waarde / doel g</i> op één regel met balk; zonder doel alleen de waarde, geen balk (koolhydraten hier). Geen calorie-doel: gestippelde ring en \"Doel instellen ›\" naar Doelen (keuze 3A). Boven het doel: warn met ▲ en woorden. Leeg: ring zonder boog en \"Nog niets gelogd\". Bij XXXL staat de ring boven de macro's."]
+];
+function renderComponents(){
+  const el=document.getElementById("components");
+  el.innerHTML=COMPS.map(([key,fn,spec])=>{
+    const cells=[["force-dark",1,"tagDD"],["force-light",1,"tagLD"],["force-dark xxxl",1.35,"tagDX"],["force-light xxxl",1.35,"tagLX"]]
+      .map(([cls,k,tag])=>`<div class="cell ${cls}"><div class="tag">${t(tag)}</div>${fn(k)}</div>`).join("");
+    return `<h3 id="c-${key}">${t(key)}</h3><p class="spec">${spec}</p><div class="matrix">${cells}</div>`;
+  }).join("");
+}
+
+/* ---- screens ---- */
+const sbar=`<div class="sb"><span>9:41</span><span>●●● ▮</span></div>`;
+function phone(inner,cap){return `<figure><div class="ph ${K>1?"xxxl":""}">${sbar}${inner}</div><figcaption>${cap}</figcaption></figure>`}
+function homeBefore(){
+  return phone(`<div class="lt">${t("home")}</div><div class="sub">${t("date")}</div><div style="font:800 calc(var(--k)*24px)/1.2 system-ui">${t("ready")}</div>
+  <div class="eyebrow">${t("thisWeek")}</div><div class="tiles two">${tile({v:"3",l:t("acts")})}${tile({v:"2:32",l:t("dur")})}</div>
+  <div class="pill">${t("start")}</div><div class="ghost">${t("runLog")}</div><div class="ghost">${t("rideLog")}</div>
+  <div class="eyebrow">${t("recent")}</div>
+  ${["Push A|"+(L==="nl"?"4 dec 2026":"4 Dec 2026")+" · 1:02","Hardlopen|2 dec 2026 · 32:10","Pull A|1 dec 2026 · 58:12"].map(x=>{const[a,b]=x.split("|");return `<div class="arow"><div class="stile" style="background:var(--sStrDim);color:var(--sStr)">${I.dumbbell}</div><div class="amain"><div class="at">${a}</div><div class="as">${b}</div></div></div>`}).join("")}`,
+  `<b>${t("before")}</b>${L==="nl"?"Elke activiteit hetzelfde lime icoon, geen kernmetric; tegels zonder context; twee losse ghost-knoppen.":"Every activity gets the same lime icon and no key metric; tiles without context; two loose ghost buttons."}`);
+}
+function homeAfter(){
+  return phone(`<div class="lt">${t("home")}</div><div class="sub">${t("date")}</div>
+  ${weekCard(K)}
+  <div class="pill">${t("start")}</div>
+  <div class="eyebrow">${t("recent")}</div>${acts(4)}`,
+  `<b>${t("after")}</b>${L==="nl"?"Weekkaart met dagstrook in sporttinten en één neutraal verschil; Run/Rit vastleggen zit in Activiteit starten (APP-1225); rijen per type met kernmetric en record-badge.":"Week card with a day strip in sport tints and one neutral delta; logging a run or ride lives in Start activity (APP-1225); typed rows with a key metric and record badge."}`);
+}
+function homeEmpty(){
+  return phone(`<div class="lt">${t("home")}</div><div class="sub">${t("date")}</div>
+  ${emptyCard(I.cal,t("emptyWeekT"),t("emptyWeekB"),t("start"),1)}`,
+  `<b>${t("after")} · ${L==="nl"?"lege week":"empty week"}</b>${L==="nl"?"Geen nul-tegels; de kaart zegt wat ontbreekt en biedt de actie.":"No zero tiles; the card says what's missing and offers the action."}`);
+}
+function sumBefore(){
+  return phone(`<div class="nav"><span class="circ">${I.back}</span><span class="t" style="color:var(--accent)">${t("summary")}</span><span></span></div>
+  <div class="tiles">${tile({v:"1:02",l:t("dur")})}${tile({v:"16",l:t("sets")})}${tile({v:f(4280),u:"kg",l:t("vol"),hl:1})}</div>
+  <div class="eyebrow">${t("exercises")}</div>
+  <div class="card"><div style="font:700 calc(var(--k)*17px) system-ui">${t("ex").bench}</div><div class="chips" style="flex-wrap:wrap"><span class="chip">60 × 8</span><span class="chip" style="color:var(--text)">85 × 5</span><span class="chip" style="color:var(--text)">80 × 6</span></div><div class="sub">${t("best")}: 85 kg × 5</div></div>
+  <div class="pill">${t("done")}</div>`,
+  `<b>${t("before")}</b>${L==="nl"?"Titel en volume in lime: lime betekent niet meer \"tik hier\". Geen record, geen vergelijking met vorige keer.":"Title and volume in lime: lime no longer means \"tap this\". No record, no comparison with last time."}`);
+}
+function sumAfter(){
+  return phone(`<div class="nav"><span class="circ">${I.back}</span><span class="t">${t("summary")}</span><span></span></div>
+  ${recordCard()}
+  <div class="tiles">${tile({v:"1:02",l:t("dur")})}${tile({v:"16",l:t("sets")})}${tile({v:f(4280),u:"kg",l:t("vol"),d:delta(320,"kg",L==="nl"?"meer":"more")})}</div>
+  ${changeCard()}
+  <div class="pill">${t("done")}</div>`,
+  `<b>${t("after")}</b>${L==="nl"?"Titel in tekstkleur, volume neutraal met verschil; het record bovenaan in de stijl van de sessie-badge; \"Sinds vorige keer\" per oefening (APP-1226).":"Title in the text colour, volume neutral with a delta; the record on top in the session badge's style; \"Since last time\" per exercise (APP-1226)."}`);
+}
+function nutBefore(){
+  const S=Math.round(108*K);
+  return phone(`<div class="lt">${t("today2")}</div><div class="sub">${t("date")}</div>
+  <div class="wstrip">${t("days").map((d,i)=>`<div class="${i===4?"sel":""}">${d}<b>${[30,1,2,3,4,5,6][i]}</b></div>`).join("")}</div>
+  <div class="card" style="border-radius:24px"><div class="mac"><svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" aria-hidden="true"><circle cx="${S/2}" cy="${S/2}" r="${S/2-6}" fill="none" style="stroke:var(--surface3)" stroke-width="9"/><circle cx="${S/2}" cy="6" r="5" style="fill:var(--accent)"/><text x="${S/2}" y="${S/2+4}" text-anchor="middle" font-size="${Math.round(24*K)}" font-weight="800" style="fill:var(--text)">${f(1460)}</text><text x="${S/2}" y="${S/2+20*K}" text-anchor="middle" font-size="${Math.round(12*K)}" style="fill:var(--muted)">kcal</text></svg>
+  <div class="mrows"><div style="font:700 calc(var(--k)*17px) system-ui">${t("dayT")}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:calc(var(--k)*13px)"><div><span class="nm sub">${t("prot")}</span><div class="num">92<br><span class="sub">/ 130</span></div></div><div><span class="sub">${t("carb")}</span><div class="num">160 g</div><div class="track" style="height:5px;background:var(--surface3);border-radius:3px"></div></div><div><span class="sub">${t("fat")}</span><div class="num">48 g</div><div class="track" style="height:5px;background:var(--surface3);border-radius:3px"></div></div></div></div></div>
+  <div class="foot"><span>${t("allGoals")}</span>${I.chev()}</div></div>
+  ${meals()}`,
+  `<b>${t("before")}</b>${L==="nl"?"Ring zonder doel toont alleen een stip; eiwit \"92 / 130\" over twee regels; lege balken voor koolhydraten en vet zonder doel.":"Ring without a goal shows only a dot; protein \"92 / 130\" over two lines; empty bars for carbs and fat without a goal."}`);
+}
+function meals(){
+  return [[t("bf"),t("bfS"),420],[t("lunch"),t("lunchS"),610],[t("din"),t("nothing"),0],[t("snack"),t("snackS"),430]].map(([a,b,k])=>`<div class="meal"><div style="min-width:0;flex:1"><div class="mt">${a}</div><div class="ms">${b}</div></div>${k?`<span class="k">${f(k)} kcal</span>`:""}<span class="plus" aria-label="+">+</span></div>`).join("");
+}
+function nutAfter(mode){
+  return phone(`<div class="lt">${t("today2")}</div><div class="sub">${t("date")}</div>
+  <div class="wstrip">${t("days").map((d,i)=>`<div class="${i===4?"sel":""}">${d}<b>${[30,1,2,3,4,5,6][i]}</b></div>`).join("")}</div>
+  ${macro(K,mode)}${meals()}`,
+  `<b>${t("after")}${mode==="nogoal"?" · "+t("noGoal").toLowerCase():""}</b>${mode==="nogoal"?(L==="nl"?"Dezelfde kaart zonder calorie-doel: gestippelde ring, benoemd, met de weg naar Doelen.":"The same card without a calorie goal: dashed ring, stated, with the way to Goals."):(L==="nl"?"Ring met boog en \"nog 840 kcal\"; macro's op één regel; koolhydraten zonder doel zonder balk.":"Ring with its arc and \"840 kcal left\"; macros on one line; carbs without a goal have no bar.")}`);
+}
+function progBefore(){
+  return phone(`<div class="lt">${t("progress")}</div><div class="tact">${t("exPicker")} ⌃</div><div class="eyebrow">${t("exHead")}</div>
+  <div class="chips"><span class="chip">${t("ex").squat}</span><span class="chip">${t("ex").bench}</span><span class="chip">${t("ex").dl}</span></div><div class="sub">${t("pickEx")}</div><div style="height:calc(var(--k)*260px)"></div>`,
+  `<b>${t("before")}</b>${L==="nl"?"Een kiezer, geen overzicht: het scherm is leeg tot je een oefening kiest.":"A picker, no overview: the screen is empty until you pick an exercise."}`);
+}
+function progAfter(){
+  const e=t("ex");
+  return phone(`<div class="lt">${t("progress")}</div>
+  ${volCard(K)}
+  <div class="card tap"><div class="chead"><span class="over" style="flex:1">${t("recentRecords")}</span>${I.chev()}</div>
+  <div class="chg">${[[e.bench,"85 kg × 5",L==="nl"?"4 dec":"4 Dec"],[e.squat,"120 kg × 5",L==="nl"?"26 nov":"26 Nov"],[e.dl,"150 kg × 3",L==="nl"?"17 nov":"17 Nov"]].map((r,i)=>`<div class="r"><span class="n">${r[0]}</span><span class="ft">${r[2]}</span><span class="dl ${i===0?"isrec":""}">${r[1]}${i===0?`<small>${t("record")} · ${t("today")}</small>`:""}</span></div>`).join("")}</div></div>
+  ${weightCard(K)}
+  <div class="card tap"><div class="chead"><span class="over" style="flex:1">${t("cardio")} · ${t("thisMonth")}</span>${I.chev()}</div><div class="statrow"><div class="s"><span class="v">${f(14.2,1)}<small>km</small></span><span class="l">${t("run").toLowerCase()} · 3×</span></div><div class="s"><span class="v">${f(38.2,1)}<small>km</small></span><span class="l">${t("ride").toLowerCase()} · 1×</span></div></div></div>`,
+  `<b>${t("after")}</b>${L==="nl"?"Overzicht (APP-1222): volume per week, recente records, gewicht en cardio; elke kaart tikt door naar het detail.":"Overview (APP-1222): volume per week, recent records, weight and cardio; every card taps through to its detail."}`);
+}
+function progEmpty(){
+  return phone(`<div class="lt">${t("progress")}</div>${emptyCard(I.chart,t("emptyVolT"),t("emptyVolB"),t("start"),1)}${emptyCard(I.scale,t("noMeasure"),L==="nl"?"Weeg je een paar keer per week om je trend te zien.":"Weigh in a few times a week to see your trend.",t("weighIn"))}`,
+  `<b>${t("after")} · ${L==="nl"?"nieuw account":"new account"}</b>${L==="nl"?"Elke kaart zegt wat ontbreekt.":"Each card says what's missing."}`);
+}
+function renderScreens(){
+  const el=document.getElementById("screens");
+  el.innerHTML=`<h3>Home</h3><div class="pair">${homeBefore()}${homeAfter()}${homeEmpty()}</div>
+  <h3>/summary</h3><div class="pair">${sumBefore()}${sumAfter()}</div>
+  <h3>${L==="nl"?"Voedingsdag":"Nutrition day"}</h3><div class="pair">${nutBefore()}${nutAfter("normal")}${nutAfter("nogoal")}</div>
+  <h3>${t("progress")}</h3><div class="pair">${progBefore()}${progAfter()}${progEmpty()}</div>`;
+}
+
+/* ---- toolbar ---- */
+function press(segId,v){document.querySelectorAll("#"+segId+" button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v))))}
+function render(){document.documentElement.lang=L;renderComponents();renderScreens();press("segLang",L);press("segSize",K)}
+function setTheme(v){if(v)document.documentElement.setAttribute("data-theme",v);else document.documentElement.removeAttribute("data-theme");press("segTheme",v);try{localStorage.setItem("cc-theme",v)}catch(e){}}
+const q=new URLSearchParams(location.search),h=location.hash.slice(1).split("-");
+let th="";try{th=localStorage.getItem("cc-theme")||""}catch(e){}
+if(h.includes("dark"))th="dark";if(h.includes("light"))th="light";
+if(h.includes("en"))L="en";if(h.includes("xxxl"))K=1.35;
+document.getElementById("segTheme").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setTheme(b.dataset.v)});
+document.getElementById("segLang").addEventListener("click",e=>{const b=e.target.closest("button");if(b){L=b.dataset.v;render()}});
+document.getElementById("segSize").addEventListener("click",e=>{const b=e.target.closest("button");if(b){K=Number(b.dataset.v);render()}});
+setTheme(th);render();
+})();
+</script>
+</body>
+</html>
