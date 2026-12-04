@@ -106,8 +106,9 @@ overrides:
   # APP-58. node-forge (dev only: @expo/cli, eas-cli code signing) pins 1.4.0:
   # GHSA-6qrw-m8cv-hcxf, GHSA-jc66-7q78-782g, GHSA-8hrf-8g6f-7xwp,
   # GHSA-5x38-2vff-x55p, GHSA-86w9-cpqp-85rv and 11 lower-severity advisories;
-  # all fixed by 1.4.3.
-  "node-forge@1": "^1.4.3"
+  # all fixed by 1.4.3. APP-1166 (Dependabot alert #72): GHSA-w73w-hhm4-q25p,
+  # multi-prime RSA keys read as two-prime; fixed in 1.4.4.
+  "node-forge@1": "^1.4.4"
   # APP-114. uuid <11.1.1 (xcode via @expo/config-plugins pins 7, and
   # @expo/bunyan via eas-cli pins 8): GHSA-w5hq-g745-h8pq. Both only call
   # uuid.v4(), which uuid 11 keeps in its CommonJS build.

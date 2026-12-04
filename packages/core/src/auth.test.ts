@@ -30,13 +30,10 @@ describe("isTestLoginAvailable", () => {
 });
 
 describe("socialSignInProviders", () => {
-	it("offers Google only on the development instance", () => {
-		expect(socialSignInProviders("pk_test_abc")).toContain("google");
-		expect(socialSignInProviders("pk_live_abc")).toEqual([
-			"apple",
-			"microsoft",
-		]);
-		expect(socialSignInProviders(undefined)).not.toContain("google");
+	it("offers only Apple and Microsoft on every instance", () => {
+		for (const key of ["pk_test_abc", "pk_live_abc", undefined]) {
+			expect(socialSignInProviders(key)).toEqual(["apple", "microsoft"]);
+		}
 	});
 });
 
