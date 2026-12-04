@@ -2,7 +2,8 @@
  * The spike's key handoff (APP-1178): once someone is signed in, the phone
  * hands the Foundry watch app a device key and its settings as the
  * WatchConnectivity application context; on sign-out it sends
- * `{ unpaired: true }`, so the watch wipes the key.
+ * `{ unpaired: true }`, so the watch wipes the key, and forgets the stub key,
+ * so the next account on this phone gets a new one.
  *
  * The key is a stub until the watch API (APP-1179) issues real ones through
  * `watch.pair`: 32 random bytes made on this phone, kept in its SecureStore,
@@ -70,7 +71,10 @@ export function useWatchHandoff(
 		if (!isLoaded || !handsOffStubKey()) return;
 		const send = userId
 			? sendWatchPairing(locale)
-			: updateWatchContext(watchUnpairedContext());
+			: Promise.all([
+					updateWatchContext(watchUnpairedContext()),
+					SecureStore.deleteItemAsync(STUB_KEY),
+				]);
 		send.catch((error: unknown) => {
 			// The module keeps the context and retries on its own.
 			console.warn("[watch] handoff failed", error);

@@ -20,6 +20,9 @@ jest.mock("expo-secure-store", () => {
 		setItemAsync: jest.fn(async (key: string, value: string) => {
 			store.set(key, value);
 		}),
+		deleteItemAsync: jest.fn(async (key: string) => {
+			store.delete(key);
+		}),
 	};
 });
 jest.mock("expo-constants", () => ({
@@ -58,9 +61,18 @@ describe("watch handoff", () => {
 		});
 	});
 
-	it("unpairs the watch when nobody is signed in", async () => {
+	it("unpairs the watch and forgets the key when nobody is signed in", async () => {
+		await stubDeviceKey();
 		renderHook(() => useWatchHandoff(true, null, "en"));
 		await waitFor(() => expect(send).toHaveBeenCalledWith({ unpaired: true }));
+		await waitFor(() =>
+			expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(
+				"foundry.watch.stubDeviceKey",
+			),
+		);
+		expect(
+			await SecureStore.getItemAsync("foundry.watch.stubDeviceKey"),
+		).toBeNull();
 	});
 
 	it("waits for Clerk before saying anything", () => {
