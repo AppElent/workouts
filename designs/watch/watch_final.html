@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foundry Watch final</title>
+<style>
+/* Page chrome follows the Foundry phone palette (apps/mobile/src/theme/palette.ts).
+   The watch itself is always black, as on watchOS. */
+:root{
+  --bg:#f4f5f0;--surface:#ffffff;--surface2:#e9ece3;--text:#1a2015;--muted:#535e49;--faint:#606b57;
+  --border:rgba(26,32,21,.12);--accent:#466400;--accentFill:#c8f73c;--accentDim:rgba(70,100,0,.10);
+  --danger:#b42332;--warn:#865500;--warnSoft:rgba(134,85,0,.09);--sep:rgba(60,62,50,.10);
+  --tileGreen:#34c759;--tileOrange:#ff9500;--tileBlue:#007aff;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--accent:#c8f73c;--accentDim:rgba(200,247,60,.13);
+  --danger:#ff6b6b;--warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--sep:rgba(255,255,255,.14);
+  --tileGreen:#30d158;--tileOrange:#ff9f0a;--tileBlue:#0a84ff;
+}}
+:root[data-theme="dark"]{
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--accent:#c8f73c;--accentDim:rgba(200,247,60,.13);
+  --danger:#ff6b6b;--warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--sep:rgba(255,255,255,.14);
+  --tileGreen:#30d158;--tileOrange:#ff9f0a;--tileBlue:#0a84ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,"SF Pro Text",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:20px;margin:56px 0 6px;letter-spacing:-.01em}
+h2 small{font-weight:500;color:var(--muted);font-size:14px;margin-left:8px}
+h3{font-size:15px;margin:20px 0 6px}
+p.lead{color:var(--muted);max-width:760px;margin:0 0 12px}
+.meta{color:var(--muted);font-size:13px}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:600 13px system-ui;background:var(--surface2);color:var(--text);border:0;border-radius:999px;padding:8px 14px;min-height:36px;cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px 18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.choice{display:flex;flex-direction:column;gap:6px}
+.choice h3{margin:0}
+.opt{border-top:1px solid var(--sep);padding:8px 0 2px;font-size:14px}
+.opt b{display:inline-block;min-width:22px}
+.rec{display:inline-block;font:700 11px system-ui;letter-spacing:.04em;text-transform:uppercase;background:var(--accentDim);color:var(--accent);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:1px}
+.row-figs{display:flex;flex-wrap:wrap;gap:26px 22px;margin-top:16px}
+figure{margin:0;display:flex;flex-direction:column;gap:12px;width:214px}
+figcaption{font-size:13px;color:var(--muted);line-height:18px}
+figcaption b{display:block;color:var(--text);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--sep);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+code{font:13px ui-monospace,"SF Mono",Menlo,monospace;background:var(--surface2);border-radius:6px;padding:1px 5px}
+.scroll{overflow-x:auto}
+
+/* ---------- watch (45 mm, points) ---------- */
+.w{width:198px;height:242px;border-radius:44px;background:#000;color:#f2f4ef;overflow:hidden;position:relative;
+   padding:12px 10px 8px;display:flex;flex-direction:column;gap:6px;
+   font:15px/1.25 -apple-system,"SF Pro Text",system-ui,sans-serif;box-shadow:0 0 0 7px #2a2d28,0 0 0 8px rgba(0,0,0,.25)}
+.w .bar{display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-size:14px;font-weight:600;min-height:18px}
+.w .bar .back{color:#c8f73c}
+.w .time{font-family:"SF Pro Rounded",ui-rounded,system-ui;font-weight:600;font-variant-numeric:tabular-nums}
+.w .num{font-family:"SF Pro Rounded",ui-rounded,system-ui;font-weight:700;font-variant-numeric:tabular-nums}
+.w .r{background:#1d201b;border-radius:14px;min-height:44px;padding:6px 10px;display:flex;gap:8px;align-items:center}
+.w .r .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w .r .s{display:block;color:#9ba095;font-size:12px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w .tile{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none}
+.w .msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:0 8px}
+.w .msg p{margin:0;font-size:14px;line-height:19px}
+.w .msg small{color:#9ba095;font-size:12px;line-height:16px}
+.w .btn{background:#262a23;color:#f2f4ef;border:0;border-radius:999px;min-height:44px;font:600 15px -apple-system,system-ui;width:100%}
+.w .btn.lime{background:#c8f73c;color:#0a0b09}
+.w .btn.red{background:#3a1d1d;color:#ff6b6b}
+.w .note{font-size:11px;color:#9ba095;text-align:center;display:flex;gap:4px;justify-content:center;align-items:center}
+.w .over{font:600 11px system-ui;letter-spacing:.05em;text-transform:uppercase;color:#9ba095;padding:0 4px}
+.w .big{font-family:"SF Pro Rounded",ui-rounded,system-ui;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.w .lime{color:#c8f73c}
+.w .dots{display:flex;gap:4px;justify-content:center}
+.w .dots i{width:16px;height:4px;border-radius:2px;background:#3a3f35}
+.w .dots i.on{background:#c8f73c}
+.w .dots i.cur{background:#f2f4ef}
+.w .fld{flex:1;border-radius:14px;background:#1d201b;padding:6px 8px;text-align:center;border:2px solid transparent}
+.w .fld.focus{border-color:#c8f73c}
+.w .fld small{display:block;color:#9ba095;font-size:11px}
+.w .crown{position:absolute;right:-2px;top:96px;width:6px;height:34px;border-radius:3px;background:#c8f73c;opacity:.9}
+.w .chk{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center}
+.w .chk.done{background:#c8f73c}
+.w .chk.open{border:2px solid #4a5043}
+.w .chk.wait{border:2px dashed #fbbf24}
+.w.big-text{font-size:19px}
+.w.big-text .r{min-height:54px}
+
+/* ---------- complications ---------- */
+.face{width:198px;height:242px;border-radius:44px;background:#000;box-shadow:0 0 0 7px #2a2d28;position:relative;overflow:hidden;color:#f2f4ef;font-family:-apple-system,system-ui}
+.circ{width:52px;height:52px;border-radius:50%;background:#1a1c18;display:grid;place-items:center;position:relative}
+.rect{background:#1a1c18;border-radius:12px;padding:8px 10px;font-size:13px;line-height:16px}
+
+/* ---------- iPhone ---------- */
+.phone{width:300px;border-radius:40px;background:var(--bg);border:8px solid #1b1d19;overflow:hidden;color:var(--text);font-size:15px}
+.phone .sb{display:flex;justify-content:space-between;padding:12px 22px 4px;font:600 14px system-ui}
+.phone .nav{padding:6px 16px 10px}
+.phone .nav .bk{color:var(--accent);font-size:16px}
+.phone .nav h4{margin:8px 0 0;font-size:28px;letter-spacing:-.01em}
+.phone .grp{margin:0 16px 18px;background:var(--surface);border-radius:14px;overflow:hidden}
+.phone .lbl{margin:0 32px 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.phone .help{margin:-12px 32px 18px;font-size:12px;color:var(--muted);line-height:16px}
+.phone .it{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;border-top:1px solid var(--sep)}
+.phone .it:first-child{border-top:0}
+.phone .it .t{flex:1}
+.phone .it .v{color:var(--muted)}
+.phone .it.red .t{color:var(--danger)}
+.phone .tg{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none}
+.phone .sw{width:50px;height:30px;border-radius:999px;background:var(--tileGreen);position:relative;flex:none}
+.phone .sw::after{content:"";position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff}
+.phone .sw.off{background:var(--surface2)}
+.phone .sw.off::after{left:2px;right:auto}
+
+/* ---------- flows ---------- */
+.flow svg{width:100%;height:auto;display:block}
+.flow text{fill:var(--text);font:13px -apple-system,system-ui}
+.flow .bx{fill:var(--surface);stroke:var(--border)}
+.flow .bx.k{fill:var(--accentDim);stroke:var(--accent)}
+.flow .ln{stroke:var(--muted);stroke-width:1.4;fill:none;marker-end:url(#arr)}
+.flow .sub{fill:var(--muted);font-size:11px}
+</style>
+</head>
+<body>
+<div class="toolbar" role="toolbar" aria-label="Weergave">
+  <button type="button" onclick="setTheme('light')">Licht</button>
+  <button type="button" onclick="setTheme('dark')">Donker</button>
+  <button type="button" onclick="setTheme('')">Systeem</button>
+</div>
+<main>
+<h1>Foundry op de Apple Watch · goedgekeurd</h1>
+<p class="meta">APP-1103 · goedgekeurd 4 december 2026 (Goedkeuren, keuzes 1A–6A en het datamodel) · beslissende ronde: <a href="watch_round1.html">ronde 1</a> · implementatie: <a href="watch_final.md">companion</a> · bronnen: Gather Watch (APP-646, goedgekeurd 25 nov: modulelijst, koppelen, offline-wachtrij, staten), <a href="../app/session_redesign_final.md">sessie-redesign</a>, de iPhone Live Activity (<code>live-activity-props.ts</code>)</p>
+
+<h2>Brief</h2>
+<p class="lead"><b>Wie:</b> Eric in de sportschool, telefoon in een kluisje of op de bank, handen vol (halter, krijt). <b>Uitkomst:</b> een set loggen en de rust zien zonder de telefoon te pakken; ’s ochtends in één blik zien wat er vandaag staat en hoeveel kcal en eiwit er nog over is. <b>Vorm:</b> een native SwiftUI watch-app (companion van de iPhone-app) met complicaties. Beheren (routines, oefeningen, voeding) blijft op telefoon en web. <b>Look:</b> zwart zoals watchOS, Foundry-lime alleen voor acties, voortgang en de rust; getallen groot in SF Rounded, zoals de sessie op de telefoon.</p>
+
+<h2>Keuzes <small>gekozen: 1A–6A</small></h2>
+<div class="grid2">
+  <div class="card choice"><h3>1 · Wat hoort op de pols (MVP)</h3>
+    <div class="opt"><b>A</b> Training (actieve sessie, set loggen, rust) + Vandaag (kcal/eiwit over, deze week) <span class="rec">Gekozen</span><br><span class="meta">Twee modules op de modulelijst, net als Gather. Run/Ride komt als tweede fase.</span></div>
+    <div class="opt"><b>B</b> Alleen Training<br><span class="meta">Kleinst; mist de ochtendblik op voeding.</span></div>
+    <div class="opt"><b>C</b> Training + Vandaag + Run/Ride met HealthKit meteen<br><span class="meta">Groter, extra review en toestemmingen in de eerste build.</span></div>
+  </div>
+  <div class="card choice"><h3>2 · HealthKit</h3>
+    <div class="opt"><b>A</b> Nee in de MVP; fase 2 brengt een HKWorkoutSession voor kracht én Run/Ride (hartslag, activiteitsringen, app blijft voorop) <span class="rec">Gekozen</span><br><span class="meta">De MVP houdt de app voorop met watchOS’ "terug naar app" en de Live Activity in de Smart Stack.</span></div>
+    <div class="opt"><b>B</b> Ja, vanaf de MVP voor de krachtsessie<br><span class="meta">App blijft gegarandeerd voorop en ringen tellen mee; vraagt Health-toestemming, privacytekst en een Health-schrijfpad.</span></div>
+    <div class="opt"><b>C</b> Nooit<br><span class="meta">Dan geen Run/Ride op de watch.</span></div>
+  </div>
+  <div class="card choice"><h3>3 · Complicaties en widgets</h3>
+    <div class="opt"><b>A</b> Drie: <i>Rust/sessie</i> (Smart Stack, de bestaande Live Activity), <i>Over vandaag</i> (kcal-ring, eiwit), <i>Deze week</i> (sessies + volume) <span class="rec">Gekozen</span></div>
+    <div class="opt"><b>B</b> Alleen Rust/sessie + een start-knop<br><span class="meta">Minimaal; geen voeding op de wijzerplaat.</span></div>
+  </div>
+  <div class="card choice"><h3>4 · Minimale watchOS</h3>
+    <div class="opt"><b>A</b> watchOS 11 <span class="rec">Gekozen</span><br><span class="meta">Gelijk aan Gather (één Swift-basis); Series 6 en nieuwer; iPhone-Live-Activities verschijnen er in de Smart Stack.</span></div>
+    <div class="opt"><b>B</b> watchOS 26<br><span class="meta">Nieuwere API’s (controls op de pols), minder horloges.</span></div>
+  </div>
+  <div class="card choice"><h3>5 · Offline loggen</h3>
+    <div class="opt"><b>A</b> De watch logt door: de set staat als "wacht" in een wachtrij en gaat mee zodra er verbinding is; rust loopt gewoon <span class="rec">Gekozen</span><br><span class="meta">Wijkt af van de telefoon (daar faalt een offline set). Veilig door de bestaande <code>operationId</code>.</span></div>
+    <div class="opt"><b>B</b> Zoals de telefoon: offline mislukt de set, opnieuw proberen<br><span class="meta">Eén regel overal, maar in een kelder-gym vaak rood.</span></div>
+  </div>
+  <div class="card choice"><h3>6 · Sessie afronden op de watch</h3>
+    <div class="opt"><b>A</b> Ja, "Afronden" met één bevestiging; de samenvatting staat daarna op de telefoon <span class="rec">Gekozen</span></div>
+    <div class="opt"><b>B</b> Nee, afronden alleen op de telefoon</div>
+  </div>
+</div>
+
+<h2>Richting <small>modulelijst, en meteen de sessie als die loopt</small></h2>
+<p class="lead">Zoals bij Gather (richting A): de watch opent op een modulelijst. Nieuw voor Foundry: <b>loopt er een sessie, dan opent de watch direct in die sessie</b>; "‹ Foundry" brengt je naar de lijst. Een losse "sessie-eerst"-richting zonder lijst valt af: Vandaag en latere modules (Run/Ride) hebben een thuis nodig.</p>
+
+<h2>Journeys</h2>
+<div class="card flow">
+<svg viewBox="0 0 1180 300" role="img" aria-label="Drie journeys: koppelen, sessie op de pols, ochtendblik">
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#888"/></marker></defs>
+  <text x="0" y="20" font-weight="600">1 · Eerste keer</text>
+  <rect class="bx" x="0" y="32" width="170" height="44" rx="10"/><text x="12" y="59">Watch-app openen</text>
+  <rect class="bx" x="210" y="32" width="190" height="44" rx="10"/><text x="222" y="52">iPhone stuurt sleutel</text><text class="sub" x="222" y="68">automatisch, WatchConnectivity</text>
+  <rect class="bx k" x="440" y="32" width="160" height="44" rx="10"/><text x="452" y="59">Modulelijst</text>
+  <path class="ln" d="M170 54H208"/><path class="ln" d="M400 54H438"/>
+  <rect class="bx" x="210" y="88" width="190" height="34" rx="10"/><text x="222" y="110">Niet gekoppeld → open iPhone</text>
+  <path class="ln" d="M90 76V105H208"/>
+
+  <text x="0" y="160" font-weight="600">2 · Sessie op de pols (kern)</text>
+  <rect class="bx" x="0" y="172" width="150" height="44" rx="10"/><text x="12" y="192">Start op telefoon</text><text class="sub" x="12" y="208">of op de watch: routine</text>
+  <rect class="bx k" x="190" y="172" width="150" height="44" rx="10"/><text x="202" y="199">Volgende set</text>
+  <rect class="bx" x="380" y="172" width="150" height="44" rx="10"/><text x="392" y="192">Crown: kg / reps</text><text class="sub" x="392" y="208">optioneel</text>
+  <rect class="bx k" x="570" y="172" width="120" height="44" rx="10"/><text x="582" y="199">Log ✓</text>
+  <rect class="bx k" x="730" y="172" width="140" height="44" rx="10"/><text x="742" y="192">Rust 1:30</text><text class="sub" x="742" y="208">tik op de pols aan het eind</text>
+  <rect class="bx" x="910" y="172" width="120" height="44" rx="10"/><text x="922" y="199">Afronden</text>
+  <rect class="bx" x="1050" y="172" width="130" height="44" rx="10"/><text x="1062" y="192">Samenvatting</text><text class="sub" x="1062" y="208">op de telefoon</text>
+  <path class="ln" d="M150 194H188"/><path class="ln" d="M340 194H378"/><path class="ln" d="M530 194H568"/><path class="ln" d="M690 194H728"/><path class="ln" d="M870 194H908"/><path class="ln" d="M1030 194H1048"/>
+  <path class="ln" d="M800 216V238H265V218"/><text class="sub" x="420" y="252">volgende set (ook na de laatste: volgende oefening)</text>
+  <path class="ln" d="M265 172V156H640V170"/><text class="sub" x="360" y="150">direct loggen zonder aanpassen</text>
+
+  <text x="0" y="286" font-weight="600">3 · Ochtendblik</text>
+  <text x="140" y="286" class="sub">Complicatie "Over vandaag" → tik → Vandaag (kcal/eiwit over, deze week) → "Start Push A" → journey 2. Terugkeer: de watch opent waar je was, of in de lopende sessie.</text>
+</svg>
+</div>
+
+<h2>Basis en staten</h2>
+<div class="row-figs">
+  <figure><div class="w">
+    <div class="bar"><span>Foundry</span><span class="time">07:42</span></div>
+    <div class="r"><span class="tile" style="background:#c8f73c"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a0b09" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></span><span class="t">Training<span class="s">Push A · 4 oefeningen</span></span></div>
+    <div class="r"><span class="tile" style="background:#ff9f0a"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d1100" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg></span><span class="t">Vandaag<span class="s">Nog 1.840 kcal · 112 g eiwit</span></span></div>
+  </div><figcaption><b>Start: modulelijst</b>Een rij per module met tegel en samenvatting. Training noemt de laatst gebruikte routine. Run/Ride komt later als derde rij.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span>Foundry</span><span class="time">18:05</span></div>
+    <div class="r" style="background:#283116"><span class="tile" style="background:#c8f73c"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a0b09" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></span><span class="t">Push A<span class="s lime">Bezig · 24:10 · rust 0:48</span></span></div>
+    <div class="r"><span class="tile" style="background:#ff9f0a"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d1100" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg></span><span class="t">Vandaag<span class="s">Nog 640 kcal · 38 g eiwit</span></span></div>
+  </div><figcaption><b>Lijst tijdens een sessie</b>Alleen bereikbaar via "‹ Foundry": de app opent zelf in de sessie. De sessierij krijgt de lime tint.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span>Foundry</span><span class="time">07:42</span></div>
+    <div class="msg">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f2f4ef" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+      <p>Open Foundry op je iPhone</p>
+      <small>Dan koppelt je watch vanzelf.</small>
+    </div>
+  </div><figcaption><b>Niet gekoppeld</b>Eerste keer, na ontkoppelen of als de iPhone is uitgelogd. Geen invoer op de watch.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span>Foundry</span><span class="time">07:42</span></div>
+    <div class="msg">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#c8f73c" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg>
+      <p>Koppelen…</p>
+      <small>Je iPhone stuurt de gegevens.</small>
+    </div>
+  </div><figcaption><b>Koppelen</b>Zodra de iPhone de sleutel stuurt; meestal binnen een paar seconden.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span>Foundry</span><span class="time">07:42</span></div>
+    <div class="msg">
+      <p>Deze watch is ontkoppeld</p>
+      <small>Koppel opnieuw in Foundry op je iPhone, bij Profiel › Apple Watch.</small>
+    </div>
+  </div><figcaption><b>Sleutel ingetrokken</b>Na ontkoppelen, uitloggen of account verwijderen. Kopie en wachtrij op de watch zijn gewist.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span>Foundry</span><span class="time">07:42</span></div>
+    <div class="msg">
+      <p>Niet bijgewerkt</p>
+      <small>Foundry is niet bereikbaar en er is nog geen kopie op deze watch.</small>
+      <button class="btn" type="button">Opnieuw</button>
+    </div>
+  </div><figcaption><b>Fout</b>Alleen zonder kopie. Met een kopie toont elke module die, met de offline-regel.</figcaption></figure>
+
+  <figure><div class="w big-text">
+    <div class="bar"><span>Foundry</span><span class="time">07:42</span></div>
+    <div class="r"><span class="t">Training<span class="s" style="font-size:15px;line-height:19px">Push A</span></span></div>
+    <div class="r"><span class="t">Vandaag<span class="s" style="font-size:15px;line-height:19px">Nog 1.840 kcal</span></span></div>
+  </div><figcaption><b>Grote tekst (AX)</b>Tegels vallen weg, samenvatting wordt één korte regel. Rijen groeien mee; niets wordt afgekapt behalve de samenvatting.</figcaption></figure>
+</div>
+
+<h2>Training <small>de kern</small></h2>
+<div class="row-figs">
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Training</span><span class="time">17:58</span></div>
+    <div class="r"><span class="t">Push A<span class="s">4 oefeningen · ma</span></span></div>
+    <div class="r"><span class="t">Pull A<span class="s">5 oefeningen · wo</span></span></div>
+    <div class="r"><span class="t">Benen<span class="s">4 oefeningen · vr</span></span></div>
+    <div class="r"><span class="t">Lege sessie</span></div>
+  </div><figcaption><b>Geen sessie: starten</b>Routines in de volgorde van de telefoon, met wanneer je ze het laatst deed. Tik start meteen (zoals Start activity). Offline staat er "Starten kan alleen online".</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Foundry</span><span class="time num">24:10</span></div>
+    <div class="over" style="display:flex;justify-content:space-between"><span>Bankdrukken</span><span>set 3/4</span></div>
+    <div style="display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 0 0"><span class="big" style="font-size:40px">80</span><span style="color:#9ba095;font-size:15px">kg</span><span class="big" style="font-size:40px;margin-left:6px">× 8</span></div>
+    <div class="dots"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div>
+    <div style="flex:1"></div>
+    <button class="btn lime" type="button">Log set</button>
+  </div><figcaption><b>Volgende set (Now)</b>Wat de Now-kaart op de telefoon toont: geplande last × reps. Eén tik logt. Tik op het getal om aan te passen. Swipe omhoog: alle oefeningen.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Annuleer</span><span class="time">24:31</span></div>
+    <div class="over">Bankdrukken · set 3</div>
+    <div style="display:flex;gap:6px">
+      <div class="fld focus"><span class="big" style="font-size:30px">82,5</span><small>kg</small></div>
+      <div class="fld"><span class="big" style="font-size:30px">8</span><small>reps</small></div>
+    </div>
+    <div class="note">Draai de Digital Crown · stap 2,5 kg</div>
+    <div style="flex:1"></div>
+    <button class="btn lime" type="button">Log set</button>
+    <span class="crown" aria-hidden="true"></span>
+  </div><figcaption><b>Aanpassen met de Crown</b>Het gekozen veld krijgt een lime rand; de Crown stapt met de oefening-stap (plaatjes/apparaat) en geeft een tik per stap. Tik het andere veld om te wisselen.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Foundry</span><span class="time num">25:02</span></div>
+    <div class="over" style="text-align:center">Rust</div>
+    <div style="position:relative;width:118px;height:118px;margin:0 auto">
+      <svg width="118" height="118" viewBox="0 0 118 118" aria-hidden="true"><circle cx="59" cy="59" r="52" stroke="#262a23" stroke-width="9" fill="none"/><circle cx="59" cy="59" r="52" stroke="#c8f73c" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="114" transform="rotate(-90 59 59)"/></svg>
+      <div style="position:absolute;inset:0;display:grid;place-items:center"><span class="big" style="font-size:32px">1:12</span></div>
+    </div>
+    <div style="display:flex;gap:6px"><button class="btn" type="button" style="min-height:40px">+30 s</button><button class="btn" type="button" style="min-height:40px">Klaar</button></div>
+  </div><figcaption><b>Rust</b>Na het loggen. Ring loopt af; aan het eind een tik op de pols en het scherm springt naar de volgende set. "Hierna: 80 kg × 8" staat onder de ring als er ruimte is (45 mm+).</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Foundry</span><span class="time num">26:40</span></div>
+    <div class="over" style="color:#c8f73c">Rust voorbij · 0:22</div>
+    <div class="over" style="display:flex;justify-content:space-between"><span>Bankdrukken</span><span>set 4/4</span></div>
+    <div style="display:flex;align-items:baseline;justify-content:center;gap:6px"><span class="big" style="font-size:40px">80</span><span style="color:#9ba095;font-size:15px">kg</span><span class="big" style="font-size:40px;margin-left:6px">× 8</span></div>
+    <div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="cur"></i></div>
+    <div style="flex:1"></div>
+    <button class="btn lime" type="button">Log set</button>
+  </div><figcaption><b>Rust voorbij</b>Telt op vanaf het eind van de rust, zoals de Live Activity ("Rust voorbij").</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Push A</span><span class="time num">31:15</span></div>
+    <div class="r"><i class="chk done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0a0b09" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></i><span class="t">Bankdrukken<span class="s">4/4 · 80 kg</span></span></div>
+    <div class="r" style="background:#283116"><i class="chk open" style="border-color:#c8f73c"></i><span class="t">Schouderdrukken<span class="s lime">1/3 · 40 kg × 10</span></span></div>
+    <div class="r"><i class="chk open"></i><span class="t">Dips<span class="s">0/3 · 12 reps</span></span></div>
+    <div class="r"><span class="t" style="color:#9ba095">+ Oefening</span></div>
+  </div><figcaption><b>Alle oefeningen</b>Swipe omhoog vanaf de set. Huidige oefening in lime; tik kiest een andere. "+ Oefening" kiest uit recente oefeningen (geen zoeken op de pols). "Afronden" staat onderaan de lijst.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Foundry</span><span class="time num">12:04</span></div>
+    <div class="over" style="display:flex;justify-content:space-between"><span>Pull-ups</span><span>nieuw</span></div>
+    <div style="display:flex;gap:6px">
+      <div class="fld"><span class="big" style="font-size:30px">0</span><small>kg extra</small></div>
+      <div class="fld focus"><span class="big" style="font-size:30px">8</span><small>reps</small></div>
+    </div>
+    <div class="note">Vorige keer: 8 · 7 · 6</div>
+    <div style="flex:1"></div>
+    <button class="btn lime" type="button">Log set</button>
+  </div><figcaption><b>Ad-hoc oefening</b>Zonder plan: de velden starten op de vorige keer. Voor lichaamsgewicht heet het "kg extra".</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Foundry</span><span class="time num">27:50</span></div>
+    <div class="over" style="text-align:center">Rust</div>
+    <div style="text-align:center"><span class="big" style="font-size:44px">0:58</span></div>
+    <div class="r" style="min-height:36px"><i class="chk wait"></i><span class="t" style="font-size:13px">Set 4 · 80 kg × 8<span class="s">Wacht op verbinding</span></span></div>
+    <div class="note" style="margin-top:auto"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ba095" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 5.2-2.5M19 12.6a10 10 0 0 0-2-1.5M12 20h.01"/></svg><span>Offline · 2 sets wachten</span></div>
+  </div><figcaption><b>Offline (keuze 5A)</b>De set telt lokaal mee met een gestippelde ring; de rust loopt. Zodra er verbinding is gaan de sets in volgorde mee.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Push A</span><span class="time num">48:20</span></div>
+    <div class="msg">
+      <p>Push A afronden?</p>
+      <small>14 sets · 5.320 kg. De samenvatting staat op je iPhone.</small>
+      <button class="btn lime" type="button">Afronden</button>
+    </div>
+  </div><figcaption><b>Afronden (keuze 6A)</b>Met open sets: "2 geplande sets niet gedaan". Kan niet offline of met wachtende sets ("Eerst 2 sets versturen").</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span>Foundry</span><span class="time">19:02</span></div>
+    <div class="msg">
+      <p>Push A is afgerond</p>
+      <small>Op je iPhone. 14 sets · 48 min.</small>
+      <button class="btn" type="button">OK</button>
+    </div>
+  </div><figcaption><b>Elders afgerond</b>Op telefoon of web afgerond of geannuleerd: de watch zegt het en gaat terug naar de lijst.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Foundry</span><span class="time num">24:12</span></div>
+    <div class="r" style="background:#3a1d1d;min-height:36px"><span class="t" style="font-size:13px;color:#ff6b6b">Set niet opgeslagen<span class="s" style="color:#f2c3c3">Sessie bestaat niet meer</span></span></div>
+    <div class="over" style="display:flex;justify-content:space-between"><span>Bankdrukken</span><span>set 3/4</span></div>
+    <div style="display:flex;align-items:baseline;justify-content:center;gap:6px"><span class="big" style="font-size:34px">80</span><span style="color:#9ba095">kg</span><span class="big" style="font-size:34px;margin-left:6px">× 8</span></div>
+    <div style="flex:1"></div>
+    <button class="btn" type="button">Verwijder</button>
+  </div><figcaption><b>Geweigerd</b>Alleen definitieve weigeringen; een tijdelijke fout probeert het zelf opnieuw. De set gaat terug naar open.</figcaption></figure>
+</div>
+
+<h2>Vandaag</h2>
+<div class="row-figs">
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Vandaag</span><span class="time">07:42</span></div>
+    <div style="display:flex;gap:10px;align-items:center;padding:2px 4px">
+      <div style="position:relative;width:70px;height:70px;flex:none">
+        <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="30" stroke="#262a23" stroke-width="7" fill="none"/><circle cx="35" cy="35" r="30" stroke="#ff9f0a" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="150" transform="rotate(-90 35 35)"/></svg>
+        <div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:11px;line-height:12px;color:#9ba095"><span><span class="num" style="font-size:16px;color:#f2f4ef">1.840</span><br>kcal over</span></div>
+      </div>
+      <div style="font-size:13px;line-height:18px"><span class="num">112 g</span> eiwit over<br><span style="color:#9ba095">460 van 2.300 kcal</span></div>
+    </div>
+    <div class="r"><span class="t">Push A<span class="s">Laatst ma · 4 oefeningen</span></span><span class="lime" style="font-weight:600;font-size:14px">Start</span></div>
+    <div class="note">Deze week 2 sessies · 1 run</div>
+  </div><figcaption><b>Vandaag</b>Voeding over vandaag uit de Nutrition Goals, de routine die het langst niet gedaan is, en deze week. Alleen lezen; loggen van eten blijft op de telefoon.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Vandaag</span><span class="time">21:30</span></div>
+    <div style="display:flex;gap:10px;align-items:center;padding:2px 4px">
+      <div style="position:relative;width:70px;height:70px;flex:none">
+        <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="30" stroke="#ff6b6b" stroke-width="7" fill="none"/></svg>
+        <div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:11px;line-height:12px;color:#9ba095"><span><span class="num" style="font-size:16px;color:#ff6b6b">+210</span><br>kcal te veel</span></div>
+      </div>
+      <div style="font-size:13px;line-height:18px"><span class="num">Eiwit gehaald</span><br><span style="color:#9ba095">2.510 van 2.300 kcal</span></div>
+    </div>
+    <div class="r"><span class="t">Benen<span class="s">Vandaag gedaan · 52 min</span></span></div>
+  </div><figcaption><b>Doel overschreden</b>Boven het doel in danger-tekst met "+"; eiwit gehaald als woord.</figcaption></figure>
+
+  <figure><div class="w">
+    <div class="bar"><span class="back">‹ Vandaag</span><span class="time">07:42</span></div>
+    <div class="msg">
+      <p>Nog geen voedingsdoel</p>
+      <small>Stel je doelen in op je iPhone, bij Voeding › Doelen.</small>
+    </div>
+    <div class="r"><span class="t">Push A<span class="s">Laatst ma</span></span><span class="lime" style="font-weight:600;font-size:14px">Start</span></div>
+  </div><figcaption><b>Zonder doelen</b>Geen ring. Zonder routines valt de startrij weg en staat er "Lege sessie".</figcaption></figure>
+</div>
+
+<h2>Complicaties en Smart Stack <small>keuze 3A</small></h2>
+<div class="row-figs">
+  <figure><div class="face">
+    <div style="position:absolute;top:30px;left:0;right:0;text-align:center;font:300 52px/1 ui-rounded,system-ui">10:09</div>
+    <div style="position:absolute;bottom:34px;left:20px" class="circ">
+      <svg width="52" height="52" viewBox="0 0 52 52" style="position:absolute" aria-hidden="true"><circle cx="26" cy="26" r="22" stroke="#3a2a10" stroke-width="5" fill="none"/><circle cx="26" cy="26" r="22" stroke="#ff9f0a" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="138" stroke-dashoffset="110" transform="rotate(-90 26 26)"/></svg>
+      <span style="font:700 12px ui-rounded,system-ui;text-align:center;line-height:11px">1840<br><span style="font-size:8px;color:#9ba095">KCAL</span></span>
+    </div>
+    <div style="position:absolute;bottom:34px;right:20px" class="circ">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c8f73c" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>
+    </div>
+  </div><figcaption><b>Circulair</b>Links "Over vandaag": kcal over als ring (eiwit in de kleine tekst bij de grotere variant). Rechts: start Foundry (opent sessie of lijst).</figcaption></figure>
+
+  <figure><div class="face" style="padding:22px 14px;display:flex;flex-direction:column;gap:8px">
+    <div style="text-align:right;font:600 16px ui-rounded,system-ui">10:09</div>
+    <div class="rect"><span style="color:#c8f73c;font-weight:600">DEZE WEEK</span><br><span class="num" style="font:700 18px ui-rounded,system-ui">3 sessies</span><br><span style="color:#9ba095">18.240 kg · 1 run 8,2 km</span></div>
+    <div class="rect"><span style="color:#ff9f0a;font-weight:600">OVER VANDAAG</span><br><span style="font:700 18px ui-rounded,system-ui">1.840 kcal</span><br><span style="color:#9ba095">112 g eiwit</span></div>
+  </div><figcaption><b>Rechthoekig</b>"Deze week" (sessies, volume, run/ride) en "Over vandaag". Verversen: na elke wijziging op telefoon of watch, en elk uur.</figcaption></figure>
+
+  <figure><div class="face" style="padding:22px 12px;display:flex;flex-direction:column;gap:8px">
+    <div style="text-align:center;font:600 16px ui-rounded,system-ui">10:09</div>
+    <div class="rect" style="background:#0a0b09;border:1px solid #262a23;padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;color:#9ba095;font-size:12px"><span>Push A</span><span class="num" style="color:#f2f4ef">24:10</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><span style="font-weight:600">Rust</span><span style="font:700 26px ui-rounded,system-ui;color:#c8f73c">1:12</span></div>
+      <div style="color:#9ba095;font-size:12px">Hierna: Bankdrukken 80 kg × 8</div>
+    </div>
+    <div class="rect" style="opacity:.55">Activiteit · 320 kcal</div>
+  </div><figcaption><b>Smart Stack: rust/sessie</b>De bestaande iPhone Live Activity verschijnt bovenaan de Smart Stack (watchOS 11). We geven hem een eigen kleine opmaak; tik opent de watch-app in de sessie.</figcaption></figure>
+</div>
+
+<h2>iPhone · Profiel › Apple Watch</h2>
+<p class="lead">Zelfde gedrag als Gather: koppelen gaat vanzelf zodra de watch-app er is. Hier alleen status, de modules en Ontkoppelen.</p>
+<div class="row-figs" style="gap:28px">
+  <figure style="width:300px"><div class="phone">
+    <div class="sb"><span>9:41</span><span>●●● 100%</span></div>
+    <div class="nav"><span class="bk">‹ Profiel</span><h4>Apple Watch</h4></div>
+    <div class="grp">
+      <div class="it"><span class="tg" style="background:var(--tileGreen)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span class="t">Gekoppeld<br><span class="v" style="font-size:13px">Apple Watch van Eric · vandaag 07:42</span></span></div>
+    </div>
+    <div class="lbl">Op de watch</div>
+    <div class="grp">
+      <div class="it"><span class="t">Training</span><span class="sw"></span></div>
+      <div class="it"><span class="t">Vandaag</span><span class="sw"></span></div>
+    </div>
+    <div class="lbl">Training</div>
+    <div class="grp">
+      <div class="it"><span class="t">Tik bij einde rust</span><span class="sw"></span></div>
+    </div>
+    <div class="help">De rust op de watch volgt de standaardrust van de sessie.</div>
+    <div class="grp"><div class="it red"><span class="t">Ontkoppelen</span></div></div>
+  </div><figcaption><b>Gekoppeld · licht</b>Laatst gezien uit <code>lastSeenAt</code>. Ontkoppelen vraagt een systeembevestiging en wist de kopie op de watch.</figcaption></figure>
+
+  <figure style="width:300px"><div class="phone" data-force="dark" style="--bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--text:#f2f4ef;--muted:#9ba095;--sep:rgba(255,255,255,.14);--accent:#c8f73c;--danger:#ff6b6b;--tileGreen:#30d158">
+    <div class="sb"><span>9:41</span><span>●●● 100%</span></div>
+    <div class="nav"><span class="bk">‹ Profiel</span><h4>Apple Watch</h4></div>
+    <div class="grp">
+      <div class="it"><span class="t">Niet gekoppeld<br><span class="v" style="font-size:13px">Installeer Foundry op je watch via de Watch-app.</span></span></div>
+    </div>
+    <div class="grp"><div class="it"><span class="t" style="color:var(--accent)">Opnieuw koppelen</span></div></div>
+    <div class="help">Alleen na Ontkoppelen; anders koppelt Foundry vanzelf.</div>
+  </div><figcaption><b>Niet gekoppeld · donker</b>Zonder watch of zonder de watch-app. Zonder gekoppelde Apple Watch verbergt Profiel de rij helemaal.</figcaption></figure>
+</div>
+
+<h2>Datamodel en watch-API <small>goedgekeurd, zoals Gather APP-653</small></h2>
+<div class="card scroll">
+<h3 style="margin-top:0">Nieuwe tabel <code>watchDevices</code></h3>
+<table>
+<tr><th>Veld</th><th>Type</th><th>Waarom</th></tr>
+<tr><td><code>userId</code></td><td>string (Clerk subject, zoals elke Foundry-tabel)</td><td>Eén persoon; Foundry kent geen groepen.</td></tr>
+<tr><td><code>keyHash</code></td><td>string</td><td>SHA-256 van de sleutel <code>fw_</code> + 64 hex. De sleutel zelf wordt één keer teruggegeven en nergens bewaard.</td></tr>
+<tr><td><code>installId</code></td><td>string</td><td>De watch-app’s eigen id: opnieuw koppelen vervangt de rij.</td></tr>
+<tr><td><code>sessionId</code></td><td>optional string</td><td>Clerk-sessie van de iPhone die koppelde; de rij verdwijnt als die sessie eindigt (uitloggen).</td></tr>
+<tr><td><code>createdAt</code>, <code>lastSeenAt</code></td><td>number, optional number</td><td><code>lastSeenAt</code> hooguit elk uur geschreven; voor "laatst gezien".</td></tr>
+</table>
+<p class="meta">Indexen: <code>by_key_hash</code>, <code>by_user</code>, <code>by_user_and_install</code>. Geen <code>revokedAt</code>: intrekken verwijdert de rij. Maximaal 10 per persoon (oudste eerst weg). Bestaande data: niets verandert, geen migratie. Account verwijderen (ook via de account-portal, APP-482) en Test data wissen verwijderen de rijen; de export laat ze weg.</p>
+
+<h3>Idempotentie</h3>
+<p class="meta">Sets gebruiken de bestaande <code>strengthLogReceipts</code> (per <code>operationId</code>). Sessie starten en afronden krijgen een receipt-soort erbij in <code>operationReceipts</code> (<code>operationReceiptKind</code> + <code>"watchSession"</code>), geen nieuwe tabel.</p>
+
+<h3>Routes op <code>.convex.site</code>, <code>Authorization: Bearer &lt;sleutel&gt;</code></h3>
+<table>
+<tr><th>Route</th><th>Antwoord</th></tr>
+<tr><td><code>GET /watch/v1/home</code></td><td>Samenvattingen voor de modulelijst en complicaties: actieve sessie (naam, start), voeding over vandaag, deze week.</td></tr>
+<tr><td><code>GET /watch/v1/session</code></td><td>De actieve Strength Session: oefeningen, Planned Sets, gelogde sets, stap per oefening, vorige keer. <code>null</code> zonder sessie.</td></tr>
+<tr><td><code>GET /watch/v1/routines</code></td><td>Routines in telefoonvolgorde met laatst-gedaan, plus recente oefeningen voor "+ Oefening".</td></tr>
+<tr><td><code>POST /watch/v1/changes</code></td><td>1–50 wijzigingen, elk een eigen transactie: <code>session.start</code> (routineId of leeg), <code>set.log</code>, <code>exercise.add</code>, <code>session.finish</code>. Resultaat per wijziging; alleen <code>watch:failed</code> opnieuw sturen.</td></tr>
+</table>
+<p class="meta">Koppelen: <code>watch.pair</code> / <code>watch.revoke</code> / <code>watch.forgetSession</code> als Convex-mutaties vanuit de iPhone-app (niet via connected apps of MCP). Overdracht via WatchConnectivity application context: <code>{ deviceKey, siteUrl, units, defaultRestSeconds, locale }</code> of <code>{ unpaired: true }</code>. Standaardrust gaat zo mee, zonder schemawijziging. Limieten zoals Gather: 60 verzoeken/min per watch, 20 koppelingen/uur per persoon. Elke aanroep controleert sleutel en persoon opnieuw in dezelfde transactie.</p>
+</div>
+
+<h2>Bouwvolgorde na goedkeuring</h2>
+<div class="card">
+<table>
+<tr><th>Issue</th><th>Inhoud</th><th>Risico</th></tr>
+<tr><td>Spike</td><td>Watch-target via <code>@bacons/apple-targets</code> per variant (met icoon, buildnummer, fingerprint over <code>targets/**</code>), sleutel bereikt de watch, watch tekent de actieve sessie.</td><td>high</td></tr>
+<tr><td>Watch-API</td><td><code>watchDevices</code>, koppelen, routes, receipts, account-verwijdering.</td><td>high</td></tr>
+<tr><td>Basis + iPhone-instellingen</td><td>Modulelijst, staten, offline kopie en wachtrij; Profiel › Apple Watch.</td><td>high</td></tr>
+<tr><td>Training</td><td>Starten, volgende set, Crown, rust met tik, alle oefeningen, afronden.</td><td>med</td></tr>
+<tr><td>Vandaag</td><td>Voeding over, deze week, start-rij.</td><td>med</td></tr>
+<tr><td>Complicaties + Smart Stack</td><td>WidgetKit-extensie in de app-group, Live Activity klein formaat.</td><td>high (nieuw target)</td></tr>
+<tr><td>Fase 2</td><td>HealthKit: workout-sessie voor kracht, Run/Ride met hartslag.</td><td>high</td></tr>
+</table>
+</div>
+<p class="meta" style="margin-top:24px">Kopij is Nederlands; de bouw voegt Engels toe via de berichtcatalogi. Raakvlakken ≥ 44 pt. Watch altijd donker; pagina en iPhone-schermen volgen licht/donker.</p>
+</main>
+<script>
+function setTheme(t){try{if(t){document.documentElement.setAttribute('data-theme',t)}else{document.documentElement.removeAttribute('data-theme')}}catch(e){}}
+const q=new URLSearchParams(location.search).get('theme');if(q)setTheme(q);
+</script>
+</body>
+</html>
