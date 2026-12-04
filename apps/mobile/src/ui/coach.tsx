@@ -10,6 +10,7 @@ import { SymbolView } from "expo-symbols";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import {
+	metrics,
 	type SportKey,
 	type Tokens,
 	type,
@@ -191,7 +192,7 @@ const createStyles = (colors: Tokens) =>
 			borderColor: colors.border,
 			borderWidth: 1,
 			borderRadius: 18,
-			padding: 16,
+			padding: metrics.cardInset,
 		},
 		chip: {
 			height: 34,

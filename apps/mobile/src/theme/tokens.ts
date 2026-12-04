@@ -122,6 +122,11 @@ export const metrics = {
 	fieldMinHeight: 44,
 	hitTarget: 44,
 	sectionGap: 18,
+	/**
+	 * Inset from a card's or grouped surface's edge to its text. No text sits
+	 * closer to the edge of the surface it is drawn on (APP-1228).
+	 */
+	cardInset: 16,
 	/** Hairlines start here from the leading edge, never full-bleed. */
 	separatorInset: 16,
 	/** A content column stops growing here so a tablet does not stretch a form. */

@@ -1,11 +1,25 @@
+import { useQuery } from "convex/react";
+import { getFunctionName } from "convex/server";
 import { fireEvent, screen } from "expo-router/testing-library";
+import * as ReactNative from "react-native";
 import { renderApp } from "../../test-support/render-app";
+import { leadingInset } from "../../test-support/surface-inset";
+import { metrics } from "../../theme";
+
+const defaultQuery = jest.mocked(useQuery).getMockImplementation() as (
+	...args: Parameters<typeof useQuery>
+) => unknown;
 
 jest.mock("expo-updates", () => ({
 	...jest.requireActual("expo-updates"),
 	isEnabled: true,
 	isEmbeddedLaunch: true,
 	channel: "preview",
+}));
+// The (app) layout owns the reset provider; screen tests mount below it.
+jest.mock("../local-data/account-data-maintenance-provider", () => ({
+	...jest.requireActual("../local-data/account-data-maintenance-provider"),
+	useTestDataReset: () => () => {},
 }));
 const mockSignOut = jest.fn();
 jest.mock("@clerk/expo", () => ({
@@ -36,4 +50,34 @@ it("shows the signed-in identity without placeholder totals, and always confirms
 	expect(mockSignOut).not.toHaveBeenCalled();
 	await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
 	expect(mockSignOut).not.toHaveBeenCalled();
+});
+
+describe("Profile at 320 pt and accessibility text (APP-1228)", () => {
+	beforeEach(() => {
+		jest
+			.spyOn(ReactNative, "useWindowDimensions")
+			.mockReturnValue({ width: 320, height: 640, scale: 3, fontScale: 2 });
+	});
+	afterEach(() => {
+		jest.restoreAllMocks();
+		jest.mocked(useQuery).mockImplementation(defaultQuery as never);
+	});
+
+	it("keeps the test-data refusal off the grouped section's edges", async () => {
+		jest
+			.mocked(useQuery)
+			.mockImplementation(((reference: never, args: never) =>
+				getFunctionName(reference) === "testData:availability"
+					? { available: true, blocker: "hostedWorkout" }
+					: defaultQuery(reference, args)) as never);
+		await renderApp("/profile");
+
+		const refusal = await screen.findByText(
+			/^This account is involved in a Hosted Workout\./,
+		);
+		expect(leadingInset(refusal)).toBeGreaterThanOrEqual(metrics.cardInset);
+		expect(
+			leadingInset(screen.getByText("Alex Athlete")),
+		).toBeGreaterThanOrEqual(metrics.cardInset);
+	});
 });

@@ -1138,7 +1138,7 @@ export function LogFoodScreen({
 								accessibilityRole="button"
 								disabled={write.isPending(NOTE_WRITE)}
 								onPress={saveAsNote}
-								style={{ minHeight: 44, justifyContent: "center" }}
+								style={styles.noteAction}
 							>
 								<AppText style={styles.accent}>
 									{t.nutrition.drafts.saveAsNote}
@@ -1440,6 +1440,14 @@ const createStyles = (colors: Tokens) =>
 		flex: { flex: 1 },
 		inlineTray: { paddingHorizontal: spacing.md },
 		headerContent: { gap: 12, paddingBottom: spacing.xs },
+		// The list content is full-bleed for the chip strip, so the note action
+		// carries the chips' leading inset itself.
+		noteAction: {
+			minHeight: 44,
+			justifyContent: "center",
+			alignSelf: "flex-start",
+			paddingHorizontal: spacing.md,
+		},
 		headerButton: {
 			minHeight: 44,
 			justifyContent: "center",

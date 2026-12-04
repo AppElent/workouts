@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { Platform } from "react-native";
 import { useTokens } from "../theme";
 import { isIOS26OrLater } from "./platform";
+import { stackChrome } from "./stack-chrome";
 
 /**
  * Native navigation chrome shared by the five independent Coach tab stacks.
@@ -27,7 +28,7 @@ export function CoachTabStack({ title }: { title: string }) {
 				title,
 				contentStyle: { backgroundColor: colors.bg },
 				headerBackButtonDisplayMode: "minimal",
-				headerTintColor: colors.accent,
+				...stackChrome(colors),
 				gestureEnabled: true,
 				...(ios
 					? {
@@ -36,15 +37,12 @@ export function CoachTabStack({ title }: { title: string }) {
 								: ("systemUltraThinMaterial" as const),
 							headerLargeTitle: true,
 							headerLargeTitleShadowVisible: false,
-							headerLargeTitleStyle: { color: colors.text },
 							headerShadowVisible: false,
-							headerTitleStyle: { color: colors.text },
 							headerTransparent: true,
 						}
 					: {
 							headerShadowVisible: false,
 							headerStyle: { backgroundColor: colors.bg },
-							headerTitleStyle: { color: colors.text },
 						}),
 			}}
 		>

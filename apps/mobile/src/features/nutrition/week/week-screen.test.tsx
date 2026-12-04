@@ -2,9 +2,12 @@ import { NUTRIENT_KEYS, shiftIsoDate, weekStartMonday } from "@foundry/core";
 import { useConvexConnectionState, useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { act, fireEvent, screen } from "expo-router/testing-library";
+import * as ReactNative from "react-native";
 import { OFFLINE_GRACE_MS } from "../../../convex/stalled-offline";
 import { todayIsoDate } from "../../../dates/calendar-day";
 import { renderApp } from "../../../test-support/render-app";
+import { leadingInset } from "../../../test-support/surface-inset";
+import { metrics } from "../../../theme";
 import { emptyReviewTotals, weekDates } from "./weekly-review";
 
 const mockUseQuery = jest.mocked(useQuery);
@@ -124,5 +127,31 @@ describe("week overview", () => {
 		).toBeTruthy();
 		expect(screen.queryByText("Try again")).toBeNull();
 		expect(screen.getAllByText("WK").length).toBe(5);
+	});
+});
+
+describe("week overview at 320 pt and accessibility text (APP-1228)", () => {
+	beforeEach(() => {
+		mockConnection.mockReturnValue({
+			isWebSocketConnected: true,
+		} as ReturnType<typeof useConvexConnectionState>);
+		jest
+			.spyOn(ReactNative, "useWindowDimensions")
+			.mockReturnValue({ width: 320, height: 640, scale: 3, fontScale: 2 });
+	});
+	afterEach(() => jest.restoreAllMocks());
+
+	it("keeps the empty week's text off the card's edges", async () => {
+		serveWeek(dates.map((date) => reviewDay(date, null)));
+		await renderApp(`/nutrition-weekly-review?startDate=${lastWeek}`);
+
+		for (const text of [
+			"Nothing logged this week",
+			"There is no average or goal status.",
+			"Open Monday in diary",
+		])
+			expect(
+				leadingInset(await screen.findByText(text)),
+			).toBeGreaterThanOrEqual(metrics.cardInset);
 	});
 });

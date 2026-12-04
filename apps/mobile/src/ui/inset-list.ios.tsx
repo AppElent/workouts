@@ -310,7 +310,10 @@ export function InsetRow({
 			<ContextMenu.Preview>
 				<VStack
 					spacing={0}
-					modifiers={[frame({ width: width - 64 }), padding({ all: 16 })]}
+					modifiers={[
+						frame({ width: width - 64 }),
+						padding({ all: metrics.cardInset }),
+					]}
 				>
 					{row}
 				</VStack>
