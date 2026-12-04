@@ -161,6 +161,20 @@ module `apps/mobile/modules/watch-connectivity/`, fed by
   Live Activity extension at build time (APP-464).
 - **Key:** until the watch API (APP-1179) pairs for real, Development and
   Preview builds send a stub key made on the phone; Production sends none.
+- **No production store submission while the watch is a spike.** A production
+  build carries a watch app that cannot pair yet ("Open Foundry on your
+  iPhone"), which watchOS installs automatically on paired watches and App
+  Review can reject as incomplete. Submit production again only once real
+  pairing (APP-1179) and logging (APP-1181) are in, with Apple Watch
+  screenshots in App Store Connect.
+- **Credentials, once per variant, before the first CI or `--non-interactive`
+  build with the watch.** Each variant has a second App ID,
+  `com.appelent.foundry{.dev,.preview,}.watchkitapp`, which needs the App
+  Groups capability with `group.<app id>` and its own provisioning profile.
+  Run one interactive build (`eas build -p ios --profile <profile>`) or
+  `eas credentials` per profile so EAS registers them; the CI runner cannot
+  answer those prompts. A development build on a real watch also needs the
+  watch's UDID in the ad hoc profile (`eas device:create`).
 
 The T3 device tools and `agent-device` drive iOS only, so the watch simulator
 is driven with `simctl`. After `expo prebuild` (above), from `apps/mobile/ios`:

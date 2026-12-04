@@ -19,8 +19,8 @@ public class WatchConnectivityModule: Module {
 
     OnCreate { self.relay.activate() }
 
-    /// Sets the context the watch should have. Resolves `"sent"`, or
-    /// `"queued"` while the session is not active, no watch is paired or the
+    /// Sets the context the watch should have. Resolves `"unsupported"` on a
+    /// device without WatchConnectivity (an iPad), `"sent"`, or `"queued"` while the session is not active, no watch is paired or the
     /// watch app is not installed yet; a queued context goes out by itself
     /// when that changes. Rejects on any other WatchConnectivity error, and
     /// keeps the context to try again.
@@ -56,9 +56,7 @@ final class ContextRelay: NSObject, WCSessionDelegate {
   }
 
   func update(_ context: [String: Any]) throws -> String {
-    guard WCSession.isSupported() else {
-      throw Exception(name: "WatchUnsupported", description: "WatchConnectivity is not supported on this device")
-    }
+    guard WCSession.isSupported() else { return "unsupported" }
     lock.lock()
     current = context
     needsSend = true

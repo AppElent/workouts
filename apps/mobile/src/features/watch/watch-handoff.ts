@@ -61,6 +61,15 @@ export async function sendWatchPairing(locale: Locale): Promise<void> {
 	);
 }
 
+/**
+ * Forgets the stub key first, so a sign-in right after cannot read it back
+ * before it is gone, then tells the watch to wipe its copy.
+ */
+export async function sendWatchUnpaired(): Promise<void> {
+	await SecureStore.deleteItemAsync(STUB_KEY);
+	await updateWatchContext(watchUnpairedContext());
+}
+
 /** Keeps the watch's pairing in step with who is signed in on the phone. */
 export function useWatchHandoff(
 	isLoaded: boolean,
@@ -69,12 +78,7 @@ export function useWatchHandoff(
 ) {
 	useEffect(() => {
 		if (!isLoaded || !handsOffStubKey()) return;
-		const send = userId
-			? sendWatchPairing(locale)
-			: Promise.all([
-					updateWatchContext(watchUnpairedContext()),
-					SecureStore.deleteItemAsync(STUB_KEY),
-				]);
+		const send = userId ? sendWatchPairing(locale) : sendWatchUnpaired();
 		send.catch((error: unknown) => {
 			// The module keeps the context and retries on its own.
 			console.warn("[watch] handoff failed", error);

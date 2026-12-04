@@ -1,7 +1,7 @@
 /**
  * The JavaScript face of the local WatchConnectivity module (APP-1178). iOS
- * only; elsewhere, and in a build without the module, every call reports
- * `unsupported` and sends nothing. Build the context with
+ * only; elsewhere, on a device without WatchConnectivity (an iPad), and in a
+ * build without the module, every call reports `unsupported` and sends nothing. Build the context with
  * `src/features/watch/watch-context.ts`.
  */
 import { type NativeModule, requireOptionalNativeModule } from "expo";
@@ -21,7 +21,9 @@ export type WatchState =
 type Events = { onStateChange: (state: WatchState) => void };
 
 declare class FoundryWatchConnectivity extends NativeModule<Events> {
-	updateContext(context: Record<string, unknown>): Promise<"sent" | "queued">;
+	updateContext(
+		context: Record<string, unknown>,
+	): Promise<"sent" | "queued" | "unsupported">;
 	getState(): WatchState;
 }
 

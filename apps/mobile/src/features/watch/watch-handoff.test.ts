@@ -73,6 +73,10 @@ describe("watch handoff", () => {
 		expect(
 			await SecureStore.getItemAsync("foundry.watch.stubDeviceKey"),
 		).toBeNull();
+		// Forgotten before the watch hears of it, so a quick sign-in cannot reuse it.
+		expect(
+			jest.mocked(SecureStore.deleteItemAsync).mock.invocationCallOrder[0],
+		).toBeLessThan(send.mock.invocationCallOrder[0]);
 	});
 
 	it("waits for Clerk before saying anything", () => {
