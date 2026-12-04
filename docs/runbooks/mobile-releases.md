@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 2.3.0
+version: 2.4.0
 ---
 
 # iOS test builds and OTA updates
@@ -140,6 +140,73 @@ local development without upload credentials; EAS preview builds use their
 configured `SENTRY_AUTH_TOKEN` and upload source maps normally.
 
 Simulator development does not need `eas build --local`.
+
+## The Apple Watch app
+
+The watch app is `apps/mobile/targets/watch/` (APP-1178, design
+`designs/watch/watch_final.md`): SwiftUI, watchOS 11, linked into the Xcode
+project by `@bacons/apple-targets` at prebuild, one per variant
+(`<app id>.watchkitapp`, app group `group.<app id>`). `Core/` is Foundation
+only; `Shell/` is the UI and system glue. The phone half is the local Expo
+module `apps/mobile/modules/watch-connectivity/`, fed by
+`src/features/watch/watch-handoff.ts`.
+
+- **A new build, never an OTA.** `targets/**` is in the runtime fingerprint
+  (`fingerprint.config.js`), so a Swift change makes the next update a
+  **store build due** instead of reaching builds without it.
+- **Core tests on the Mac:** `pnpm --filter @foundry/mobile watch:test`
+  (`swift test`; CI has no Xcode, so run them for every change to `Core/`).
+- **Build numbers:** `plugins/with-extension-versions.js` copies the app's
+  `CFBundleVersion` and `CFBundleShortVersionString` into the watch app and the
+  Live Activity extension at build time (APP-464).
+- **Key:** until the watch API (APP-1179) pairs for real, Development and
+  Preview builds send a stub key made on the phone; Production sends none.
+- **No production store submission while the watch is a spike.** A production
+  build carries a watch app that cannot pair yet ("Open Foundry on your
+  iPhone"), which watchOS installs automatically on paired watches and App
+  Review can reject as incomplete. Submit production again only once real
+  pairing (APP-1179) and logging (APP-1181) are in, with Apple Watch
+  screenshots in App Store Connect.
+- **Credentials, once per variant, before the first CI or `--non-interactive`
+  build with the watch.** Each variant has a second App ID,
+  `com.appelent.foundry{.dev,.preview,}.watchkitapp`, which needs the App
+  Groups capability with `group.<app id>` and its own provisioning profile.
+  Run one interactive build (`eas build -p ios --profile <profile>`) or
+  `eas credentials` per profile so EAS registers them; the CI runner cannot
+  answer those prompts. A development build on a real watch also needs the
+  watch's UDID in the ad hoc profile (`eas device:create`).
+
+The T3 device tools and `agent-device` drive iOS only, so the watch simulator
+is driven with `simctl`. After `expo prebuild` (above), from `apps/mobile/ios`:
+
+```sh
+# Once: a watch paired with an iPhone simulator.
+xcrun simctl create agent-foundry-watch "Apple Watch Series 12 (46mm)"
+xcrun simctl pair <watch udid> <iphone udid>
+xcrun simctl boot <watch udid>
+
+# The watch app alone (seconds; no pods, no Metro):
+xcodebuild -project FoundryDev.xcodeproj -target watch -configuration Debug \
+  -sdk watchsimulator SYMROOT=$PWD/build-watch build
+xcrun simctl install <watch udid> build-watch/Debug-watchsimulator/watch.app
+xcrun simctl launch <watch udid> com.appelent.foundry.dev.watchkitapp
+xcrun simctl io <watch udid> screenshot watch.png
+```
+
+- A full app build for the simulator uses `-destination 'generic/platform=iOS Simulator'`
+  and no `-sdk`: `-sdk iphonesimulator` would force the embedded watch app
+  onto the iOS SDK too. The app then carries `Watch/watch.app`.
+- The build also leaves a standalone `Debug-watchsimulator/watch.app`, so the
+  `development-simulator` profile sets `applicationArchivePath` to
+  `*-iphonesimulator/*.app`; EAS's default `*simulator/*.app` would archive
+  the watch app too and the e2e job could install it on the iPhone.
+- Without the phone, a Debug watch build takes the context as a launch
+  argument, base64 of the JSON the phone would send:
+  `xcrun simctl launch <watch udid> com.appelent.foundry.dev.watchkitapp -FoundryWatchContext "$(base64 < context.json)"`.
+  Release compiles this out.
+- `xcrun simctl spawn <watch udid> log show --predicate 'eventMessage CONTAINS "[watch]"' --last 5m`
+  shows whether the pairing came from the Keychain on launch (never the key).
+- Delete the simulators you made when done (`xcrun simctl delete <udid>`).
 
 ## Build a TestFlight app locally
 

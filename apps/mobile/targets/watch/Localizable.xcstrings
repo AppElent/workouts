@@ -1,0 +1,72 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ · Set %lld/%lld": {
+      "comment": "Overline of the next set: exercise name, set number, set count. Upper-cased on screen.",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Set %lld/%lld"
+          }
+        }
+      }
+    },
+    "Log set": {
+      "comment": "The pill that logs the planned set.",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log set"
+          }
+        }
+      }
+    },
+    "No active session": {
+      "comment": "Paired, but no Strength Session is running.",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen actieve sessie"
+          }
+        }
+      }
+    },
+    "Start a session on your iPhone.": {
+      "comment": "Below \"No active session\".",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start een sessie op je iPhone."
+          }
+        }
+      }
+    },
+    "Open Foundry on your iPhone": {
+      "comment": "Not paired: the watch has no key yet.",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Foundry op je iPhone"
+          }
+        }
+      }
+    },
+    "Then your watch pairs by itself.": {
+      "comment": "Below \"Open Foundry on your iPhone\".",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dan koppelt je watch vanzelf."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

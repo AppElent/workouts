@@ -62,6 +62,8 @@
 			"expo-splash-screen",
 			"./plugins/disable-shake-to-edit",
 			"expo-widgets",
+			"@bacons/apple-targets",
+			"./plugins/with-extension-versions",
 			[
 				"@sentry/react-native/expo",
 				{
