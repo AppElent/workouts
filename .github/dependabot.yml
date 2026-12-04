@@ -2,8 +2,11 @@
 # Expo SDK-aligned packages go through docs/runbooks/dependency-upgrades.md.
 version: 2
 updates:
-  - package-ecosystem: npm # pnpm workspace
-    directories: ["/", "/apps/mobile", "/packages/core"]
+  - package-ecosystem: npm
+    # pnpm workspace: the root job reads the packages: globs in
+    # pnpm-workspace.yaml and updates every member. Member directories fail
+    # with misconfigured_tooling (docs/standards/dependency-updates.md).
+    directory: "/"
     # Monthly, not the shared weekly default: weekly groups kept going stale
     # against hand upgrades and were closed unmerged (exception in
     # CODING_STANDARDS.md). Security updates are not on this schedule.
