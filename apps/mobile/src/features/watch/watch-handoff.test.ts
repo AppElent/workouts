@@ -79,6 +79,29 @@ describe("watch handoff", () => {
 		).toBeLessThan(send.mock.invocationCallOrder[0]);
 	});
 
+	it("lets a sign-out win over a pairing still reading SecureStore", async () => {
+		let release: () => void = () => {};
+		const read = jest.mocked(SecureStore.getItemAsync);
+		read.mockImplementationOnce(
+			(key: string) =>
+				new Promise<string | null>((resolve) => {
+					release = () =>
+						resolve(key === "foundry.watch.stubDeviceKey" ? KEY : null);
+				}),
+		);
+		const { rerender } = await renderHook(
+			({ userId }: { userId: string | null }) =>
+				useWatchHandoff(true, userId, "en"),
+			{ initialProps: { userId: "user_1" as string | null } },
+		);
+		await rerender({ userId: null });
+		release();
+		await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+		expect(
+			send.mock.calls.map(([context]) => context.unpaired ?? "paired"),
+		).toEqual(["paired", true]);
+	});
+
 	it("waits for Clerk before saying anything", () => {
 		renderHook(() => useWatchHandoff(false, null, "en"));
 		expect(send).not.toHaveBeenCalled();

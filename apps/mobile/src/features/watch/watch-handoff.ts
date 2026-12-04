@@ -70,6 +70,19 @@ export async function sendWatchUnpaired(): Promise<void> {
 	await updateWatchContext(watchUnpairedContext());
 }
 
+/**
+ * Handoffs run one after another, in the order the sign-in state changed, so
+ * a pairing still waiting on SecureStore cannot land after a later sign-out
+ * and leave the watch paired.
+ */
+let handoffs: Promise<void> = Promise.resolve();
+
+function inTurn(handoff: () => Promise<void>): Promise<void> {
+	const turn = handoffs.then(handoff);
+	handoffs = turn.catch(() => {});
+	return turn;
+}
+
 /** Keeps the watch's pairing in step with who is signed in on the phone. */
 export function useWatchHandoff(
 	isLoaded: boolean,
@@ -78,7 +91,9 @@ export function useWatchHandoff(
 ) {
 	useEffect(() => {
 		if (!isLoaded || !handsOffStubKey()) return;
-		const send = userId ? sendWatchPairing(locale) : sendWatchUnpaired();
+		const send = inTurn(() =>
+			userId ? sendWatchPairing(locale) : sendWatchUnpaired(),
+		);
 		send.catch((error: unknown) => {
 			// The module keeps the context and retries on its own.
 			console.warn("[watch] handoff failed", error);
