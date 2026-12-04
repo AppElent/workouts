@@ -11,7 +11,6 @@ import { orThrow, useClerkErrorMessage } from "./clerkError";
 import { AUTH_PATHS, withRedirect } from "./paths";
 
 const SOCIAL_PROVIDERS = [
-	{ id: "google", label: "Google", strategy: "oauth_google" },
 	{ id: "microsoft", label: "Microsoft", strategy: "oauth_microsoft" },
 	{ id: "apple", label: "Apple", strategy: "oauth_apple" },
 ] as const satisfies readonly {

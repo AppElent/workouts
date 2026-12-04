@@ -1,3 +1,4 @@
+import type { SocialSignInProvider } from "@foundry/core";
 import { act, renderHook } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import { LocaleProvider } from "../i18n";
@@ -26,7 +27,7 @@ afterEach(() => {
 	Platform.OS = originalOS;
 });
 
-async function run(provider: "apple" | "google" | "microsoft") {
+async function run(provider: SocialSignInProvider) {
 	const hook = await renderHook(() => useSocialSignIn(), {
 		wrapper: LocaleProvider,
 	});
@@ -51,7 +52,7 @@ it("says nothing when the browser is dismissed", async () => {
 		createdSessionId: null,
 		authSessionResult: { type: "dismiss" },
 	});
-	const result = await run("google");
+	const result = await run("microsoft");
 	expect(result.error).toBeNull();
 	expect(result.pending).toBeNull();
 });
@@ -62,7 +63,7 @@ it("explains a sign-up that needs steps the app cannot do", async () => {
 		signIn: { existingSession: undefined },
 		authSessionResult: { type: "success" },
 	});
-	const result = await run("google");
+	const result = await run("microsoft");
 	expect(result.error).toMatch(/finish signing up on the web/i);
 });
 
@@ -100,7 +101,7 @@ it("treats cancelling the Apple sheet as a non-error", async () => {
 
 it("maps a thrown Clerk error to readable copy", async () => {
 	mockStartSSOFlow.mockRejectedValue({ errors: [{ code: "network_error" }] });
-	const result = await run("google");
+	const result = await run("microsoft");
 	expect(result.error).toMatch(/network error/i);
 });
 
@@ -117,7 +118,7 @@ it("opens the second-factor step after a browser sign-in on an MFA account", asy
 		signIn: { status: "needs_second_factor" },
 		authSessionResult: { type: "success" },
 	});
-	const result = await run("google");
+	const result = await run("microsoft");
 	expect(mockPush).toHaveBeenCalledWith({
 		pathname: "/sign-in-second-factor",
 		params: { from: "signIn" },

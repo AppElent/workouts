@@ -44,22 +44,22 @@ describe("SocialButtons", () => {
 	it("starts nothing until Clerk has loaded", () => {
 		clerk.isLoaded = false;
 		renderButtons();
-		const google = screen.getByRole("button", { name: "Continue with Google" });
-		expect((google as HTMLButtonElement).disabled).toBe(true);
-		fireEvent.click(google);
+		const apple = screen.getByRole("button", { name: "Continue with Apple" });
+		expect((apple as HTMLButtonElement).disabled).toBe(true);
+		fireEvent.click(apple);
 		expect(sso).not.toHaveBeenCalled();
 	});
 
-	it("offers Google only on the development Clerk instance", () => {
-		vi.stubEnv("VITE_CLERK_PUBLISHABLE_KEY", "pk_live_x");
-		renderButtons();
-		expect(screen.queryByRole("button", { name: "Continue with Google" })).toBe(
-			null,
-		);
-		expect(
-			screen.getByRole("button", { name: "Continue with Apple" }),
-		).toBeDefined();
-	});
+	it.each(["pk_test_x", "pk_live_x"])(
+		"offers only Apple and Microsoft on %s",
+		(key) => {
+			vi.stubEnv("VITE_CLERK_PUBLISHABLE_KEY", key);
+			renderButtons();
+			expect(
+				screen.getAllByRole("button").map((button) => button.textContent),
+			).toEqual(["Continue with Microsoft", "Continue with Apple"]);
+		},
+	);
 
 	it("redirects to the chosen provider via the SSO callback", () => {
 		sso.mockResolvedValue({ error: null });
@@ -94,7 +94,7 @@ describe("SocialButtons", () => {
 		});
 		renderButtons();
 		fireEvent.click(
-			screen.getByRole("button", { name: "Continue with Google" }),
+			screen.getByRole("button", { name: "Continue with Apple" }),
 		);
 		expect(await screen.findByText("Provider disabled.")).toBeDefined();
 	});
@@ -115,7 +115,7 @@ describe("SocialButtons", () => {
 		sso.mockReturnValue(new Promise(() => {}));
 		renderButtons();
 		fireEvent.click(
-			screen.getByRole("button", { name: "Continue with Google" }),
+			screen.getByRole("button", { name: "Continue with Apple" }),
 		);
 		const microsoft = screen.getByRole("button", {
 			name: "Continue with Microsoft",

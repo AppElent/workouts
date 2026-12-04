@@ -1,5 +1,5 @@
 /**
- * "Continue with Apple / Google / Microsoft" and the "or" rule that separates
+ * "Continue with Apple / Microsoft" and the "or" rule that separates
  * them from the email form. Slots into `AuthScreen` between the submit and
  * the footer, on sign-in and sign-up alike: Clerk decides which one each
  * provider attempt turns out to be.
