@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
 		gap: 12,
 		minHeight: metrics.rowMinHeight,
 		paddingVertical: spacing.sm,
-		paddingHorizontal: metrics.formGutter,
+		paddingHorizontal: metrics.cardInset,
 	},
 	text: { flex: 1, minWidth: 0, gap: 1 },
 	value: { fontVariant: ["tabular-nums"] },

@@ -218,6 +218,16 @@ export function FormSection({
 	);
 }
 
+/** A sentence inside a `FormSection`, inset from the group's edges like a row. */
+export function FormNote({ children }: { children: string }) {
+	const styles = useThemedStyles(createStyles);
+	return (
+		<View style={styles.note}>
+			<AppText>{children}</AppText>
+		</View>
+	);
+}
+
 /** A grouped surface for composed content that should not receive row dividers. */
 export function GroupedSurface({
 	children,
@@ -559,7 +569,8 @@ const createStyles = (colors: Tokens) =>
 			borderCurve: "continuous",
 			overflow: "hidden",
 		},
-		surfacePadding: { padding: spacing.md },
+		surfacePadding: { padding: metrics.cardInset },
+		note: { padding: metrics.cardInset },
 		separator: {
 			height: StyleSheet.hairlineWidth,
 			marginLeft: spacing.md,

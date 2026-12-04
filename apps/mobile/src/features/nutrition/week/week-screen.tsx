@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useNutritionDrafts } from "../../../data/nutrition-drafts";
 import { fmt, plural, useI18n } from "../../../i18n";
-import { radius, spacing, useTokens } from "../../../theme";
+import { metrics, radius, spacing, useTokens } from "../../../theme";
 import { EmptyState } from "../../../ui/empty-state";
 import { GlassSurface } from "../../../ui/glass-surface";
 import { InsetList, InsetRow } from "../../../ui/inset-list";
@@ -135,7 +135,7 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 				/>
 				{days === undefined ? (
 					review.stalledOffline ? (
-						<Card>
+						<Card inset>
 							<EmptyState
 								title={offlineCopy.offlineTitle}
 								body={offlineCopy.offlineBody}
@@ -151,7 +151,7 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 						</SkeletonGroup>
 					)
 				) : days.every((day) => day.entryCount === 0) ? (
-					<Card>
+					<Card inset>
 						<EmptyState
 							title={copy.emptyTitle}
 							body={copy.emptyBody}
@@ -543,7 +543,8 @@ function capitalize(text: string) {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function Card({ children }: { children: ReactNode }) {
+/** `inset` pads bare content such as an empty state off the card's edges. */
+function Card({ children, inset }: { children: ReactNode; inset?: boolean }) {
 	const colors = useTokens();
 	return (
 		<View
@@ -552,6 +553,7 @@ function Card({ children }: { children: ReactNode }) {
 				borderRadius: radius.contentCard,
 				borderCurve: "continuous",
 				overflow: "hidden",
+				...(inset ? { padding: metrics.cardInset } : {}),
 			}}
 		>
 			{children}

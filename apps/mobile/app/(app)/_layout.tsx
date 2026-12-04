@@ -34,6 +34,7 @@ import {
 import { useTokens } from "../../src/theme";
 import { ConfirmProvider } from "../../src/ui/confirm-dialog";
 import { OfflineBanner } from "../../src/ui/offline-banner";
+import { stackChrome } from "../../src/ui/stack-chrome";
 import { ToastProvider } from "../../src/ui/toast";
 
 // A shake must not open the feedback form under a presented sheet (APP-216).
@@ -85,7 +86,7 @@ export default function AppLayout() {
 									)}
 									screenOptions={{
 										headerShown: true,
-										headerTintColor: colors.accent,
+										...stackChrome(colors),
 										gestureEnabled: true,
 										contentStyle: { backgroundColor: colors.bg },
 										headerBackButtonDisplayMode: "minimal",
@@ -93,9 +94,6 @@ export default function AppLayout() {
 											? {
 													headerStyle: {
 														backgroundColor: colors.bg,
-													},
-													headerTitleStyle: {
-														color: colors.text,
 													},
 													headerShadowVisible: false,
 												}

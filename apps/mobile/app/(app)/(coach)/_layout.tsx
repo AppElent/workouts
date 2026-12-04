@@ -12,6 +12,9 @@
  * iOS 26 the glass picks its own trait from the content under it and comes up
  * light for a moment even with the dark pin in Info.plist, so a static colour
  * would put a lime icon on light glass.
+ *
+ * The bar never minimizes: minimized, iOS 26 shrinks it to one unlabelled
+ * bubble, and every tab keeps its label at rest (APP-1228).
  */
 import { useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
@@ -53,7 +56,7 @@ function CoachTabs() {
 			<NativeTabs
 				hidden={hidden}
 				backgroundColor={Platform.OS === "ios" ? undefined : colors.surface}
-				minimizeBehavior="onScrollDown"
+				minimizeBehavior="never"
 				tintColor={tabColors.accentInk}
 				iconColor={{
 					default: tabColors.textMuted,

@@ -4,15 +4,20 @@ import CoachTabsLayout from "../../app/(app)/(coach)/_layout";
 import { renderScreen } from "../test-support/render-screen";
 import { useI18n } from ".";
 
+const mockTabBarProps: Record<string, unknown>[] = [];
 jest.mock("expo-router/native-tabs", () => {
 	const Pass = ({ children }: { children?: React.ReactNode }) => children;
+	const Bar = (props: { children?: React.ReactNode }) => {
+		mockTabBarProps.push(props);
+		return props.children;
+	};
 	const Trigger = Object.assign(
 		({ name, accessibilityLabel }: Record<string, string>) => (
 			<MockView testID={name} accessibilityLabel={accessibilityLabel} />
 		),
 		{ Label: Pass, Icon: () => null },
 	);
-	return { NativeTabs: Object.assign(Pass, { Trigger }) };
+	return { NativeTabs: Object.assign(Bar, { Trigger }) };
 });
 jest.mock("expo-router", () => ({ useSegments: () => [] }));
 jest.mock("../data/session-data", () => ({ useActiveSession: () => null }));
@@ -56,4 +61,9 @@ it("gives every tab an accessibility label that follows a language switch", asyn
 		"Voortgang",
 		"Profiel",
 	]);
+});
+
+it("keeps every tab's label at rest: the bar never minimizes to one bubble (APP-1228)", async () => {
+	await renderScreen(<CoachTabsLayout />);
+	expect(mockTabBarProps.at(-1)?.minimizeBehavior).toBe("never");
 });

@@ -5,8 +5,7 @@ import { useOnline } from "../../convex/online";
 import { useQuery } from "../../convex/query-cache";
 import { useI18n } from "../../i18n";
 import { useConfirm } from "../../ui/confirm-dialog";
-import { FormSection, TextAction } from "../../ui/form";
-import { AppText } from "../../ui/text";
+import { FormNote, FormSection, TextAction } from "../../ui/form";
 import { useTestDataReset } from "../local-data/account-data-maintenance-provider";
 
 export function TestDataSection() {
@@ -47,9 +46,9 @@ function TestDataActions({
 	return (
 		<FormSection title={c.title} footer={c.description}>
 			{blocker ? (
-				<AppText>{c.refusals[blocker]}</AppText>
+				<FormNote>{c.refusals[blocker]}</FormNote>
 			) : !online ? (
-				<AppText>{c.offline}</AppText>
+				<FormNote>{c.offline}</FormNote>
 			) : null}
 			<TextAction
 				label={c.load}
