@@ -20,7 +20,8 @@
 		"development-simulator": {
 			"extends": "development",
 			"ios": {
-				"simulator": true
+				"simulator": true,
+				"applicationArchivePath": "ios/build/Build/Products/*-iphonesimulator/*.app"
 			}
 		},
 		"preview": {

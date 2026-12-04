@@ -89,3 +89,14 @@ describe("watch target", () => {
 		expect(fingerprint.ignorePaths).toContain("targets/watch-core-tests/**");
 	});
 });
+
+describe("simulator build archive", () => {
+	it("keeps the standalone watch app out of the iPhone simulator archive", () => {
+		// EAS's default `*simulator/*.app` also matches Debug-watchsimulator/watch.app,
+		// which the e2e job would then try to install on an iPhone.
+		const eas = require("../../../eas.json");
+		expect(eas.build["development-simulator"].ios.applicationArchivePath).toBe(
+			"ios/build/Build/Products/*-iphonesimulator/*.app",
+		);
+	});
+});

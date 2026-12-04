@@ -196,6 +196,10 @@ xcrun simctl io <watch udid> screenshot watch.png
 - A full app build for the simulator uses `-destination 'generic/platform=iOS Simulator'`
   and no `-sdk`: `-sdk iphonesimulator` would force the embedded watch app
   onto the iOS SDK too. The app then carries `Watch/watch.app`.
+- The build also leaves a standalone `Debug-watchsimulator/watch.app`, so the
+  `development-simulator` profile sets `applicationArchivePath` to
+  `*-iphonesimulator/*.app`; EAS's default `*simulator/*.app` would archive
+  the watch app too and the e2e job could install it on the iPhone.
 - Without the phone, a Debug watch build takes the context as a launch
   argument, base64 of the JSON the phone would send:
   `xcrun simctl launch <watch udid> com.appelent.foundry.dev.watchkitapp -FoundryWatchContext "$(base64 < context.json)"`.
