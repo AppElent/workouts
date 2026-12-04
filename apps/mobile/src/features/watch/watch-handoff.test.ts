@@ -1,0 +1,70 @@
+import { renderHook, waitFor } from "@testing-library/react-native";
+import * as SecureStore from "expo-secure-store";
+import { updateWatchContext } from "../../../modules/watch-connectivity";
+import {
+	handsOffStubKey,
+	stubDeviceKey,
+	useWatchHandoff,
+} from "./watch-handoff";
+
+jest.mock("../../../modules/watch-connectivity", () => ({
+	updateWatchContext: jest.fn(async () => "sent"),
+}));
+jest.mock("expo-crypto", () => ({
+	getRandomBytes: jest.fn(() => new Uint8Array(32).fill(171)),
+}));
+jest.mock("expo-secure-store", () => {
+	const store = new Map<string, string>();
+	return {
+		getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+		setItemAsync: jest.fn(async (key: string, value: string) => {
+			store.set(key, value);
+		}),
+	};
+});
+jest.mock("expo-constants", () => ({
+	__esModule: true,
+	default: { expoConfig: { extra: { appVariant: "development" } } },
+}));
+
+const send = jest.mocked(updateWatchContext);
+const KEY = `fw_${"ab".repeat(32)}`;
+
+beforeEach(() => send.mockClear());
+
+describe("watch handoff", () => {
+	it("makes the stub key once and keeps it", async () => {
+		expect(await stubDeviceKey()).toBe(KEY);
+		expect(await stubDeviceKey()).toBe(KEY);
+		expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1);
+	});
+
+	it("hands off only from Development and Preview builds", () => {
+		expect(handsOffStubKey("development")).toBe(true);
+		expect(handsOffStubKey("preview")).toBe(true);
+		expect(handsOffStubKey("production")).toBe(false);
+		expect(handsOffStubKey("unknown")).toBe(false);
+	});
+
+	it("sends the pairing once someone is signed in", async () => {
+		renderHook(() => useWatchHandoff(true, "user_1", "nl"));
+		await waitFor(() => expect(send).toHaveBeenCalled());
+		expect(send).toHaveBeenCalledWith({
+			deviceKey: KEY,
+			siteUrl: "https://example.convex.site",
+			units: "kg",
+			defaultRestSeconds: 90,
+			locale: "nl",
+		});
+	});
+
+	it("unpairs the watch when nobody is signed in", async () => {
+		renderHook(() => useWatchHandoff(true, null, "en"));
+		await waitFor(() => expect(send).toHaveBeenCalledWith({ unpaired: true }));
+	});
+
+	it("waits for Clerk before saying anything", () => {
+		renderHook(() => useWatchHandoff(false, null, "en"));
+		expect(send).not.toHaveBeenCalled();
+	});
+});

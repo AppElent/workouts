@@ -15,12 +15,14 @@
 		"devbuild:ios:eas": "eas build --platform ios --profile development",
 		"typecheck": "pnpm --filter @foundry/core build && tsc --noEmit",
 		"test": "jest",
+		"watch:test": "swift test --package-path targets --scratch-path node_modules/.cache/watch-core",
 		"test:e2e": "maestro test .maestro",
 		"preview:ios:build": "node ../../scripts/convex-drift.mjs --target HEAD && eas build --platform ios --profile preview --clear-cache --auto-submit",
 		"preview:ios:build:local": "node ../../scripts/eas-local-build.mjs --profile preview",
 		"production:ios:build:local": "node ../../scripts/eas-local-build.mjs --profile production"
 	},
 	"dependencies": {
+		"@bacons/apple-targets": "5.0.0",
 		"@clerk/expo": "^4.14.5",
 		"@expo/metro-runtime": "~58.0.17",
 		"@expo/ui": "~58.0.29",
@@ -86,6 +88,11 @@
 		"install": {
 			"exclude": [
 				"@sentry/react-native"
+			]
+		},
+		"autolinking": {
+			"exclude": [
+				"@bacons/apple-targets"
 			]
 		}
 	},

@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 2.3.0
+version: 2.4.0
 ---
 
 # iOS test builds and OTA updates
@@ -140,6 +140,55 @@ local development without upload credentials; EAS preview builds use their
 configured `SENTRY_AUTH_TOKEN` and upload source maps normally.
 
 Simulator development does not need `eas build --local`.
+
+## The Apple Watch app
+
+The watch app is `apps/mobile/targets/watch/` (APP-1178, design
+`designs/watch/watch_final.md`): SwiftUI, watchOS 11, linked into the Xcode
+project by `@bacons/apple-targets` at prebuild, one per variant
+(`<app id>.watchkitapp`, app group `group.<app id>`). `Core/` is Foundation
+only; `Shell/` is the UI and system glue. The phone half is the local Expo
+module `apps/mobile/modules/watch-connectivity/`, fed by
+`src/features/watch/watch-handoff.ts`.
+
+- **A new build, never an OTA.** `targets/**` is in the runtime fingerprint
+  (`fingerprint.config.js`), so a Swift change makes the next update a
+  **store build due** instead of reaching builds without it.
+- **Core tests on the Mac:** `pnpm --filter @foundry/mobile watch:test`
+  (`swift test`; CI has no Xcode, so run them for every change to `Core/`).
+- **Build numbers:** `plugins/with-extension-versions.js` copies the app's
+  `CFBundleVersion` and `CFBundleShortVersionString` into the watch app and the
+  Live Activity extension at build time (APP-464).
+- **Key:** until the watch API (APP-1179) pairs for real, Development and
+  Preview builds send a stub key made on the phone; Production sends none.
+
+The T3 device tools and `agent-device` drive iOS only, so the watch simulator
+is driven with `simctl`. After `expo prebuild` (above), from `apps/mobile/ios`:
+
+```sh
+# Once: a watch paired with an iPhone simulator.
+xcrun simctl create agent-foundry-watch "Apple Watch Series 12 (46mm)"
+xcrun simctl pair <watch udid> <iphone udid>
+xcrun simctl boot <watch udid>
+
+# The watch app alone (seconds; no pods, no Metro):
+xcodebuild -project FoundryDev.xcodeproj -target watch -configuration Debug \
+  -sdk watchsimulator SYMROOT=$PWD/build-watch build
+xcrun simctl install <watch udid> build-watch/Debug-watchsimulator/watch.app
+xcrun simctl launch <watch udid> com.appelent.foundry.dev.watchkitapp
+xcrun simctl io <watch udid> screenshot watch.png
+```
+
+- A full app build for the simulator uses `-destination 'generic/platform=iOS Simulator'`
+  and no `-sdk`: `-sdk iphonesimulator` would force the embedded watch app
+  onto the iOS SDK too. The app then carries `Watch/watch.app`.
+- Without the phone, a Debug watch build takes the context as a launch
+  argument, base64 of the JSON the phone would send:
+  `xcrun simctl launch <watch udid> com.appelent.foundry.dev.watchkitapp -FoundryWatchContext "$(base64 < context.json)"`.
+  Release compiles this out.
+- `xcrun simctl spawn <watch udid> log show --predicate 'eventMessage CONTAINS "[watch]"' --last 5m`
+  shows whether the pairing came from the Keychain on launch (never the key).
+- Delete the simulators you made when done (`xcrun simctl delete <udid>`).
 
 ## Build a TestFlight app locally
 
