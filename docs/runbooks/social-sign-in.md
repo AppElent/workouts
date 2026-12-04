@@ -6,7 +6,7 @@ version: 2.5.0
 
 # Social sign-in
 
-Web and mobile offer "Continue with Apple / Google / Microsoft". The code is
+Web and mobile offer "Continue with Apple / Microsoft". The code is
 always on; whether a provider works depends on the Clerk instance.
 
 All Appelent apps share **one Clerk application** on `appelent.nl`. Provider
@@ -45,13 +45,12 @@ Google stays off on both instances: [auth](../standards/auth.md#clerk-plan)
 3.7.0 allows only Clerk free-plan features, with Apple and Microsoft as the social
 connections (Eric, 27 Nov 2026). Turning Google, MFA, Organizations or another paid
 feature on, also on the development instance for a test, needs Eric's yes first.
-The development instance had Google disabled on 2 Dec 2026, yet the code below
-still offers it there; removing that button is APP-1137.
+The development instance had Google disabled on 2 Dec 2026.
 
-Until APP-1137 lands, the code offers Google only on builds against the
-development Clerk instance (a `pk_test_` publishable key); web and mobile share
-that rule through `socialSignInProviders`. Production builds never offer it. If
-Eric turns Google back on, production also needs its own Google OAuth client.
+No build offers Google: `socialSignInProviders` (shared by web and mobile)
+returns Apple and Microsoft on every instance. If Eric turns Google back on,
+add `"google"` there (and its button on web and mobile), and give production
+its own Google OAuth client.
 
 Bot sign-up protection is Clerk's **Challenge suspicious sign-ups**, not the
 legacy Smart CAPTCHA (APP-125). The switch is a Dashboard step; the config API
@@ -93,7 +92,10 @@ credentials); production needs them.
    the sign-up can't finish yet (APP-736) until Foundry has consent wording and
    a terms page.
 
-### 2. Google
+### 2. Google (off)
+
+Google is off on both instances (see above). Follow these steps only once
+Eric turns it back on.
 
 1. Google Cloud → **APIs & Services → OAuth consent screen**: External, app
    name `Appelent`, support and developer emails, authorized domain
@@ -284,7 +286,7 @@ is on production.
 - Web: each button lands on `/dashboard`; an unknown email creates an
   account; the consent screen says Appelent.
 - iOS build: Apple shows the system sheet and returns signed in.
-- Google and Microsoft on mobile: in-app browser opens, closes, signed in.
+- Microsoft on mobile (and Apple on Android): in-app browser opens, closes, signed in.
 - Cancelling any flow returns to the form without an error.
 - Account deletion (iOS, Apple-linked account): after Delete account, Foundry
   disappears from Settings → Apple ID → Sign in with Apple.

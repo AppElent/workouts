@@ -1,5 +1,5 @@
 /**
- * Apple, Google and Microsoft, all the way to an active session.
+ * Apple and Microsoft, all the way to an active session.
  *
  * Apple on iOS goes through the native sheet (`@clerk/expo/apple`) — App
  * Store review requires it once any other social login is offered. Everything

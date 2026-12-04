@@ -285,7 +285,7 @@ describe("join link through auth", () => {
 
 	it("returns to the join page after a social sign-in, even one Clerk transfers to a sign-up", async () => {
 		const router = await startFromJoinLink();
-		click("Continue with Google");
+		click("Continue with Microsoft");
 		await vi.waitFor(() => expect(sso).toHaveBeenCalled());
 		const { redirectCallbackUrl, redirectUrl } = sso.mock.calls[0][0];
 		expect(redirectUrl).toBe(JOIN);
@@ -365,7 +365,7 @@ describe("join link through auth", () => {
 					.getByRole("link", { name: "Forgot password?" })
 					.getAttribute("href"),
 			).toBe("/forgot-password");
-			click("Continue with Google");
+			click("Continue with Microsoft");
 			await vi.waitFor(() =>
 				expect(sso).toHaveBeenCalledWith(
 					expect.objectContaining({
