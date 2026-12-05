@@ -18,7 +18,7 @@ export function WeekMenu(props: WeekMenuProps) {
 			style={{ width: 44, height: 44 }}
 		>
 			<Menu
-				label={<Image systemName="ellipsis" size={22} color={colors.text} />}
+				label={<Image systemName="ellipsis" size={22} color={colors.accent} />}
 				// Fill the 44pt host so the glyph sits centred in its glass capsule
 				// instead of drawing at the top with an empty circle below it.
 				modifiers={[

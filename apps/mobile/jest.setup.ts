@@ -323,11 +323,13 @@ jest.mock("@expo/ui/swift-ui", () => {
 			children,
 			onPress,
 			role,
+			modifiers,
 		}: {
 			label?: string;
 			children?: React.ReactNode;
 			onPress?: () => void;
 			role?: string;
+			modifiers?: unknown;
 		}) =>
 			React.createElement(
 				Pressable,
@@ -335,6 +337,7 @@ jest.mock("@expo/ui/swift-ui", () => {
 					accessibilityLabel: label,
 					accessibilityRole: "button",
 					onPress,
+					modifiers,
 					testID: role ? `swiftui-button-${role}` : undefined,
 				},
 				children ?? React.createElement(Text, null, label),
@@ -381,8 +384,8 @@ jest.mock("@expo/ui/swift-ui", () => {
 			title?: string;
 			children?: React.ReactNode;
 		}) => React.createElement(Text, null, title, children),
-		Image: ({ systemName }: { systemName?: string }) =>
-			React.createElement(Text, null, systemName),
+		Image: ({ systemName, color }: { systemName?: string; color?: string }) =>
+			React.createElement(Text, { color }, systemName),
 		Menu: ({
 			label,
 			children,

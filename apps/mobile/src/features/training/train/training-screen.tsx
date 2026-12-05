@@ -89,7 +89,11 @@ export function TrainingScreen() {
 		<>
 			{Platform.OS === "ios" ? (
 				<Stack.Toolbar placement="right">
-					<Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={copy.history}>
+					<Stack.Toolbar.Menu
+						icon="ellipsis"
+						accessibilityLabel={copy.history}
+						tintColor={colors.accent}
+					>
 						{history.map((item) => (
 							<Stack.Toolbar.MenuAction
 								key={item.id}

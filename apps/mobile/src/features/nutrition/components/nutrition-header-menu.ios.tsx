@@ -16,7 +16,7 @@ export function NutritionHeaderMenu(props: NutritionHeaderMenuProps) {
 	return (
 		<Host colorScheme={scheme} seedColor={colors.accent} style={styles.host}>
 			<Menu
-				label={<Image systemName="ellipsis" size={22} color={colors.text} />}
+				label={<Image systemName="ellipsis" size={22} color={colors.accent} />}
 				// The whole 44pt host is the target, not just the glyph inside it.
 				modifiers={[
 					accessibilityLabel(props.label),

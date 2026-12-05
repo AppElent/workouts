@@ -2,9 +2,9 @@ import { Button, Host, Popover, RNHostView } from "@expo/ui/swift-ui";
 import {
 	accessibilityLabel,
 	buttonStyle,
+	foregroundStyle,
 	frame,
 	labelStyle,
-	tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
@@ -37,7 +37,7 @@ export function DiaryDatePicker(props: DiaryDatePickerProps) {
 							accessibilityLabel(props.label),
 							labelStyle("iconOnly"),
 							buttonStyle("plain"),
-							tint(colors.text),
+							foregroundStyle(colors.accent),
 							frame({ width: 44, height: 44 }),
 						]}
 					/>

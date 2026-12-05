@@ -1,7 +1,7 @@
 import { Stack, useRouter } from "expo-router";
 import { Platform, Pressable, StyleSheet } from "react-native";
 import { plural, useI18n } from "../../../i18n";
-import { spacing } from "../../../theme";
+import { spacing, useTokens } from "../../../theme";
 import { SportIcon } from "../../../ui/coach";
 import {
 	FormChoiceRow,
@@ -14,6 +14,7 @@ import { useStartActivity } from "./start-activity-flow";
 
 export function StartActivityScreen() {
 	const router = useRouter();
+	const colors = useTokens();
 	const {
 		t: { training: copy },
 		locale,
@@ -61,13 +62,18 @@ export function StartActivityScreen() {
 					<Stack.Toolbar placement="left">
 						<Stack.Toolbar.Button
 							icon="xmark"
+							tintColor={colors.accent}
 							accessibilityLabel={copy.close}
 							disabled={pending}
 							onPress={() => router.back()}
 						/>
 					</Stack.Toolbar>
 					<Stack.Toolbar placement="right">
-						<Stack.Toolbar.Button disabled={pending} onPress={submit}>
+						<Stack.Toolbar.Button
+							disabled={pending}
+							onPress={submit}
+							tintColor={colors.accent}
+						>
 							{primaryLabel}
 						</Stack.Toolbar.Button>
 					</Stack.Toolbar>
