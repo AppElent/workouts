@@ -17,7 +17,11 @@ export default defineConfig({
 				extends: true,
 				test: {
 					name: "scripts",
-					include: ["scripts/**/*.test.mjs", "scripts/**/*.test.ts"],
+					include: [
+						"scripts/**/*.test.mjs",
+						"scripts/**/*.test.ts",
+						"apps/mobile/scripts/**/*.test.mjs",
+					],
 					environment: "node",
 					globals: true,
 				},

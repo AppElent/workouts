@@ -112,7 +112,15 @@ export (or the same line in your shell profile) prevents it.
 
 This compiles and installs the development client and starts Metro. JavaScript
 changes then use Fast Refresh. If another checkout already uses port 8081,
-append `--port 8084` (or another free port).
+append `--port 8084` (or another free port). A bare `--device` takes the one
+paired iPhone; name one with `--device "<name|udid>"`, or leave `--device` out
+for the booted iPhone simulator. `--no-bundler` skips Metro.
+
+`devbuild:ios` (and `pnpm ios`) runs `scripts/devbuild-ios.mjs`, not plain
+`expo run:ios`: since the watch target, `@expo/cli` picks the shortest build
+folder (`Debug-watchsimulator`) and installs the watch app instead of the phone
+app (APP-1305). The script runs prebuild, builds with `xcodebuild`, and hands the
+phone app to `expo run:ios --binary`.
 
 After native dependency or config-plugin changes, regenerate the ignored iOS
 project first. Preserve any manual native changes before using `--clean`:
