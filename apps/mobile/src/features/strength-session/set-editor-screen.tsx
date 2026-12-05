@@ -868,12 +868,17 @@ export function SetEditorScreen() {
 					<Stack.Toolbar placement="left">
 						<Stack.Toolbar.Button
 							icon="xmark"
+							tintColor={colors.accent}
 							accessibilityLabel={logged ? text.closeLogged : text.closeKeep}
 							onPress={close}
 						/>
 					</Stack.Toolbar>
 					<Stack.Toolbar placement="right">
-						<Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={title}>
+						<Stack.Toolbar.Menu
+							icon="ellipsis"
+							accessibilityLabel={title}
+							tintColor={colors.accent}
+						>
 							<Stack.Toolbar.Menu inline title={text.viewTitle}>
 								<Stack.Toolbar.MenuAction
 									isOn={!advanced}

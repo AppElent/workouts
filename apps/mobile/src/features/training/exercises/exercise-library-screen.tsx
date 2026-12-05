@@ -366,6 +366,7 @@ export function ExerciseLibraryScreen() {
 				<Stack.Toolbar placement="right">
 					<Stack.Toolbar.Button
 						icon="plus"
+						tintColor={colors.accent}
 						accessibilityLabel={c.add}
 						onPress={add}
 					/>

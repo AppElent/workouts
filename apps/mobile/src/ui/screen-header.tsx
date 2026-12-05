@@ -35,6 +35,7 @@ export function ScreenHeader({
 					<Stack.Toolbar.Button
 						onPress={action.onPress}
 						disabled={action.disabled}
+						tintColor={colors.accent}
 					>
 						{action.label}
 					</Stack.Toolbar.Button>

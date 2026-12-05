@@ -472,6 +472,7 @@ export function StrengthSessionScreen() {
 					) : (
 						<Stack.Toolbar.Button
 							icon="chevron.down"
+							tintColor={colors.accent}
 							accessibilityLabel={copy.minimise}
 							onPress={minimise}
 						/>
@@ -482,6 +483,7 @@ export function StrengthSessionScreen() {
 				<Stack.Toolbar placement="right">
 					<Stack.Toolbar.Menu
 						icon="ellipsis"
+						tintColor={colors.accent}
 						accessibilityLabel={copy.sessionMenu}
 					>
 						<Stack.Toolbar.MenuAction

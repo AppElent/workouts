@@ -196,6 +196,7 @@ export function ExerciseDetailScreen() {
 					) : (
 						<Stack.Toolbar.Button
 							icon="chevron.left"
+							tintColor={colors.accent}
 							accessibilityLabel={t.exercises.backSessionSpoken}
 							onPress={() => router.back()}
 						>
@@ -216,6 +217,7 @@ export function ExerciseDetailScreen() {
 					<Stack.Toolbar placement="right">
 						<Stack.Toolbar.Menu
 							icon="ellipsis"
+							tintColor={colors.accent}
 							accessibilityLabel={t.exercises.actions}
 							disabled={deleting}
 						>
