@@ -130,8 +130,8 @@ the watch's own `key` (8 to 64 characters, a fresh UUID per change):
 - **Each change is its own transaction**, so a refused one never holds up
   the rest.
 - **A key counts once** per person: `set.log` through `strengthLogReceipts`,
-  `session.start` and `session.finish` through `operationReceipts` (kind
-  `watchSession`). The same key again answers what the first did and changes
+  `session.start`, `exercise.add` and `session.finish` through `operationReceipts` (kind
+  `watchChange`). The same key again answers what the first did and changes
   nothing; the same key with other fields (any but `setNumber` on a `set.log` that left it out) is `watch:conflict`.
 - Finishing a session that is already finished answers `ok`.
 - A refused result is `{ key, ok: false, kind: "watch:…", message, field? }`:

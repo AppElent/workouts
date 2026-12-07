@@ -3,7 +3,7 @@
  * `docs/contracts/watch-api.md`), in its own transaction. The key is resolved
  * again here, so a key revoked half way through an outbox writes nothing more.
  * Each change counts once per `key`: `set.log` through `strengthLogReceipts`,
- * session start and finish through `operationReceipts` (`watchSession`).
+ * the others through `operationReceipts` (`watchChange`).
  */
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
@@ -84,7 +84,7 @@ async function run(
 			return withCreateReceipt(
 				ctx,
 				userId,
-				{ operationId: key, kind: "watchSession", payload: change },
+				{ operationId: key, kind: "watchChange", payload: change },
 				() =>
 					routineId
 						? startRoutineSession(ctx, userId, routineId)
@@ -129,7 +129,12 @@ async function run(
 		case "exercise.add": {
 			const sessionId = ctx.db.normalizeId("workoutSessions", change.sessionId);
 			if (!sessionId) return null;
-			return ensureSessionExercise(ctx, userId, sessionId, change.exerciseId);
+			return withCreateReceipt(
+				ctx,
+				userId,
+				{ operationId: key, kind: "watchChange", payload: change },
+				() => ensureSessionExercise(ctx, userId, sessionId, change.exerciseId),
+			);
 		}
 		case "session.finish": {
 			const sessionId = ctx.db.normalizeId("workoutSessions", change.sessionId);
@@ -137,7 +142,7 @@ async function run(
 			return withCreateReceipt(
 				ctx,
 				userId,
-				{ operationId: key, kind: "watchSession", payload: change },
+				{ operationId: key, kind: "watchChange", payload: change },
 				async () => {
 					await finishSession(ctx, userId, sessionId, change.endTime);
 					return sessionId;

@@ -126,7 +126,7 @@ export const operationReceiptKind = v.union(
 	v.literal("wodResult"),
 	v.literal("routine"),
 	// A paired watch's `session.start` and `session.finish` (APP-1179).
-	v.literal("watchSession"),
+	v.literal("watchChange"),
 );
 
 const strengthReferenceSnapshot = v.object({

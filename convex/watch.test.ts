@@ -353,6 +353,19 @@ describe("routes", () => {
 				])
 			).body.results[0],
 		).toMatchObject({ ok: true, exerciseId: long });
+		// The same key for another exercise is a conflict, not a second add.
+		expect(
+			(
+				await send(t, key, [
+					{
+						key: "add-00000002",
+						kind: "exercise.add",
+						sessionId,
+						exerciseId: bench,
+					},
+				])
+			).body.results[0],
+		).toMatchObject({ ok: false, kind: "watch:conflict" });
 		const sets = await t.run((ctx) => ctx.db.query("sets").collect());
 		expect(sets.map((s) => [s.exerciseId, s.setNumber, s.reps])).toEqual([
 			[row, 1, 10],
@@ -397,10 +410,7 @@ describe("routes", () => {
 		const receipts = await t.run((ctx) =>
 			ctx.db.query("operationReceipts").collect(),
 		);
-		expect(receipts.map((r) => r.kind)).toEqual([
-			"watchSession",
-			"watchSession",
-		]);
+		expect(receipts.map((r) => r.kind)).toEqual(Array(4).fill("watchChange"));
 	});
 
 	it("refuses empty, oversized and malformed outboxes", async () => {
