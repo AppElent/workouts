@@ -316,15 +316,43 @@ describe("routes", () => {
 			log,
 			{ ...log, key: "set-00000002", reps: 9 },
 			{ ...log, key: "set-00000001", reps: 3 },
+			{ ...log, exerciseId: bench },
+			{ ...log, setType: "warmup" },
 			{ key: "bad-00000001", kind: "set.log", sessionId },
 		]);
-		const [added, first, repeat, next, conflict, bad] = batch.body.results;
+		const [
+			added,
+			first,
+			repeat,
+			next,
+			conflict,
+			otherExercise,
+			otherType,
+			bad,
+		] = batch.body.results;
 		expect(added).toMatchObject({ ok: true, exerciseId: bench });
 		expect(first.ok).toBe(true);
 		expect(repeat.setId).toBe(first.setId);
 		expect(next.ok).toBe(true);
 		expect(conflict).toMatchObject({ ok: false, kind: "watch:conflict" });
+		expect(otherExercise).toMatchObject({ ok: false, kind: "watch:conflict" });
+		expect(otherType).toMatchObject({ ok: false, kind: "watch:conflict" });
 		expect(bad).toMatchObject({ ok: false, kind: "watch:bad-request" });
+		// The catalog's longest ids are past 64 characters.
+		const long =
+			"shipped:exercise:lying-close-grip-barbell-triceps-extension-behind-the-head";
+		expect(
+			(
+				await send(t, key, [
+					{
+						key: "add-00000002",
+						kind: "exercise.add",
+						sessionId,
+						exerciseId: long,
+					},
+				])
+			).body.results[0],
+		).toMatchObject({ ok: true, exerciseId: long });
 		const sets = await t.run((ctx) => ctx.db.query("sets").collect());
 		expect(sets.map((s) => [s.exerciseId, s.setNumber, s.reps])).toEqual([
 			[row, 1, 10],
@@ -334,7 +362,7 @@ describe("routes", () => {
 		const { session } = await read(await get(t, key, "session"));
 		expect(
 			session.exercises.map((e: { exerciseId: string }) => e.exerciseId),
-		).toEqual([bench, row]);
+		).toEqual([bench, row, long]);
 		expect(session.exercises[1].logged).toHaveLength(2);
 
 		// Bob's watch cannot reach Alice's session.
@@ -390,6 +418,17 @@ describe("routes", () => {
 			body: "x".repeat(70 * 1024),
 		});
 		expect(huge.status).toBe(413);
+		// Bytes, not characters: under 64 K characters, over 64 KB.
+		const wide = await t.fetch("/watch/v1/changes", {
+			method: "POST",
+			headers: { authorization: `Bearer ${key}` },
+			body: JSON.stringify({
+				changes: [
+					{ key: "start-0009", kind: "session.start", pad: "€".repeat(23_000) },
+				],
+			}),
+		});
+		expect(wide.status).toBe(413);
 		const finishEmpty = await send(t, key, [
 			{ key: "start-0001", kind: "session.start" },
 		]);

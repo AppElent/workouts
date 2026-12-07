@@ -15,7 +15,8 @@ import { MAX_CHANGES } from "./watchRateLimits";
 
 /** Far above fifty changes; a bigger body is not an outbox, and is not parsed. */
 const MAX_BODY_BYTES = 64 * 1024;
-const MAX_ID = 64;
+/** Room for the shipped catalog's exercise ids, the longest 75 characters. */
+const MAX_ID = 128;
 
 type WatchChange = Infer<typeof watchChangeValidator>;
 
@@ -85,7 +86,10 @@ export const read = (module: "home" | "session" | "routines") =>
 		const date = params.get("date") ?? undefined;
 		const offset = params.get("utcOffsetMinutes");
 		const utcOffsetMinutes = offset === null ? undefined : Number(offset);
-		if (utcOffsetMinutes !== undefined && !Number.isInteger(utcOffsetMinutes))
+		if (
+			offset?.trim() === "" ||
+			(utcOffsetMinutes !== undefined && !Number.isInteger(utcOffsetMinutes))
+		)
 			return json(400, refusal("bad-request"));
 		const answer = await ctx.runQuery(internal.watchReads[module], {
 			keyHash: entry.keyHash,
@@ -104,9 +108,10 @@ export const changes = httpAction(async (ctx, request) => {
 	// Nothing is read from a caller that did not even bring a key.
 	if (!bearerKey(request.headers.get("authorization"))) return notSignedIn();
 	const length = Number(request.headers.get("content-length") ?? 0);
-	const body = length > MAX_BODY_BYTES ? "" : await request.text();
-	if (length > MAX_BODY_BYTES || body.length > MAX_BODY_BYTES)
+	const bytes = length > MAX_BODY_BYTES ? null : await request.arrayBuffer();
+	if (!bytes || bytes.byteLength > MAX_BODY_BYTES)
 		return json(413, refusal("bad-request"));
+	const body = new TextDecoder().decode(bytes);
 	const sent = parseBody(body);
 	const entry = await admitted(ctx, request, sent?.length);
 	if ("refusal" in entry) return entry.refusal;

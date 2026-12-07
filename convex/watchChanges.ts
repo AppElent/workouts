@@ -97,10 +97,21 @@ async function run(
 			// A retry answers the first log, even when more Sets followed since.
 			const done = await findReceipt(ctx, "strengthLogReceipts", userId, key);
 			if (done && change.setNumber === undefined) {
+				// Every field but the Set number, which the first log chose.
 				const first = JSON.parse(done.payload) as Record<string, unknown>;
-				const same = (["sessionId", "weight", "reps", "unit"] as const).every(
-					(field) => first[field] === change[field],
-				);
+				const sent = { ...change, setType: change.setType ?? "working" };
+				const same = (
+					[
+						"sessionId",
+						"exerciseId",
+						"weight",
+						"reps",
+						"unit",
+						"setType",
+						"rpe",
+						"loggedAt",
+					] as const
+				).every((field) => first[field] === sent[field]);
 				if (!same) throw appError("operationConflict");
 				return done.setId;
 			}

@@ -27,6 +27,7 @@ import { resolveWatch } from "./watch";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_UTC_OFFSET_MINUTES = 14 * 60;
 const RECENT_EXERCISES = 12;
+const LB_STEP = 5;
 
 const readArgs = {
 	keyHash: v.string(),
@@ -277,18 +278,18 @@ export const session = internalQuery({
 			const last = await lastTime(ctx, userId, exerciseId, active._id);
 			const unit: LoadUnit =
 				planned[0]?.unit ??
-				logged[logged.length - 1]?.unit ??
+				[...logged].sort((a, b) => b.loggedAt - a.loggedAt)[0]?.unit ??
 				last[0]?.unit ??
 				"kg";
 			exercises.push({
 				exerciseId,
 				name: info.name,
 				unit,
-				step: inUnit(
-					getWeightStep(info.equipment, info.weightIncrement),
-					"kg",
-					unit,
-				),
+				// As the phone (`loadStep`): lbs always step by 5 lb.
+				step:
+					unit === "lbs"
+						? LB_STEP
+						: getWeightStep(info.equipment, info.weightIncrement),
 				bodyweight: info.equipment === "bodyweight",
 				measure: info.measure,
 				planned: planned.map((set) => ({
@@ -372,6 +373,8 @@ export const routines = internalQuery({
 			.withIndex("by_user", (q) => q.eq("userId", userId))
 			.order("desc")
 			.take(300);
+		// Newest by when it was done, not when it reached the server.
+		recentSets.sort((a, b) => b.loggedAt - a.loggedAt);
 		const recentIds: string[] = [];
 		for (const set of recentSets) {
 			if (recentIds.length >= RECENT_EXERCISES) break;

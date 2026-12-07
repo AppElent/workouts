@@ -48,7 +48,7 @@ and carry `version: 1`. Every call resolves the key and the person again in
 the transaction that reads or writes. `lastSeenAt` moves at most hourly.
 
 Optional query parameters on every GET: `date` (`YYYY-MM-DD`, the watch's
-local day; default the UTC day) and `utcOffsetMinutes` (minutes east of UTC,
+local day; default the day at `utcOffsetMinutes`) and `utcOffsetMinutes` (minutes east of UTC,
 −840…840; default 0). They place "today" and "this week" (Monday to `date`).
 
 ### `GET /watch/v1/home`
@@ -94,9 +94,9 @@ done first); `null` without routines.
   cancelled sessions are not shown; the watch keeps its own copy to say
   "is afgerond".
 - Exercises in session order; an exercise with logged Sets but not in the
-  plan follows. `unit` is the unit of the exercise's plan, else its last
-  logged Set, else `kg`; `planned`, `logged`, `lastTime` and `step` are in
-  that unit. `step` is the weight increment (`getWeightStep`).
+  plan follows. `unit` is the unit of the exercise's plan, else its most
+  recently logged Set, else its `lastTime`, else `kg`; `planned`, `logged`, `lastTime` and `step` are in
+  that unit. `step` is the weight increment: `getWeightStep` in kg, always 5 in lbs (as the phone).
   `bodyweight` is true for bodyweight equipment: `weight` is then the extra load.
   `measure` is what `reps` holds (`reps`, `seconds`, `meters`, …).
 - `lastTime`: the working Sets of the last other session with this exercise.
@@ -132,7 +132,7 @@ the watch's own `key` (8 to 64 characters, a fresh UUID per change):
 - **A key counts once** per person: `set.log` through `strengthLogReceipts`,
   `session.start` and `session.finish` through `operationReceipts` (kind
   `watchSession`). The same key again answers what the first did and changes
-  nothing; the same key with other fields is `watch:conflict`.
+  nothing; the same key with other fields (any but `setNumber` on a `set.log` that left it out) is `watch:conflict`.
 - Finishing a session that is already finished answers `ok`.
 - A refused result is `{ key, ok: false, kind: "watch:…", message, field? }`:
 
