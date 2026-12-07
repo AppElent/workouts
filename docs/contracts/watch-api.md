@@ -28,7 +28,7 @@ precedent: Gather's watch API.
   returned once. `watchDevices` keeps only its SHA-256. Pairing the same
   `installId` again replaces the row. At most ten watches a person: the least
   recently seen goes first. 20 pairings an hour a person; more throws
-  `ConvexError({ code: "rateLimited" })`.
+  `ConvexError({ code: "limit" })`.
 - **Only the signed-in Foundry app pairs.** Connected apps and MCP are refused
   by every function above (`rejectConnectedApps`).
 - `siteUrl` is the deployment's `CONVEX_SITE_URL` (`https://…convex.site`).
@@ -89,7 +89,8 @@ done first); `null` without routines.
 }
 ```
 
-- `session` is the person's active Strength Session, or `null`: finished and
+- `name` is `null` for a session started empty. `session` is the person's
+  active Strength Session, or `null`: finished and
   cancelled sessions are not shown; the watch keeps its own copy to say
   "is afgerond".
 - Exercises in session order; an exercise with logged Sets but not in the
@@ -122,7 +123,7 @@ the watch's own `key` (8 to 64 characters, a fresh UUID per change):
 | `kind` | Fields | `ok` result |
 | --- | --- | --- |
 | `session.start` | `routineId?` (absent: empty session) | `{ key, ok: true, sessionId }` |
-| `set.log` | `sessionId`, `exerciseId`, `weight`, `reps`, `unit` (`kg`\|`lb`), `setNumber?` (default: next for that exercise), `setType?` (default `working`), `rpe?`, `loggedAt?` (ms, when done offline) | `{ key, ok: true, setId }` |
+| `set.log` | `sessionId`, `exerciseId`, `weight`, `reps`, `unit` (`kg`\|`lbs`), `setNumber?` (default: next for that exercise), `setType?` (default `working`), `rpe?`, `loggedAt?` (ms, when done offline) | `{ key, ok: true, setId }` |
 | `exercise.add` | `sessionId`, `exerciseId` | `{ key, ok: true, exerciseId }` |
 | `session.finish` | `sessionId`, `endTime?` (ms) | `{ key, ok: true, sessionId }` |
 

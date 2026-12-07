@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
@@ -149,20 +150,28 @@ export const startSession = mutation({
 		/** For a session logged afterwards; defaults to now. */
 		startTime: v.optional(v.number()),
 	},
-	handler: async (ctx, { routineId, startTime }) => {
-		const userId = await requireUserId(ctx);
-		const routine = await requireOwned(ctx, userId, routineId);
-		const prescriptions: Prescription[] = [];
-		for (const exercise of routine.exercises)
-			prescriptions.push({
-				...prescription(exercise),
-				exerciseId: await requireExercise(ctx, exercise.exerciseId, userId),
-			});
-		return startStrengthSession(ctx, userId, {
-			name: routine.name,
-			startTime,
-			routineId,
-			prescriptions,
-		});
-	},
+	handler: async (ctx, { routineId, startTime }) =>
+		startRoutineSession(ctx, await requireUserId(ctx), routineId, startTime),
 });
+
+/** Starts a session from a routine; shared by the apps and a paired watch. */
+export async function startRoutineSession(
+	ctx: MutationCtx,
+	userId: string,
+	routineId: Id<"routines">,
+	startTime?: number,
+) {
+	const routine = await requireOwned(ctx, userId, routineId);
+	const prescriptions: Prescription[] = [];
+	for (const exercise of routine.exercises)
+		prescriptions.push({
+			...prescription(exercise),
+			exerciseId: await requireExercise(ctx, exercise.exerciseId, userId),
+		});
+	return startStrengthSession(ctx, userId, {
+		name: routine.name,
+		startTime,
+		routineId,
+		prescriptions,
+	});
+}

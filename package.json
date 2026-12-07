@@ -52,6 +52,7 @@
     "@base-ui/react": "^1.9.0",
     "@clerk/localizations": "4.28.0",
     "@clerk/react": "^6.19.5",
+    "@convex-dev/rate-limiter": "0.4.3",
     "@foundry/core": "workspace:*",
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/ext-apps": "2.1.0",

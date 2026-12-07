@@ -14,6 +14,12 @@ type Db = QueryCtx["db"];
  * content of its own; `preference` survives a test-data reset.
  */
 const sources = {
+	// First, so an account on its way out loses its watches' keys first.
+	watchDevices: {
+		export: false,
+		read: (db: Db, u: string) =>
+			db.query("watchDevices").withIndex("by_user", (q) => q.eq("userId", u)),
+	},
 	nutritionFoodPhotos: {
 		export: false,
 		read: (db: Db, u: string) =>
