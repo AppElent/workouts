@@ -74,6 +74,12 @@ async function run(
 	key: string,
 	change: typeof watchChangeValidator.type,
 ): Promise<string | null> {
+	// A key counts once across both receipt tables: used for a Set, it is
+	// no session change, and the other way round.
+	const other =
+		change.kind === "set.log" ? "operationReceipts" : "strengthLogReceipts";
+	if (await findReceipt(ctx, other, userId, key))
+		throw appError("operationConflict");
 	switch (change.kind) {
 		case "session.start": {
 			const routineId =

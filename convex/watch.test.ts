@@ -366,6 +366,20 @@ describe("routes", () => {
 				])
 			).body.results[0],
 		).toMatchObject({ ok: false, kind: "watch:conflict" });
+		// Nor across kinds: a set.log key is no exercise.add, and back.
+		const crossed = await send(t, key, [
+			{
+				key: "set-00000001",
+				kind: "exercise.add",
+				sessionId,
+				exerciseId: bench,
+			},
+			{ ...log, key: "add-00000002" },
+		]);
+		expect(crossed.body.results).toMatchObject([
+			{ ok: false, kind: "watch:conflict" },
+			{ ok: false, kind: "watch:conflict" },
+		]);
 		const sets = await t.run((ctx) => ctx.db.query("sets").collect());
 		expect(sets.map((s) => [s.exerciseId, s.setNumber, s.reps])).toEqual([
 			[row, 1, 10],
