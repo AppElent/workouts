@@ -3,6 +3,7 @@ import { Webhook } from "svix";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { verifiedAppleUserIds } from "./lib/clerkUsers";
+import { changes, read } from "./lib/watchHttp";
 
 const http = httpRouter();
 
@@ -12,7 +13,9 @@ const http = httpRouter();
  * Foundry data. `user.created` and `user.updated` mirror its verified Apple
  * links (`appleSignInLinks`), which web Apple revocation binds codes to. The
  * request must carry a valid Svix signature for `CLERK_WEBHOOK_SECRET`;
- * anything else is refused before any work. Every other event type is
+ * anything else is refused before any work. `session.ended`, `session.removed`
+ * and `session.revoked` delete the Apple Watches that session paired. Every
+ * other event type is
  * acknowledged and ignored.
  */
 const clerkWebhook = httpAction(async (ctx, request) => {
@@ -54,6 +57,19 @@ const clerkWebhook = httpAction(async (ctx, request) => {
 			appleUserIds: verifiedAppleUserIds(event.data),
 			clerkUpdatedAt: event.updatedAt,
 		});
+	// The watches a phone paired end with its Clerk session (APP-1179).
+	if (
+		event?.type === "session.ended" ||
+		event?.type === "session.removed" ||
+		event?.type === "session.revoked"
+	) {
+		const { id, user_id } = event.data as { id?: unknown; user_id?: unknown };
+		if (typeof id === "string" && typeof user_id === "string")
+			await ctx.runMutation(internal.watch.forgetSessionOf, {
+				userId: user_id,
+				sessionId: id,
+			});
+	}
 	return new Response(null, { status: 200 });
 });
 
@@ -87,5 +103,19 @@ function parseEvent(body: string) {
 }
 
 http.route({ path: "/clerk/webhook", method: "POST", handler: clerkWebhook });
+
+// What a paired Apple Watch calls (`lib/watchHttp.ts`, docs/contracts/watch-api.md).
+http.route({ path: "/watch/v1/home", method: "GET", handler: read("home") });
+http.route({
+	path: "/watch/v1/session",
+	method: "GET",
+	handler: read("session"),
+});
+http.route({
+	path: "/watch/v1/routines",
+	method: "GET",
+	handler: read("routines"),
+});
+http.route({ path: "/watch/v1/changes", method: "POST", handler: changes });
 
 export default http;

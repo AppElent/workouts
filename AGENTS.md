@@ -19,6 +19,7 @@ Before the task, read the matching project doc:
 | Changing the Nutrition Diary, weekly review, Nutrition Goals, Capture Drafts, or diary corrections | [Nutrition diary](docs/contracts/nutrition-diary.md) |
 | Changing the food library, Personal Foods, Recipes, Nutrition Estimates, Combos, or Personal Measures | [Nutrition foods](docs/contracts/nutrition-foods.md) |
 | Changing Profile, settings, account actions, or sign-out | [Profile](docs/contracts/profile.md) |
+| Changing the Apple Watch pairing, its device keys, or the `/watch/v1` routes | [Watch API](docs/contracts/watch-api.md) |
 | Changing in-app Load or Clear test data | [Test data](docs/contracts/test-data.md) |
 | Running checks, dev servers, or test login, or verifying a change | [Verification](docs/runbooks/verification.md), or the `verify` skill |
 | Accepting a mobile change on an iPhone or simulator | [iOS acceptance](docs/runbooks/ios-acceptance.md) |

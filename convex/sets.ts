@@ -1,11 +1,13 @@
 import {
+	type LoadUnit,
+	type SetType,
 	validateRecordedTime,
 	validateSetInput,
 	validateSetNote,
 } from "@foundry/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
 import { checked } from "./lib/errors";
@@ -46,49 +48,81 @@ export const add = mutation({
 		/** When it was performed, for a session logged afterwards; defaults to now. */
 		loggedAt: v.optional(v.number()),
 	},
-	handler: async (ctx, { operationId, loggedAt, notes, ...input }) => {
-		const userId = await requireUserId(ctx);
-		// A coded rejection tells the client this operation did not commit, so it
-		// may unlock the input; a transport failure keeps the operation id frozen.
-		checked(validateSetInput(input));
-		const note = checked(validateSetNote(notes));
-		// Left out without a note, so receipts from before notes still match.
-		const values = note === undefined ? input : { ...input, notes: note };
-		return withOperationReceipt(
-			ctx,
-			"strengthLogReceipts",
-			{
-				userId,
-				operationId,
-				payload: loggedAt === undefined ? values : { ...values, loggedAt },
-			},
-			async () => {
-				const now = Date.now();
-				if (loggedAt !== undefined) {
-					const session = await requireOwned(ctx, userId, values.sessionId);
-					checked(
-						validateRecordedTime("loggedAt", loggedAt, now, session.startTime),
-					);
-				}
-				const exerciseId = await ensureSessionExercise(
-					ctx,
-					userId,
-					values.sessionId,
-					values.exerciseId,
-				);
-				const set = { ...values, exerciseId, performanceVerified: true };
-				const setId = await ctx.db.insert("sets", {
-					...set,
-					userId,
-					loggedAt: loggedAt ?? now,
-					...(await performanceReference(ctx, userId, set)),
-				});
-				await recalcStrengthReferences(ctx, userId, exerciseId);
-				return setId;
-			},
-		);
-	},
+	handler: async (ctx, { operationId, loggedAt, notes, ...input }) =>
+		logSet(ctx, await requireUserId(ctx), {
+			operationId,
+			loggedAt,
+			notes,
+			...input,
+		}),
 });
+
+/**
+ * Logs one Set at most once per `operationId` (`strengthLogReceipts`). Shared
+ * by the apps (`sets.add`) and a paired watch (`watchChanges`).
+ */
+export async function logSet(
+	ctx: MutationCtx,
+	userId: string,
+	{
+		operationId,
+		loggedAt,
+		notes,
+		...input
+	}: {
+		operationId: string;
+		sessionId: Id<"workoutSessions">;
+		exerciseId: string;
+		setNumber: number;
+		reps: number;
+		weight: number;
+		unit: LoadUnit;
+		rpe?: number;
+		notes?: string;
+		setType: SetType;
+		loggedAt?: number;
+	},
+) {
+	// A coded rejection tells the client this operation did not commit, so it
+	// may unlock the input; a transport failure keeps the operation id frozen.
+	checked(validateSetInput(input));
+	const note = checked(validateSetNote(notes));
+	// Left out without a note, so receipts from before notes still match.
+	const values = note === undefined ? input : { ...input, notes: note };
+	return withOperationReceipt(
+		ctx,
+		"strengthLogReceipts",
+		{
+			userId,
+			operationId,
+			payload: loggedAt === undefined ? values : { ...values, loggedAt },
+		},
+		async () => {
+			const now = Date.now();
+			if (loggedAt !== undefined) {
+				const session = await requireOwned(ctx, userId, values.sessionId);
+				checked(
+					validateRecordedTime("loggedAt", loggedAt, now, session.startTime),
+				);
+			}
+			const exerciseId = await ensureSessionExercise(
+				ctx,
+				userId,
+				values.sessionId,
+				values.exerciseId,
+			);
+			const set = { ...values, exerciseId, performanceVerified: true };
+			const setId = await ctx.db.insert("sets", {
+				...set,
+				userId,
+				loggedAt: loggedAt ?? now,
+				...(await performanceReference(ctx, userId, set)),
+			});
+			await recalcStrengthReferences(ctx, userId, exerciseId);
+			return setId;
+		},
+	);
+}
 
 export const getLogResult = query({
 	args: { operationId: v.string() },

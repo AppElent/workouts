@@ -40,6 +40,9 @@ import type * as lib_strengthReferences from "../lib/strengthReferences.js";
 import type * as lib_strengthSession from "../lib/strengthSession.js";
 import type * as lib_testDataBaseline from "../lib/testDataBaseline.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as lib_watchHttp from "../lib/watchHttp.js";
+import type * as lib_watchKeys from "../lib/watchKeys.js";
+import type * as lib_watchRateLimits from "../lib/watchRateLimits.js";
 import type * as lib_wods from "../lib/wods.js";
 import type * as nutritionActivityMarker from "../nutritionActivityMarker.js";
 import type * as nutritionAi from "../nutritionAi.js";
@@ -58,6 +61,9 @@ import type * as seedData_wods from "../seedData/wods.js";
 import type * as sets from "../sets.js";
 import type * as supplementaryServings from "../supplementaryServings.js";
 import type * as testData from "../testData.js";
+import type * as watch from "../watch.js";
+import type * as watchChanges from "../watchChanges.js";
+import type * as watchReads from "../watchReads.js";
 import type * as wodResults from "../wodResults.js";
 import type * as wods from "../wods.js";
 import type * as workoutSessions from "../workoutSessions.js";
@@ -101,6 +107,9 @@ declare const fullApi: ApiFromModules<{
   "lib/strengthSession": typeof lib_strengthSession;
   "lib/testDataBaseline": typeof lib_testDataBaseline;
   "lib/validators": typeof lib_validators;
+  "lib/watchHttp": typeof lib_watchHttp;
+  "lib/watchKeys": typeof lib_watchKeys;
+  "lib/watchRateLimits": typeof lib_watchRateLimits;
   "lib/wods": typeof lib_wods;
   nutritionActivityMarker: typeof nutritionActivityMarker;
   nutritionAi: typeof nutritionAi;
@@ -119,6 +128,9 @@ declare const fullApi: ApiFromModules<{
   sets: typeof sets;
   supplementaryServings: typeof supplementaryServings;
   testData: typeof testData;
+  watch: typeof watch;
+  watchChanges: typeof watchChanges;
+  watchReads: typeof watchReads;
   wodResults: typeof wodResults;
   wods: typeof wods;
   workoutSessions: typeof workoutSessions;
@@ -150,4 +162,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};

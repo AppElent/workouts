@@ -495,6 +495,23 @@ export default defineSchema({
 		.index("by_hosted_workout_wod", ["hostedWorkoutId", "wodBlockId"])
 		.index("by_participant", ["participantId"]),
 
+	/**
+	 * Paired Apple Watches (APP-1179, `docs/contracts/watch-api.md`). Only the
+	 * key's SHA-256 is kept; revoking deletes the row. `sessionId` is the Clerk
+	 * session of the phone that paired it: the row goes when that session ends.
+	 */
+	watchDevices: defineTable({
+		userId: v.string(),
+		keyHash: v.string(),
+		installId: v.string(),
+		sessionId: v.optional(v.string()),
+		createdAt: v.number(),
+		lastSeenAt: v.optional(v.number()),
+	})
+		.index("by_key_hash", ["keyHash"])
+		.index("by_user", ["userId"])
+		.index("by_user_and_install", ["userId", "installId"]),
+
 	// convex/jobFailures.ts (APP-1032): how far `report` has read
 	// `_scheduled_functions`, one row.
 	jobFailureCursor: defineTable({

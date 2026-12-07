@@ -347,3 +347,37 @@ export async function startExerciseSession(
 	}
 	return sessionId;
 }
+
+/**
+ * Finishes an active session; one already finished is left as it is. Shared
+ * by the apps (`workoutSessions.finish`) and a paired watch.
+ */
+export async function finishSession(
+	ctx: MutationCtx,
+	userId: string,
+	id: Id<"workoutSessions">,
+	endTime?: number,
+) {
+	const session = await requireOwned(ctx, userId, id);
+	if (session.status === "completed") return;
+	if (session.status !== "active") throw appError("sessionEnded");
+	const set = await ctx.db
+		.query("sets")
+		.withIndex("by_session", (q) => q.eq("sessionId", id))
+		.first();
+	const wod = await ctx.db
+		.query("wodResults")
+		.withIndex("by_session", (q) => q.eq("sessionId", id))
+		.first();
+	if (!set && !wod) throw appError("emptySession");
+	const now = Date.now();
+	await ctx.db.patch(id, {
+		status: "completed",
+		endTime:
+			endTime === undefined
+				? now
+				: checked(
+						validateRecordedTime("endTime", endTime, now, session.startTime),
+					),
+	});
+}
