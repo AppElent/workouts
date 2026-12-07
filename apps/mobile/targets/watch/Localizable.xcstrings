@@ -1,52 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ · Set %lld/%lld": {
-      "comment": "Overline of the next set: exercise name, set number, set count. Upper-cased on screen.",
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · Set %lld/%lld"
-          }
-        }
-      }
-    },
-    "Log set": {
-      "comment": "The pill that logs the planned set.",
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log set"
-          }
-        }
-      }
-    },
-    "No active session": {
-      "comment": "Paired, but no Strength Session is running.",
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geen actieve sessie"
-          }
-        }
-      }
-    },
-    "Start a session on your iPhone.": {
-      "comment": "Below \"No active session\".",
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start een sessie op je iPhone."
-          }
-        }
-      }
-    },
     "Open Foundry on your iPhone": {
-      "comment": "Not paired: the watch has no key yet.",
+      "comment": "Not paired.",
+      "extractionState": "manual",
       "localizations": {
         "nl": {
           "stringUnit": {
@@ -57,12 +14,871 @@
       }
     },
     "Then your watch pairs by itself.": {
-      "comment": "Below \"Open Foundry on your iPhone\".",
+      "comment": "Not paired, detail.",
+      "extractionState": "manual",
       "localizations": {
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Dan koppelt je watch vanzelf."
+          }
+        }
+      }
+    },
+    "Pairing…": {
+      "comment": "Paired, the first answer is on its way.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppelen…"
+          }
+        }
+      }
+    },
+    "Your iPhone is sending the details.": {
+      "comment": "Pairing, detail.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je iPhone stuurt de gegevens."
+          }
+        }
+      }
+    },
+    "This watch is unpaired": {
+      "comment": "The key was revoked; key, copy and outbox are wiped.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze watch is ontkoppeld"
+          }
+        }
+      }
+    },
+    "Pair again in Foundry on your iPhone, under Profile › Apple Watch.": {
+      "comment": "Key revoked, detail.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppel opnieuw in Foundry op je iPhone, bij Profiel › Apple Watch."
+          }
+        }
+      }
+    },
+    "Not updated": {
+      "comment": "Error without a copy.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet bijgewerkt"
+          }
+        }
+      }
+    },
+    "Foundry can't be reached and this watch has no copy yet.": {
+      "comment": "Error without a copy, detail.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foundry is niet bereikbaar en er is nog geen kopie op deze watch."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "comment": "Button on the error screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw"
+          }
+        }
+      }
+    },
+    "Offline · %lld sets waiting": {
+      "comment": "Footer: offline with sets in the outbox.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline · %lld set waiting"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline · %lld sets waiting"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline · %lld set wacht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline · %lld sets wachten"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Offline": {
+      "comment": "Footer when the last refresh had no answer.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        }
+      }
+    },
+    "Today": {
+      "comment": "Module: nutrition left today.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vandaag"
+          }
+        }
+      }
+    },
+    "Training": {
+      "comment": "Module: Strength Sessions.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Training"
+          }
+        }
+      }
+    },
+    "Running · %@ · rest %@": {
+      "comment": "Training row during a session: elapsed time, rest left.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig · %1$@ · rust %2$@"
+          }
+        }
+      }
+    },
+    "Running · %@": {
+      "comment": "Training row during a session: elapsed time.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig · %@"
+          }
+        }
+      }
+    },
+    "%@ · %lld exercises": {
+      "comment": "Training row: the next routine and its exercise count.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld oefeningen"
+          }
+        }
+      }
+    },
+    "Empty session": {
+      "comment": "Start a session without a routine.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lege sessie"
+          }
+        }
+      }
+    },
+    "Set goals on your iPhone": {
+      "comment": "Today row without nutrition goals.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel doelen in op je iPhone"
+          }
+        }
+      }
+    },
+    "%@ kcal · %@ g protein left": {
+      "comment": "Today row: energy and protein left.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog %1$@ kcal · %2$@ g eiwit"
+          }
+        }
+      }
+    },
+    "%@ kcal left": {
+      "comment": "Energy left today.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kcal over"
+          }
+        }
+      }
+    },
+    "+%@ kcal over": {
+      "comment": "Energy over today's goal.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%@ kcal te veel"
+          }
+        }
+      }
+    },
+    "%@ g protein left": {
+      "comment": "Protein left today.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ g eiwit over"
+          }
+        }
+      }
+    },
+    "Protein reached": {
+      "comment": "Protein goal met.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eiwit gehaald"
+          }
+        }
+      }
+    },
+    "No nutrition goal yet": {
+      "comment": "Today without goals.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen voedingsdoel"
+          }
+        }
+      }
+    },
+    "Set your goals on your iPhone, under Nutrition › Goals.": {
+      "comment": "Today without goals, detail.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel je doelen in op je iPhone, bij Voeding › Doelen."
+          }
+        }
+      }
+    },
+    "OK": {
+      "comment": "Dismiss.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Starting needs a connection": {
+      "comment": "Start list offline.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starten kan alleen online"
+          }
+        }
+      }
+    },
+    "%lld exercises": {
+      "comment": "Routine row: exercise count.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld exercise"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld exercises"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld oefening"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld oefeningen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "today": {
+      "comment": "Routine last done today.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vandaag"
+          }
+        }
+      }
+    },
+    "yesterday": {
+      "comment": "Routine last done yesterday.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gisteren"
+          }
+        }
+      }
+    },
+    "Rest over · %@": {
+      "comment": "Overline counting up after the rest; same wording as the Live Activity.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rust voorbij · %@"
+          }
+        }
+      }
+    },
+    "All planned sets done": {
+      "comment": "No open planned set left.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle geplande sets gedaan"
+          }
+        }
+      }
+    },
+    "Finish": {
+      "comment": "Finish the session.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afronden"
+          }
+        }
+      }
+    },
+    "All exercises": {
+      "comment": "Opens the session's exercises.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle oefeningen"
+          }
+        }
+      }
+    },
+    "%@ · Set %lld/%lld": {
+      "comment": "Overline of the next set: exercise name, set number, set count. Upper-cased on screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Set %2$lld/%3$lld"
+          }
+        }
+      }
+    },
+    "Adjust weight and reps": {
+      "comment": "VoiceOver hint on the planned load.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gewicht en herhalingen aanpassen"
+          }
+        }
+      }
+    },
+    "Last time: %@": {
+      "comment": "Ad hoc exercise: last time's reps.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorige keer: %@"
+          }
+        }
+      }
+    },
+    "Log set": {
+      "comment": "The pill that logs the set.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log set"
+          }
+        }
+      }
+    },
+    "Set not saved": {
+      "comment": "Banner: the server refused a set for good.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set niet opgeslagen"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "comment": "Refused set: its load and the reason.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "comment": "Dismiss a refused set.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijder"
+          }
+        }
+      }
+    },
+    "%@ extra": {
+      "comment": "Bodyweight exercise: the extra load's unit.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ extra"
+          }
+        }
+      }
+    },
+    "reps": {
+      "comment": "Label under the reps field.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "herh."
+          }
+        }
+      }
+    },
+    "Turn the Digital Crown · step 1": {
+      "comment": "Adjust hint, reps.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draai de Digital Crown · stap 1"
+          }
+        }
+      }
+    },
+    "Turn the Digital Crown · step %@": {
+      "comment": "Adjust hint, weight increment.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draai de Digital Crown · stap %@"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "comment": "Back from adjusting.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuleer"
+          }
+        }
+      }
+    },
+    "Rest": {
+      "comment": "Overline on the rest screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rust"
+          }
+        }
+      }
+    },
+    "Next: %@": {
+      "comment": "Under the rest ring: the next set.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hierna: %@"
+          }
+        }
+      }
+    },
+    "+30 s": {
+      "comment": "Adds 30 seconds of rest.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+30 s"
+          }
+        }
+      }
+    },
+    "Done": {
+      "comment": "Ends the rest.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klaar"
+          }
+        }
+      }
+    },
+    "Exercise": {
+      "comment": "Add an exercise from recent ones.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oefening"
+          }
+        }
+      }
+    },
+    "No recent exercises. Add one on your iPhone.": {
+      "comment": "Add exercise, nothing recent.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen recente oefeningen. Voeg er een toe op je iPhone."
+          }
+        }
+      }
+    },
+    "Finish %@?": {
+      "comment": "Finish confirmation.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ afronden?"
+          }
+        }
+      }
+    },
+    "%lld sets · %@. The summary is on your iPhone.": {
+      "comment": "Finish confirmation: sets and volume.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld set · %@. The summary is on your iPhone."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sets · %@. The summary is on your iPhone."
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld set · %2$@. De samenvatting staat op je iPhone."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld sets · %2$@. De samenvatting staat op je iPhone."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld planned sets not done": {
+      "comment": "Finish with open planned sets.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld planned set not done"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld planned sets not done"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld geplande set niet gedaan"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld geplande sets niet gedaan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Send %lld sets first": {
+      "comment": "Finish refused while sets wait in the outbox.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Send %lld set first"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Send %lld sets first"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Eerst %lld set versturen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Eerst %lld sets versturen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Finishing needs a connection": {
+      "comment": "Finish offline.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afronden kan alleen online"
+          }
+        }
+      }
+    },
+    "%@ is finished": {
+      "comment": "The session was finished or cancelled elsewhere.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is afgerond"
+          }
+        }
+      }
+    },
+    "On your iPhone. %lld sets · %lld min.": {
+      "comment": "Finished elsewhere: sets and minutes.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Op je iPhone. %1$lld sets · %2$lld min."
+          }
+        }
+      }
+    },
+    "The server refused it.": {
+      "comment": "Refusal reason when the server gave none.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foundry weigerde de set."
+          }
+        }
+      }
+    },
+    "Adding needs a connection": {
+      "comment": "Add exercise offline.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toevoegen kan alleen online"
           }
         }
       }

@@ -42,3 +42,12 @@ export async function updateWatchContext(
 export function getWatchState(): WatchState {
 	return native?.getState() ?? { supported: false };
 }
+
+/** Calls back when the watch pairs, installs Foundry, or goes; returns the unsubscribe. */
+export function addWatchStateListener(
+	listener: (state: WatchState) => void,
+): () => void {
+	if (!native) return () => {};
+	const subscription = native.addListener("onStateChange", listener);
+	return () => subscription.remove();
+}

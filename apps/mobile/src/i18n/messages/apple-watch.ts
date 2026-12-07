@@ -1,0 +1,48 @@
+export const appleWatchEn = {
+	title: "Apple Watch",
+	paired: "Paired",
+	pairing: "Pairing…",
+	notPaired: "Not paired",
+	install: "Install Foundry on your watch with the Watch app.",
+	lastSeen: "Apple Watch · last seen {when}",
+	neverSeen: "Apple Watch · not seen yet",
+	onWatch: "On the watch",
+	moduleTraining: "Training",
+	moduleToday: "Today",
+	training: "Training",
+	restTap: "Tap when rest ends",
+	restHelp: "Rest on the watch follows the session’s default rest.",
+	unpair: "Unpair",
+	unpairTitle: "Unpair this Apple Watch?",
+	unpairMessage:
+		"The watch loses its key and anything it has not sent yet. You can pair it again here.",
+	cancel: "Cancel",
+	repair: "Pair again",
+	unpairError: "Could not unpair. Check your connection and try again.",
+	saveError: "Could not save this setting. Try again.",
+};
+
+export const appleWatchNl: typeof appleWatchEn = {
+	title: "Apple Watch",
+	paired: "Gekoppeld",
+	pairing: "Koppelen…",
+	notPaired: "Niet gekoppeld",
+	install: "Installeer Foundry op je watch via de Watch-app.",
+	lastSeen: "Apple Watch · laatst gezien {when}",
+	neverSeen: "Apple Watch · nog niet gezien",
+	onWatch: "Op de watch",
+	moduleTraining: "Training",
+	moduleToday: "Vandaag",
+	training: "Training",
+	restTap: "Tik bij einde rust",
+	restHelp: "De rust op de watch volgt de standaardrust van de sessie.",
+	unpair: "Ontkoppelen",
+	unpairTitle: "Deze Apple Watch ontkoppelen?",
+	unpairMessage:
+		"De watch verliest zijn sleutel en wat hij nog niet heeft verstuurd. Je kunt hier opnieuw koppelen.",
+	cancel: "Annuleren",
+	repair: "Opnieuw koppelen",
+	unpairError:
+		"Ontkoppelen lukte niet. Controleer je verbinding en probeer het opnieuw.",
+	saveError: "Deze instelling kon niet worden opgeslagen. Probeer het opnieuw.",
+};

@@ -157,7 +157,7 @@ project by `@bacons/apple-targets` at prebuild, one per variant
 (`<app id>.watchkitapp`, app group `group.<app id>`). `Core/` is Foundation
 only; `Shell/` is the UI and system glue. The phone half is the local Expo
 module `apps/mobile/modules/watch-connectivity/`, fed by
-`src/features/watch/watch-handoff.ts`.
+`src/features/watch/watch-pairing.ts`.
 
 - **A new build, never an OTA.** `targets/**` is in the runtime fingerprint
   (`fingerprint.config.js`), so a Swift change makes the next update a
@@ -167,14 +167,11 @@ module `apps/mobile/modules/watch-connectivity/`, fed by
 - **Build numbers:** `plugins/with-extension-versions.js` copies the app's
   `CFBundleVersion` and `CFBundleShortVersionString` into the watch app and the
   Live Activity extension at build time (APP-464).
-- **Key:** until the watch API (APP-1179) pairs for real, Development and
-  Preview builds send a stub key made on the phone; Production sends none.
-- **No production store submission while the watch is a spike.** A production
-  build carries a watch app that cannot pair yet ("Open Foundry on your
-  iPhone"), which watchOS installs automatically on paired watches and App
-  Review can reject as incomplete. Submit production again only once real
-  pairing (APP-1179) and logging (APP-1181) are in, with Apple Watch
-  screenshots in App Store Connect.
+- **Key:** every variant pairs for real through `watch.pair` (APP-1180) once
+  a watch with Foundry on it is paired with the phone; the key lives in the
+  phone's SecureStore and the watch's Keychain, never in a log.
+- **Production store submission** needs Apple Watch screenshots in App Store
+  Connect: watchOS installs the watch app automatically on paired watches.
 - **Credentials, once per variant, before the first CI or `--non-interactive`
   build with the watch.** Each variant has a second App ID,
   `com.appelent.foundry{.dev,.preview,}.watchkitapp`, which needs the App

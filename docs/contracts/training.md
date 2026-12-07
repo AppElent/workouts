@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 2.3.0
+version: 2.4.0
 status: current
 ---
 
@@ -247,6 +247,30 @@ references, percentages, and predictions stay unavailable until a load conventio
 exists. Percentage and inverse calculations live beside `calculateOneRepMax` in
 `@foundry/core`.
 
+### Apple Watch
+
+The Foundry watch app (design `designs/watch/watch_final.md`, API
+[watch-api](watch-api.md)) follows and logs the active Strength Session.
+
+- **Start:** the watch starts a Routine or an empty session; starting needs a
+  connection. With a session running, the watch opens on it.
+- **Next set:** the first open Planned Set, or a chosen exercise's next set. The
+  suggested load comes from the plan, then the last Set logged this session,
+  then last time. The Digital Crown changes weight by the exercise's step
+  (2.5 kg or 5 lb when unknown) and reps by one.
+- **Offline queue (choice 5A):** a logged Set shows at once and waits in the
+  watch's outbox until a call succeeds; waiting Sets show a dashed dot. Only
+  `watch:failed` is sent again; a refused Set shows a banner and leaves the queue.
+  The watch keeps a copy of the session, routines and home so it opens offline.
+- **Rest:** logging a Set starts the session's default rest; "+30 s" extends it
+  and "Klaar" ends it. A tap on the wrist at the end follows Profile › Apple Watch.
+- **Finish on the watch (choice 6A):** the watch finishes the session after a
+  confirmation showing Sets and volume; it needs a connection and flushes waiting
+  Sets first. A session finished elsewhere shows as finished on the watch.
+- **Pairing:** Profile › Apple Watch pairs, sets the watch's modules and rest
+  tap, and unpairs. Signing out on the phone unpairs its watch. A revoked key
+  wipes the watch's key, copy and outbox.
+
 ## States
 
 Navigation stays available while routines load or fail. Distinguish no routines
@@ -256,7 +280,8 @@ pending on the initiating action.
 
 ## Out of scope
 
-EMOM flows and group classes; bodyweight load conventions; durable offline training;
+EMOM flows and group classes; bodyweight load conventions; durable offline training
+on the phone (the watch queues Sets, above);
 routine search, duplication, or bulk selection.
 
 ## Acceptance
