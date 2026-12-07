@@ -110,10 +110,16 @@ struct SessionView: View {
   private var content: some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
       let now = context.date
-      if let rest = store.rest, !rest.isOver(at: now) {
-        RestView(rest: rest, now: now, next: Training.next(session, local: store.local, chosen: store.chosenExercise))
-      } else {
-        NowView(session: session, overBy: store.rest.map { $0.overBy(at: now) })
+      Group {
+        if let rest = store.rest, !rest.isOver(at: now) {
+          RestView(rest: rest, now: now, next: Training.next(session, local: store.local, chosen: store.chosenExercise))
+        } else {
+          NowView(session: session, overBy: store.rest.map { $0.overBy(at: now) })
+        }
+      }
+      // Here, not in RestView: that view is gone the second the rest ends.
+      .onChange(of: store.rest?.isOver(at: now) ?? false) { was, over in
+        if !was && over { store.restEnded() }
       }
     }
     .navigationTitle(session.name)
@@ -346,9 +352,6 @@ struct RestView: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .onChange(of: rest.remaining(at: now)) { _, left in
-      if left == 0 { store.restEnded() }
-    }
   }
 }
 
@@ -464,7 +467,7 @@ struct FinishView: View {
         } else if store.offline {
           Text("Finishing needs a connection").font(.footnote).foregroundStyle(Theme.warn)
         }
-        PillButton(title: "Finish", enabled: summary.waiting == 0 && !store.offline && !store.busy) {
+        PillButton(title: "Finish", enabled: !store.offline && !store.busy) {
           Task { _ = await store.finish() }
         }
       }

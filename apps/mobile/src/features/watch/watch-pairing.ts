@@ -17,7 +17,7 @@
 import { useAuth } from "@clerk/expo";
 import { DEFAULT_REST_SECONDS } from "@foundry/core";
 // biome-ignore lint/style/noRestrictedImports: this hook runs in the root layout, above the query cache provider, and must outlive sign-in.
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -158,8 +158,10 @@ export async function readSettings(): Promise<WatchSettings> {
 }
 
 async function writeSettings(settings: WatchSettings): Promise<void> {
-	await SecureStore.setItemAsync(SETTINGS, JSON.stringify(settings));
-	publish({ settings });
+	const json = JSON.stringify(settings);
+	await SecureStore.setItemAsync(SETTINGS, json);
+	// A new object re-runs the pairing effect; only a real change may.
+	if (json !== JSON.stringify(snapshot.settings)) publish({ settings });
 }
 
 /** This install's id for `watch.pair`, made once; pairing again replaces its row. */
@@ -187,6 +189,19 @@ export function resetWatchStoreForTests() {
 		deviceId: null,
 	};
 	handoffs = Promise.resolve();
+	signingOutAt = null;
+}
+
+/**
+ * Set while sign-out runs: Clerk still reports the session until `signOut()`
+ * ends, and nothing may pair a new key for it meanwhile. A sign-out that
+ * fails stops blocking after a minute.
+ */
+let signingOutAt: number | null = null;
+const SIGN_OUT_MS = 60_000;
+
+function signingOut(now: number): boolean {
+	return signingOutAt !== null && now - signingOutAt < SIGN_OUT_MS;
 }
 
 // -- The handoff --------------------------------------------------------------
@@ -262,7 +277,9 @@ async function send(
 export function syncWatch(input: SyncInput): Promise<SyncResult> {
 	return inTurn(async () => {
 		const settings = await readSettings();
+		const now = input.now ?? Date.now();
 		if (!input.userId || !input.sessionId) {
+			signingOutAt = null;
 			await clearPairing();
 			await updateWatchContext(watchUnpairedContext());
 			return "unpaired";
@@ -273,7 +290,7 @@ export function syncWatch(input: SyncInput): Promise<SyncResult> {
 			await updateWatchContext(watchUnpairedContext());
 			return "unpaired";
 		}
-		const now = input.now ?? Date.now();
+		if (signingOut(now)) return "skipped";
 		const revoked =
 			stored &&
 			input.knownDevices !== undefined &&
@@ -326,6 +343,7 @@ export async function forgetWatchSession(
 	forget: (args: { sessionId: string }) => Promise<unknown>,
 	sessionId: string | null | undefined,
 ): Promise<void> {
+	signingOutAt = Date.now();
 	if (sessionId) {
 		try {
 			await withTimeout(forget({ sessionId }));
@@ -345,8 +363,10 @@ export async function unpairWatch(
 	revoke: (args: { deviceId: string }) => Promise<unknown>,
 ): Promise<void> {
 	const stored = await readPairing();
-	await writeSettings({ ...(await readSettings()), unpaired: true });
+	// Revoked first: a failure leaves the pairing as it was, never a live
+	// key nobody holds.
 	if (stored) await withTimeout(revoke({ deviceId: stored.deviceId }));
+	await writeSettings({ ...(await readSettings()), unpaired: true });
 	await inTurn(async () => {
 		await clearPairing();
 		await updateWatchContext(watchUnpairedContext());
@@ -385,7 +405,13 @@ export function useWatchPairing(locale: Locale) {
 	const pair = useMutation(api.watch.pair);
 	const watch = useWatchState();
 	const { loaded, settings } = useWatchStore();
-	const devices = useQuery(api.watch.devices, userId ? {} : "skip");
+	// `devices` answers [] before Convex has the token; only an authenticated
+	// answer may say a pairing was revoked.
+	const { isAuthenticated } = useConvexAuth();
+	const devices = useQuery(
+		api.watch.devices,
+		userId && isAuthenticated ? {} : "skip",
+	);
 	const known = devices?.map((device) => device.deviceId);
 	const knownKey = known?.join(",");
 	const canPair = watchCanPair(watch);
@@ -400,7 +426,8 @@ export function useWatchPairing(locale: Locale) {
 			pair: (args) => pair(args),
 			knownDevices: known,
 		}).catch((error: unknown) => {
-			// The module keeps the last context and retries on its own.
+			// Tried again when sign-in, the watch, the settings or the
+			// devices change; the module keeps the last context it sent.
 			console.warn("[watch] handoff failed", String(error));
 		});
 	}, [

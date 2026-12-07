@@ -160,6 +160,32 @@ describe("watch pairing", () => {
 		expect(send).toHaveBeenLastCalledWith({ unpaired: true });
 	});
 
+	it("pairs nothing for a session that is signing out", async () => {
+		await syncWatch({ ...base, pair: pairAnswer() });
+		await forgetWatchSession(async () => null, "sess_1");
+		const pair = pairAnswer(KEY2, "dev2");
+		// Clerk still reports the session until signOut() ends.
+		expect(await syncWatch({ ...base, pair, now: Date.now() })).toBe("skipped");
+		expect(pair).not.toHaveBeenCalled();
+		expect(await syncWatch({ ...base, userId: null, pair })).toBe("unpaired");
+		expect(
+			await syncWatch({ ...base, sessionId: "sess_2", pair, now: Date.now() }),
+		).toBe("paired");
+	});
+
+	it("keeps the pairing when Ontkoppelen cannot reach Convex", async () => {
+		await syncWatch({ ...base, pair: pairAnswer() });
+		const sent = send.mock.calls.length;
+		await expect(
+			unpairWatch(async () => {
+				throw new Error("offline");
+			}),
+		).rejects.toThrow();
+		expect((await readPairing())?.deviceId).toBe("dev1");
+		expect(send.mock.calls.length).toBe(sent);
+		expect(await syncWatch({ ...base, pair: pairAnswer() })).toBe("sent");
+	});
+
 	it("lets a sign-out win over a pairing still waiting on Convex", async () => {
 		let answer: (value: {
 			deviceId: string;

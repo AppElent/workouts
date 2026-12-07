@@ -90,7 +90,12 @@ final class WatchStore: ObservableObject {
         pairing = next
         revoked = false
         NSLog("[watch] pairing stored in keychain")
-        Task { await refresh() }
+        let outbox = outbox
+        Task {
+          // The old key's outbox is gone before the new key sends anything.
+          if newKey { await outbox.wipe() }
+          await refresh()
+        }
       } catch {
         NSLog("[watch] could not store the pairing: \(error)")
       }
@@ -129,6 +134,12 @@ final class WatchStore: ObservableObject {
     finishedElsewhere = nil
     lastError = nil
     path = []
+  }
+
+  /// An answer counts only for the key it was asked with: a request still
+  /// out when the phone unpairs or pairs another account is dropped.
+  private func isCurrent(_ client: WatchClient) -> Bool {
+    pairing?.deviceKey == client.pairing.deviceKey
   }
 
   private var client: WatchClient? {
@@ -184,9 +195,10 @@ final class WatchStore: ObservableObject {
       }
     }
     await flush(client)
-    guard pairing != nil else { return }
+    guard isCurrent(client) else { return }
     do {
       let (data, fresh) = try await client.session()
+      guard isCurrent(client) else { return }
       noteFinishedElsewhere(fresh)
       session = fresh
       hasCopy = true
@@ -199,13 +211,15 @@ final class WatchStore: ObservableObject {
       if fresh == nil { rest = nil }
       lastError = nil
       let (routineData, list) = try await client.routines()
+      guard isCurrent(client) else { return }
       routines = list
       save(routineData, "routines.json")
       let (homeData, summary) = try await client.home()
+      guard isCurrent(client) else { return }
       home = summary
       save(homeData, "home.json")
     } catch let error as WatchAPIError {
-      handle(error)
+      if isCurrent(client) { handle(error) }
     } catch {
       // Cancelled: the screen went away.
     }
@@ -219,15 +233,20 @@ final class WatchStore: ObservableObject {
       revoke()
     } else {
       lastError = error
-      scheduleRetry()
+      if case let .rateLimited(retryAfter) = error {
+        scheduleRetry(after: max(20, retryAfter))
+      } else {
+        scheduleRetry()
+      }
     }
   }
 
-  /// Offline with sets waiting: try again in a while, not in a loop.
-  private func scheduleRetry() {
+  /// Offline, or sets the server could not take yet: try again in a while,
+  /// not in a loop.
+  private func scheduleRetry(after seconds: TimeInterval = 20) {
     retryTask?.cancel()
     retryTask = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(20))
+      try? await Task.sleep(for: .seconds(seconds))
       guard !Task.isCancelled else { return }
       await self?.refresh()
     }
@@ -245,6 +264,7 @@ final class WatchStore: ObservableObject {
   private func flush(_ client: WatchClient) async {
     guard await outbox.count > 0 else { return }
     let outcome = await outbox.flush { changes in try await client.send(changes) }
+    guard isCurrent(client) else { return }
     for result in outcome.applied {
       if let index = local.firstIndex(where: { $0.key == result.key }) { local[index].waiting = false }
     }
@@ -255,7 +275,12 @@ final class WatchStore: ObservableObject {
         line: LoadFormat.line(weight: set.weight, reps: set.reps, unit: set.unit, locale: .current),
         reason: result.message ?? String(localized: "The server refused it."))
     }
-    if let stopped = outcome.stoppedBy { handle(stopped) }
+    if let stopped = outcome.stoppedBy {
+      handle(stopped)
+    } else if await outbox.count > 0 {
+      // `watch:failed` keeps a set waiting; it goes again by itself.
+      scheduleRetry()
+    }
   }
 
   // MARK: - Training
@@ -274,7 +299,9 @@ final class WatchStore: ObservableObject {
     rest = Rest(startedAt: Date(), seconds: pairing?.defaultRestSeconds ?? 90)
     refused = nil
     // Done with the chosen exercise's plan: follow the plan again.
+    // An exercise without a plan (added on the watch) stays chosen.
     if let chosen = chosenExercise, let exercise = session.exercises.first(where: { $0.exerciseId == chosen }),
+      !exercise.planned.isEmpty,
       Training.done(exercise, local: local).count >= exercise.planned.count
     {
       chosenExercise = nil
@@ -319,10 +346,11 @@ final class WatchStore: ObservableObject {
     defer { busy = false }
     do {
       let results = try await client.send([change])
+      guard isCurrent(client) else { return nil }
       lastError = nil
       return results.first
     } catch let error as WatchAPIError {
-      handle(error)
+      if isCurrent(client) { handle(error) }
       return nil
     } catch {
       return nil
@@ -360,9 +388,14 @@ final class WatchStore: ObservableObject {
     await refresh()
   }
 
-  /// Finishes the session (choice 6A). Only online and with nothing waiting.
+  /// Finishes the session (choice 6A). Sends what waits first; only online
+  /// and with nothing left waiting.
   func finish() async -> Bool {
-    guard let session, waitingCount == 0 else { return false }
+    if waitingCount > 0, let client { await flush(client) }
+    guard let session, waitingCount == 0 else {
+      notice = "Finishing needs a connection"
+      return false
+    }
     let change = Change(
       kind: "session.finish",
       fields: [
