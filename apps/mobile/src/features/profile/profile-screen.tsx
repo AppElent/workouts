@@ -1,9 +1,11 @@
 import { useAuth, useUser } from "@clerk/expo";
 import * as Sentry from "@sentry/react-native";
+import { useMutation } from "convex/react";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
+import { api } from "../../convex/api";
 import { useOnline } from "../../convex/online";
 import { useI18n } from "../../i18n";
 import { radius, spacing, useAppearance, useTokens } from "../../theme";
@@ -12,11 +14,14 @@ import { DisclosureRow, FormScreen, FormSection } from "../../ui/form";
 import { AppText } from "../../ui/text";
 import { useToast } from "../../ui/toast";
 import { TestDataSection } from "../test-data/test-data-section";
+import { forgetWatchSession, useWatchState } from "../watch/watch-pairing";
 import { currentBuildInfo, formatBuildInfo } from "./build-info";
 
 export function ProfileScreen() {
 	const { user } = useUser();
-	const { signOut } = useAuth();
+	const { signOut, sessionId } = useAuth();
+	const forgetWatch = useMutation(api.watch.forgetSession);
+	const watch = useWatchState();
 	const { preference } = useAppearance();
 	const { t, locale } = useI18n();
 	const c = t.profile;
@@ -49,6 +54,7 @@ export function ProfileScreen() {
 			)
 				return;
 			setBusy(true);
+			await forgetWatchSession(forgetWatch, sessionId);
 			await signOut();
 		} catch {
 			toast.error(c.signOutError);
@@ -127,6 +133,16 @@ export function ProfileScreen() {
 					}}
 					onPress={() => router.push("/language")}
 				/>
+				{watch.supported && watch.paired ? (
+					<DisclosureRow
+						label={t.preferences.appleWatch}
+						icon={{
+							name: { ios: "applewatch", android: "watch", web: "watch" },
+							tile: "green",
+						}}
+						onPress={() => router.push("/apple-watch")}
+					/>
+				) : null}
 			</FormSection>
 			<FormSection title={c.nutrition} separatorInset={56}>
 				<DisclosureRow

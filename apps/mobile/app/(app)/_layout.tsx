@@ -236,6 +236,10 @@ export default function AppLayout() {
 										options={{ title: t.appearance.title }}
 									/>
 									<Stack.Screen
+										name="apple-watch"
+										options={{ title: t.appleWatch.title }}
+									/>
+									<Stack.Screen
 										name="language"
 										options={{ title: t.language.title }}
 									/>

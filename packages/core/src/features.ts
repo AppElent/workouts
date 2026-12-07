@@ -328,6 +328,15 @@ export const FEATURES = defineFeatures([
 		routes: { mobile: ["(app)/personal-measures"] },
 	},
 	{
+		id: "apple-watch",
+		kind: "product",
+		status: "exclusive",
+		platforms: ["mobile"],
+		reason:
+			"An Apple Watch pairs with the iPhone through WatchConnectivity; there is no watch to pair on the web (APP-1180).",
+		routes: { mobile: ["(app)/apple-watch"] },
+	},
+	{
 		id: "endurance",
 		kind: "product",
 		status: "exclusive",

@@ -1,7 +1,7 @@
 /**
  * The application context the phone hands the Foundry watch app (APP-1178,
  * `designs/watch/watch_final.md` › Watch API): `{ deviceKey, siteUrl, units,
- * defaultRestSeconds, locale }`, or `{ unpaired: true }`. The watch reads it in
+ * defaultRestSeconds, locale, modules, restTap }`, or `{ unpaired: true }`. The watch reads it in
  * `targets/watch/Core/Pairing.swift` (`PhoneContext`); the keys here and there
  * must match.
  */
@@ -13,15 +13,15 @@ export type WatchContext = {
 	units: "kg" | "lb";
 	defaultRestSeconds: number;
 	locale: Locale;
+	/** What the watch shows, in its order (Profile › Apple Watch). */
+	modules: WatchModule[];
+	/** A tap on the wrist when the rest is over. */
+	restTap: boolean;
 };
 
-const DEVICE_KEY = /^fw_[0-9a-f]{64}$/;
+export type WatchModule = "training" | "today";
 
-/** A key in the approved shape: `fw_` and 64 lower-case hex (256 bits). */
-export function deviceKeyFrom(bytes: Uint8Array): string {
-	if (bytes.length !== 32) throw new Error("a watch key is 32 random bytes");
-	return `fw_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
+const DEVICE_KEY = /^fw_[0-9a-f]{64}$/;
 
 export function isDeviceKey(value: string | null | undefined): value is string {
 	return typeof value === "string" && DEVICE_KEY.test(value);
@@ -49,7 +49,7 @@ export function convexSiteUrl(convexUrl: string | undefined): string | null {
 export function watchContext(context: WatchContext): WatchContext {
 	if (!isDeviceKey(context.deviceKey))
 		throw new Error("malformed watch device key");
-	return { ...context };
+	return { ...context, modules: [...context.modules] };
 }
 
 /** The context that ends the pairing: the watch wipes its key. */

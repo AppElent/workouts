@@ -1,6 +1,7 @@
 import { accountEn } from "./account";
 import { activityEn } from "./activity";
 import { appearanceEn } from "./appearance";
+import { appleWatchEn } from "./apple-watch";
 import { authErrorsEn } from "./auth-errors";
 import { bodyMetricsEn } from "./body-metrics";
 import { commonEn } from "./common";
@@ -72,6 +73,7 @@ export const en = {
 	errors: errorsEn,
 	preferences: preferencesEn,
 	appearance: appearanceEn,
+	appleWatch: appleWatchEn,
 	language: languageEn,
 	nutrition: nutritionEn,
 	firstRun: firstRunEn,

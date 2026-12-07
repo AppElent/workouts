@@ -1,24 +1,13 @@
 import {
 	convexSiteUrl,
-	deviceKeyFrom,
 	isDeviceKey,
 	watchContext,
 	watchUnpairedContext,
 } from "./watch-context";
 
 describe("watch context", () => {
-	it("makes a key in the approved shape from 32 bytes", () => {
-		const key = deviceKeyFrom(Uint8Array.from({ length: 32 }, (_, i) => i * 7));
-		expect(key).toMatch(/^fw_[0-9a-f]{64}$/);
-		expect(key.startsWith("fw_00070e15")).toBe(true);
-		expect(isDeviceKey(key)).toBe(true);
-	});
-
-	it("refuses anything but 32 bytes", () => {
-		expect(() => deviceKeyFrom(new Uint8Array(16))).toThrow();
-	});
-
 	it("tells keys from other strings", () => {
+		expect(isDeviceKey(`fw_${"ab".repeat(32)}`)).toBe(true);
 		expect(isDeviceKey(null)).toBe(false);
 		expect(isDeviceKey(`gw_${"a".repeat(64)}`)).toBe(false);
 		expect(isDeviceKey(`fw_${"A".repeat(64)}`)).toBe(false);
@@ -41,11 +30,15 @@ describe("watch context", () => {
 			units: "kg",
 			defaultRestSeconds: 90,
 			locale: "nl",
+			modules: ["training", "today"],
+			restTap: true,
 		});
 		expect(Object.keys(context).sort()).toEqual([
 			"defaultRestSeconds",
 			"deviceKey",
 			"locale",
+			"modules",
+			"restTap",
 			"siteUrl",
 			"units",
 		]);
@@ -59,6 +52,8 @@ describe("watch context", () => {
 				units: "kg",
 				defaultRestSeconds: 90,
 				locale: "en",
+				modules: ["training"],
+				restTap: true,
 			}),
 		).toThrow();
 	});

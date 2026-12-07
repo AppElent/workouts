@@ -38,7 +38,7 @@ import {
 	useEndActivityWhenSignedOut,
 	useRetryFailedActivityEnd,
 } from "../src/features/strength-session/data/session-live-activity";
-import { useWatchHandoff } from "../src/features/watch/watch-handoff";
+import { useWatchPairing } from "../src/features/watch/watch-pairing";
 import { LocaleProvider, useI18n } from "../src/i18n";
 import { configureFeedbackLanguage } from "../src/observability/sentry";
 import { AppearanceProvider, useAppearance, useTokens } from "../src/theme";
@@ -132,7 +132,7 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 
 	useEndActivityWhenSignedOut(isLoaded, userId);
 	useRetryFailedActivityEnd();
-	useWatchHandoff(isLoaded, userId, locale);
+	useWatchPairing(locale);
 
 	useEffect(() => {
 		if (isLoaded && windowReady) {
