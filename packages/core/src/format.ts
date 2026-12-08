@@ -38,6 +38,8 @@ export function formatDuration(
 	const safe = Number.isFinite(totalSeconds)
 		? Math.max(0, Math.floor(totalSeconds))
 		: 0;
+	// Nothing at minute precision reads "0 min", not "0 s".
+	if (precision === "minute" && safe === 0) return `0 ${units.minute}`;
 	if (precision === "minute" && safe >= 60) {
 		const minutesTotal = Math.round(safe / 60);
 		const hours = Math.floor(minutesTotal / 60);

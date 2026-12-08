@@ -111,6 +111,9 @@ export function DiarySummary({
 			}}
 		>
 			<View
+				// Remount on a live text-size change: Yoga keeps the stacked
+				// column's width when switching back, and the macros overflow.
+				key={stacked ? "stacked" : "side-by-side"}
 				style={{
 					padding: spacing.md,
 					flexDirection: stacked ? "column" : "row",
@@ -131,8 +134,11 @@ export function DiarySummary({
 						}}
 					>
 						<Svg width={RING} height={RING} style={{ position: "absolute" }}>
+							{/* Keys: react-native-svg keeps a removed strokeDasharray on a
+							    reused Circle, so the goal track would stay dashed. */}
 							{ring.kind === "noGoal" ? (
 								<Circle
+									key="no-goal"
 									cx={RING / 2}
 									cy={RING / 2}
 									r={RADIUS}
@@ -144,6 +150,7 @@ export function DiarySummary({
 							) : (
 								<>
 									<Circle
+										key="track"
 										cx={RING / 2}
 										cy={RING / 2}
 										r={RADIUS}

@@ -18,7 +18,7 @@ describe("formatDuration", () => {
 	const nl = { hour: "u", minute: "min", second: "s" };
 
 	it("always writes a unit, rounded to the minute by default", () => {
-		expect(formatDuration(0, en)).toBe("0 s");
+		expect(formatDuration(0, en)).toBe("0 min");
 		expect(formatDuration(45, en)).toBe("45 s");
 		expect(formatDuration(24 * 60 + 21, en)).toBe("24 min");
 		expect(formatDuration(48 * 60 + 40, en)).toBe("49 min");
@@ -37,8 +37,8 @@ describe("formatDuration", () => {
 	});
 
 	it("treats invalid input as zero", () => {
-		expect(formatDuration(-5, en)).toBe("0 s");
-		expect(formatDuration(Number.NaN, en)).toBe("0 s");
+		expect(formatDuration(-5, en)).toBe("0 min");
+		expect(formatDuration(Number.NaN, en)).toBe("0 min");
 	});
 });
 
