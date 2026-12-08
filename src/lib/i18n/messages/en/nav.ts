@@ -1,13 +1,16 @@
 export const nav = {
 	appName: "Foundry",
-	dashboard: { label: "Dashboard", shortLabel: "Dashboard" },
-	log: { label: "Log Workout", shortLabel: "Log" },
+	home: { label: "Home", shortLabel: "Home" },
+	train: { label: "Train", shortLabel: "Train" },
+	log: { label: "Log", shortLabel: "Log" },
 	exercises: { label: "Exercises", shortLabel: "Exercises" },
 	routines: { label: "Routines", shortLabel: "Routines" },
 	wods: { label: "WODs", shortLabel: "WODs" },
 	hostedWorkouts: { label: "Host Workout", shortLabel: "Host" },
 	progress: { label: "Progress", shortLabel: "Progress" },
+	history: { label: "History", shortLabel: "History" },
 	profile: { label: "Profile", shortLabel: "Profile" },
+	main: "Main navigation",
 	expandSidebar: "Expand sidebar",
 	collapseSidebar: "Collapse sidebar",
 };

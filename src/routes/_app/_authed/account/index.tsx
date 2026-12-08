@@ -20,7 +20,7 @@ function AccountPage() {
 	const { nav, legal } = useMessages();
 	const { locale } = useI18n();
 	return (
-		<div className="p-4 sm:p-6 max-w-4xl mx-auto flex flex-col gap-6">
+		<div className="p-4 md:p-6 max-w-4xl mx-auto flex flex-col gap-6">
 			<h1 className="text-2xl font-bold text-text">{nav.profile.label}</h1>
 			<ProfilePanel />
 			<ExportDataCard />

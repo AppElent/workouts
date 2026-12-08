@@ -1,4 +1,5 @@
 import { Minus, Plus } from "lucide-react";
+import { fmt, useMessages } from "#/lib/i18n";
 
 export interface StepperProps {
 	value: number;
@@ -19,6 +20,7 @@ export function Stepper({
 	unit,
 	label,
 }: StepperProps) {
+	const copy = useMessages().session.stepper;
 	const dec = () =>
 		onChange(Math.max(min, parseFloat((value - step).toFixed(2))));
 	const inc = () =>
@@ -37,7 +39,7 @@ export function Stepper({
 					type="button"
 					onClick={dec}
 					className="w-11 sm:w-14 shrink-0 flex items-center justify-center text-text-muted hover:text-text hover:bg-text/5 active:bg-text/10 transition-colors touch-manipulation rounded-l-xl"
-					aria-label={`Decrease ${label}`}
+					aria-label={fmt(copy.decrease, { label })}
 				>
 					<Minus size={18} />
 				</button>
@@ -55,7 +57,7 @@ export function Stepper({
 					type="button"
 					onClick={inc}
 					className="w-11 sm:w-14 shrink-0 flex items-center justify-center text-text-muted hover:text-text hover:bg-text/5 active:bg-text/10 transition-colors touch-manipulation rounded-r-xl"
-					aria-label={`Increase ${label}`}
+					aria-label={fmt(copy.increase, { label })}
 				>
 					<Plus size={18} />
 				</button>

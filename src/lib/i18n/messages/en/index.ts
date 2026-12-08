@@ -4,11 +4,16 @@ import { common } from "./common";
 import { errors } from "./errors";
 import { exercise } from "./exercise";
 import { hosted } from "./hosted";
+import { intro } from "./intro";
 import { legal } from "./legal";
 import { mcpViews } from "./mcp-views";
 import { nav } from "./nav";
+import { progress } from "./progress";
+import { routines } from "./routines";
+import { session } from "./session";
 import { shell } from "./shell";
 import { testData } from "./test-data";
+import { train } from "./train";
 import { wods } from "./wods";
 
 export const en = {
@@ -18,11 +23,16 @@ export const en = {
 	errors,
 	exercise,
 	hosted,
+	intro,
 	legal,
 	mcpViews,
 	nav,
+	progress,
+	routines,
+	session,
 	shell,
 	testData,
+	train,
 	wods,
 };
 export type Messages = typeof en;

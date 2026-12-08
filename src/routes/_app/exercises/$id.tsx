@@ -134,7 +134,7 @@ function ExerciseDetailPage() {
 	const shownTab = timed && activeTab === "progress" ? "overview" : activeTab;
 
 	return (
-		<div className="p-4 sm:p-6 max-w-2xl mx-auto pb-20 sm:pb-6">
+		<div className="p-4 md:p-6 max-w-2xl mx-auto pb-20 md:pb-6">
 			<div className="flex items-center justify-between gap-3 mb-4">
 				<Link
 					to="/exercises"

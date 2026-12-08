@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_app/_authed/hosted-workouts/")({
 function HostedWorkoutsPage() {
 	const hosted = useQuery(api.hostedWorkouts.listMine) ?? [];
 	return (
-		<div className="mx-auto max-w-3xl p-4 sm:p-6">
+		<div className="mx-auto max-w-3xl p-4 md:p-6">
 			<div className="mb-6 flex items-center justify-between">
 				<h1 className="text-2xl font-bold text-text">Hosted Workouts</h1>
 				<Link
