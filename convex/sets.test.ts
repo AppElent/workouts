@@ -5,6 +5,7 @@ import { SHIPPED_EXERCISES } from "@foundry/core/exercises";
 import { convexTest } from "convex-test";
 import { expect, it } from "vitest";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -183,4 +184,131 @@ it("refuses a note over 500 characters on log and update", async () => {
 		alice.mutation(api.sets.update, { id, notes: `${full}a` }),
 	).rejects.toThrow("tooLong");
 	expect((await read(id))?.notes).toBe(full);
+});
+
+it("gives a next-load suggestion the last two other sessions and the routine's switch", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	const other = SHIPPED_EXERCISES[1]._id;
+	const session = (
+		date: number,
+		plannedReps: number[] | null,
+		extra: { routineId?: Id<"routines">; status?: "active" | "completed" } = {},
+	) =>
+		t.run((ctx) =>
+			ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				status: extra.status ?? "completed",
+				startTime: date,
+				date,
+				...(extra.routineId ? { routineId: extra.routineId } : {}),
+				...(plannedReps
+					? {
+							exercises: [
+								{
+									exerciseId,
+									plannedSets: plannedReps.map((reps) => ({
+										reps,
+										weight: 60,
+										unit: "kg" as const,
+									})),
+								},
+							],
+						}
+					: {}),
+			}),
+		);
+	const log = (
+		sessionId: Id<"workoutSessions">,
+		loggedAt: number,
+		setNumber: number,
+		reps: number,
+		extra: { exerciseId?: string; rpe?: number; setType?: "warmup" } = {},
+	) =>
+		t.run((ctx) =>
+			ctx.db.insert("sets", {
+				userId: "alice",
+				sessionId,
+				exerciseId: extra.exerciseId ?? exerciseId,
+				setNumber,
+				reps,
+				weight: 60,
+				unit: "kg",
+				setType: extra.setType ?? "working",
+				loggedAt,
+				...(extra.rpe ? { rpe: extra.rpe } : {}),
+			}),
+		);
+	const oldest = await session(1, [5]);
+	await log(oldest, 10, 1, 5);
+	const before = await session(100, [5, 5]);
+	await log(before, 110, 1, 5);
+	await log(before, 111, 2, 4);
+	const last = await session(200, null);
+	await log(last, 210, 1, 8, { setType: "warmup" });
+	await log(last, 212, 3, 5, { rpe: 8 });
+	await log(last, 211, 2, 5);
+	await log(last, 213, 1, 9, { exerciseId: other });
+	const routineId = await alice.mutation(api.routines.create, {
+		name: "Push",
+		exercises: [{ exerciseId, defaultSets: 2, defaultReps: 5 }],
+	});
+	const current = await session(300, [5, 5], { routineId, status: "active" });
+	await log(current, 310, 1, 5);
+
+	const history = await alice.query(api.sets.suggestionHistory, {
+		exerciseId,
+		sessionId: current,
+	});
+	expect(history).toEqual({
+		enabled: true,
+		sessions: [
+			{
+				sets: [
+					{ weight: 60, unit: "kg", reps: 8, rpe: null, setType: "warmup" },
+					{ weight: 60, unit: "kg", reps: 5, rpe: null, setType: "working" },
+					{ weight: 60, unit: "kg", reps: 5, rpe: 8, setType: "working" },
+				],
+				targetReps: null,
+			},
+			{
+				sets: [
+					{ weight: 60, unit: "kg", reps: 5, rpe: null, setType: "working" },
+					{ weight: 60, unit: "kg", reps: 4, rpe: null, setType: "working" },
+				],
+				targetReps: [5, 5],
+			},
+		],
+	});
+
+	await alice.mutation(api.routines.update, {
+		id: routineId,
+		name: "Push",
+		exercises: [{ exerciseId, defaultSets: 2, defaultReps: 5 }],
+		loadSuggestions: false,
+	});
+	expect(
+		await alice.query(api.sets.suggestionHistory, {
+			exerciseId,
+			sessionId: current,
+		}),
+	).toEqual({ enabled: false, sessions: [] });
+
+	// A deleted routine suggests, as Train now does.
+	await alice.mutation(api.routines.remove, { id: routineId });
+	expect(
+		(
+			await alice.query(api.sets.suggestionHistory, {
+				exerciseId,
+				sessionId: current,
+			})
+		).enabled,
+	).toBe(true);
+
+	await expect(
+		t
+			.withIdentity({ subject: "bob" })
+			.query(api.sets.suggestionHistory, { exerciseId, sessionId: current }),
+	).rejects.toThrow();
 });

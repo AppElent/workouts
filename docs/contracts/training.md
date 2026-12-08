@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 2.4.0
+version: 2.5.0
 status: current
 ---
 
@@ -86,6 +86,20 @@ references. Studies: [training](../../designs/app/training_final.html),
   logged Sets but is not a completed Activity. Both clear drafts and wait for pending
   set writes.
 - Legacy history stays as recorded; never present prefilled targets as measured.
+- **Next-load suggestion** (APP-1223): from the exercise's last two other
+  sessions, `@foundry/core` `suggestNextLoad` suggests the next load. All
+  working sets at or above their planned reps (or the first work set's reps
+  without a plan) and none above RPE 8 adds the exercise's increment (+5 lb in
+  pounds); a missed set holds; a miss at the same top load two sessions running
+  resets 10% lower, snapped to the increment. Holds add 5 s; bodyweight without
+  added load adds a rep. It only ever fills Planned Sets that are open, untouched,
+  and not priced by a percentage chosen here; it never changes a logged Set or
+  a draft. The Now card offers it for all those sets of the exercise, each row
+  offers it for itself, and the set editor's plan line shows it ("On plan ·
+  62.5 × 8 (+2.5)"). One tap makes it the plan. Train now and a session whose
+  routine was deleted always suggest; a Routine can switch suggestions off
+  (`routines.loadSuggestions`: absent means on, only `false` is stored, and an
+  absent argument leaves it alone).
 
 ### Train now
 
@@ -149,7 +163,11 @@ the app; there is no separate data.
   subtitle. Without advanced details it shows last time's sets, never an empty
   middle. Advanced adds percentage chips and optional RPE showing reps remaining
   (half values reachable), and the set's note. The 1RM source (measured, manual, estimated) is named
-  wherever it is used. Simple or advanced is a choice in the editor menu,
+  wherever it is used. The sheet shows one estimated 1RM, labelled with where it
+  comes from: this set, or history when the set gives none. How a percentage
+  relates to the 1RM is explained behind an info button under the chips, not
+  always on screen. Chip rows that scroll fade at their trailing edge while more
+  chips are off screen. Simple or advanced is a choice in the editor menu,
   remembered on the device; advanced only shows more and offers no other way to
   log. Simple shows the note field only when the set has a note.
 - **Note:** a logged Set can hold one note (`sets.notes`), stored trimmed, at most

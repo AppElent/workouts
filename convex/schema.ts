@@ -389,6 +389,8 @@ export default defineSchema({
 				defaultWeight: v.optional(v.number()),
 			}),
 		),
+		// Next-load suggestions (APP-1223). Absent means on; only `false` is stored.
+		loadSuggestions: v.optional(v.boolean()),
 	}).index("by_user", ["userId"]),
 
 	wods: defineTable({

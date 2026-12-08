@@ -1,4 +1,7 @@
+import { type NextLoadSuggestion, suggestNextLoad } from "@foundry/core";
 import {
+	acceptSuggestion,
+	acceptSuggestions,
 	addExerciseToPlan,
 	addSet,
 	addSetTemplate,
@@ -58,6 +61,7 @@ import {
 	startClock,
 	stepLoad,
 	stopClock,
+	suggestionFor,
 	swapExercise,
 	switchUnit,
 	takeOutOfGroup,
@@ -2249,5 +2253,111 @@ describe("addSetTemplate", () => {
 				typeof addSetTemplate
 			>[0])?.id,
 		).toBe("warm");
+	});
+});
+
+describe("next-load suggestions (APP-1223)", () => {
+	const hit = (weight: number, unit: "kg" | "lbs" = "kg") =>
+		suggestNextLoad({
+			last: {
+				sets: [1, 2, 3].map(() => ({
+					weight,
+					unit,
+					reps: 5,
+					setType: "working" as const,
+				})),
+				targetReps: [5, 5, 5],
+			},
+			timed: false,
+			bodyweight: false,
+			stepKg: 2.5,
+		}) as NextLoadSuggestion;
+
+	it("offers each untouched planned set the suggestion, with its change from the plan", () => {
+		const plan = plannedPlan();
+		const row = firstOpen(plan);
+		expect(suggestionFor(plan, row, hit(95), SQUAT)).toEqual({
+			kg: 97.5,
+			reps: 5,
+			load: 2.5,
+			count: 0,
+		});
+		expect(suggestionFor(plan, row, null, SQUAT)).toBeNull();
+		// Already planned at the suggestion: nothing to offer.
+		expect(suggestionFor(plan, row, hit(92.5), SQUAT)).toBeNull();
+	});
+
+	it("rounds a pound suggestion into the set's own unit", () => {
+		const plan = plannedPlan();
+		// 210 lb ≈ 95.25 kg, which rounds to the plan's own 95 kg.
+		expect(
+			suggestionFor(plan, firstOpen(plan), hit(205, "lbs"), SQUAT),
+		).toBeNull();
+		expect(
+			suggestionFor(plan, firstOpen(plan), hit(215, "lbs"), SQUAT)?.kg,
+		).toBe(100);
+	});
+
+	it("leaves logged, free, edited, warm-up and percentage-priced sets alone", () => {
+		let plan = plannedPlan();
+		const [first, second, third] = rowsOf(plan, "squat") as [
+			PlanSet,
+			PlanSet,
+			PlanSet,
+		];
+		plan = log(plan, first);
+		plan = updateRow(plan, second.id, { ...second, kg: 100 });
+		plan = updateRow(
+			plan,
+			third.id,
+			applyPercent(third, 85, { value: 120 }, SQUAT),
+		);
+		for (const row of rowsOf(plan, "squat"))
+			expect(suggestionFor(plan, row, hit(95), SQUAT)).toBeNull();
+		const warm = addWarmup(plannedPlan(), "squat", SQUAT);
+		const warmRow = rowsOf(warm.plan, "squat").find(
+			(row) => row.kind === "warmup",
+		) as PlanSet;
+		expect(suggestionFor(warm.plan, warmRow, hit(95), SQUAT)).toBeNull();
+		const free = addSet(emptyPlan(), "plain", PLAIN);
+		const freeRow = findRow(free.plan, free.rowId) as PlanSet;
+		expect(suggestionFor(free.plan, freeRow, hit(95), PLAIN)).toBeNull();
+	});
+
+	it("accepts into the Planned Set: the plan moves, so the set stays on plan", () => {
+		const plan = plannedPlan();
+		const row = firstOpen(plan);
+		const next = suggestionFor(plan, row, hit(95), SQUAT);
+		if (!next) throw new Error("expected a suggestion");
+		const accepted = acceptSuggestion(row, next);
+		expect(accepted).toMatchObject({
+			kg: 97.5,
+			reps: 5,
+			percent: null,
+			plan: { kg: 97.5, reps: 5, percent: null },
+		});
+		const after = updateRow(plan, row.id, accepted);
+		expect(findRow(after, row.id)?.edited).toBeUndefined();
+		expect(suggestionFor(after, firstOpen(after), hit(95), SQUAT)).toBeNull();
+	});
+
+	it("accepts for every open planned set of the exercise in one tap", () => {
+		let plan = plannedPlan({
+			squat: [
+				{ reps: 5, weight: 95 },
+				{ reps: 5, weight: 95 },
+				{ reps: 5, weight: 95 },
+			],
+			curl: [{ reps: 10, weight: 20 }],
+		});
+		plan = log(plan, firstOpen(plan));
+		const after = acceptSuggestions(plan, "squat", hit(95), SQUAT);
+		expect(rowsOf(after, "squat").map((row) => [row.done, row.kg])).toEqual([
+			[true, 95],
+			[false, 97.5],
+			[false, 97.5],
+		]);
+		expect(rowsOf(after, "curl")).toEqual(rowsOf(plan, "curl"));
+		expect(acceptSuggestions(after, "squat", hit(95), SQUAT)).toBe(after);
 	});
 });

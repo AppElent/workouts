@@ -184,6 +184,73 @@ export const getLastForExercise = query({
 	},
 });
 
+/** How many previous sessions a next-load suggestion looks at: last time, and the one before for the two-miss reset. */
+const SUGGESTION_SESSIONS = 2;
+
+/**
+ * What a next-load suggestion for this exercise in this session is computed
+ * from (APP-1223, `suggestNextLoad` in `@foundry/core`): whether the session's
+ * routine allows suggestions, and the exercise's sets and planned reps in the
+ * last two other sessions that logged it, newest first. A session without a
+ * routine, or whose routine was deleted, suggests.
+ */
+export const suggestionHistory = query({
+	args: { exerciseId: exerciseReference, sessionId: v.id("workoutSessions") },
+	handler: async (ctx, { exerciseId, sessionId }) => {
+		const userId = await requireUserId(ctx);
+		const session = await requireOwned(ctx, userId, sessionId);
+		const routine = session.routineId
+			? await ctx.db.get(session.routineId)
+			: null;
+		const enabled = !(
+			routine?.userId === userId && routine.loadSuggestions === false
+		);
+		if (!enabled) return { enabled, sessions: [] };
+		const history = ctx.db
+			.query("sets")
+			.withIndex("by_user_exercise_logged_at", (q) =>
+				q.eq("userId", userId).eq("exerciseId", exerciseId),
+			)
+			.order("desc");
+		const ids: Id<"workoutSessions">[] = [];
+		for await (const set of history) {
+			if (set.sessionId === sessionId || ids.includes(set.sessionId)) continue;
+			ids.push(set.sessionId);
+			if (ids.length === SUGGESTION_SESSIONS) break;
+		}
+		const sessions = await Promise.all(
+			ids.map(async (id) => {
+				const [previous, sets] = await Promise.all([
+					ctx.db.get(id),
+					ctx.db
+						.query("sets")
+						.withIndex("by_session", (q) => q.eq("sessionId", id))
+						.collect(),
+				]);
+				const planned = previous?.exercises?.find(
+					(item) => item.exerciseId === exerciseId,
+				)?.plannedSets;
+				return {
+					sets: sets
+						.filter(
+							(set) => set.userId === userId && set.exerciseId === exerciseId,
+						)
+						.sort((a, b) => a.setNumber - b.setNumber)
+						.map(({ weight, unit, reps, rpe, setType }) => ({
+							weight,
+							unit,
+							reps,
+							rpe: rpe ?? null,
+							setType,
+						})),
+					targetReps: planned?.length ? planned.map((set) => set.reps) : null,
+				};
+			}),
+		);
+		return { enabled, sessions };
+	},
+});
+
 /**
  * Sets of the last other session that logged this exercise, by set number.
  * Only builds older than #194 call this; delete it with `lib/legacyClients.ts`.

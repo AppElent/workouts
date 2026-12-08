@@ -277,4 +277,59 @@ describe("routines", () => {
 		const [saved] = await alice.query(api.routines.list, {});
 		expect(saved?.exercises).toHaveLength(MAX_ROUTINE_EXERCISES);
 	});
+	it("stores only a switched-off loadSuggestions and leaves it alone when the arg is absent", async () => {
+		const { alice } = setup();
+		const exercises = [{ exerciseId: bench, defaultSets: 3, defaultReps: 5 }];
+		const stored = async () =>
+			(await alice.query(api.routines.list, {}))[0]?.loadSuggestions;
+		const routineId = await alice.mutation(api.routines.create, {
+			name: "Push",
+			exercises,
+		});
+		expect(await stored()).toBeUndefined();
+
+		await alice.mutation(api.routines.update, {
+			id: routineId,
+			name: "Push",
+			exercises,
+			loadSuggestions: false,
+		});
+		expect(await stored()).toBe(false);
+		// The web editor, MCP and older apps never send it: they keep it off.
+		await alice.mutation(api.routines.update, {
+			id: routineId,
+			name: "Push B",
+			exercises,
+		});
+		expect(await stored()).toBe(false);
+		await alice.mutation(api.routines.update, {
+			id: routineId,
+			name: "Push B",
+			exercises,
+			loadSuggestions: true,
+		});
+		expect(await stored()).toBeUndefined();
+
+		await alice.mutation(api.routines.remove, { id: routineId });
+		await alice.mutation(api.routines.create, {
+			name: "Pull",
+			exercises,
+			loadSuggestions: true,
+		});
+		expect(await stored()).toBeUndefined();
+		await alice.mutation(api.routines.create, {
+			name: "Legs",
+			exercises,
+			loadSuggestions: false,
+		});
+		expect(
+			(await alice.query(api.routines.list, {})).map((routine) => [
+				routine.name,
+				routine.loadSuggestions,
+			]),
+		).toEqual([
+			["Legs", false],
+			["Pull", undefined],
+		]);
+	});
 });

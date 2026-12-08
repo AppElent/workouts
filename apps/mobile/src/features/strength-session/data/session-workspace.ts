@@ -10,9 +10,12 @@ import {
 	getWeightStep,
 	isLoadedExercise,
 	isTimedExercise,
+	type NextLoadSuggestion,
+	suggestNextLoad,
 } from "@foundry/core";
 import type { Exercise } from "@foundry/core/exercises";
 import type { RequestForQueries } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, type Doc, type Id } from "../../../convex/api";
 import { useQueries } from "../../../convex/query-cache";
@@ -310,21 +313,31 @@ export function useWorkspace(
 		[session?.exercises, plan],
 	);
 	const idsKey = exerciseIds.join("|");
+	const own = Boolean(session && session.userId === subject);
+	const active = own && session?.status === "active";
 	const lastQueries = useMemo((): RequestForQueries => {
 		if (!sessionId) return {};
-		return Object.fromEntries(
-			idsKey
-				.split("|")
-				.filter(Boolean)
-				.map((exerciseId) => [
-					`last:${exerciseId}`,
-					{
-						query: api.sets.getLastForExercise,
-						args: { exerciseId, excludeSessionId: sessionId },
-					},
-				]),
-		);
-	}, [idsKey, sessionId]);
+		const ids = idsKey.split("|").filter(Boolean);
+		return Object.fromEntries([
+			...ids.map((exerciseId) => [
+				`last:${exerciseId}`,
+				{
+					query: api.sets.getLastForExercise,
+					args: { exerciseId, excludeSessionId: sessionId },
+				},
+			]),
+			// Next-load suggestions only matter while the session can still be planned.
+			...(active
+				? ids.map((exerciseId) => [
+						`suggest:${exerciseId}`,
+						{
+							query: api.sets.suggestionHistory,
+							args: { exerciseId, sessionId },
+						},
+					])
+				: []),
+		]);
+	}, [idsKey, sessionId, active]);
 	const lastResults = useQueries(lastQueries);
 	const factsById = useMemo(() => {
 		const map = new Map<string, ExerciseFacts>();
@@ -354,8 +367,36 @@ export function useWorkspace(
 			),
 		[factsById, catalog],
 	);
-	const own = Boolean(session && session.userId === subject);
-	const active = own && session?.status === "active";
+	const suggestions = useMemo(() => {
+		const map = new Map<string, NextLoadSuggestion | null>();
+		for (const exerciseId of idsKey.split("|").filter(Boolean)) {
+			const history = lastResults[`suggest:${exerciseId}`] as
+				| SuggestionHistory
+				| Error
+				| undefined;
+			if (!history || history instanceof Error || !history.sessions) continue;
+			const { enabled, sessions } = history;
+			const facts = getFacts(exerciseId);
+			map.set(
+				exerciseId,
+				enabled
+					? suggestNextLoad({
+							last: sessions[0] ?? null,
+							before: sessions[1] ?? null,
+							timed: facts.timed,
+							bodyweight: facts.bodyweight,
+							stepKg: facts.stepKg,
+						})
+					: null,
+			);
+		}
+		return map;
+	}, [idsKey, lastResults, getFacts]);
+	/** The next-load suggestion for an exercise; none while loading or switched off. */
+	const suggestionOf = useMemo(
+		() => (exerciseId: string) => suggestions.get(exerciseId) ?? null,
+		[suggestions],
+	);
 	const nameOf = useMemo(
 		() => (exerciseId: string) =>
 			catalog.find((item) => item._id === exerciseId)?.name ?? "",
@@ -375,6 +416,7 @@ export function useWorkspace(
 		wods: Array.isArray(data.wods) ? data.wods : undefined,
 		catalog,
 		getFacts,
+		suggestionOf,
 		nameOf,
 		own,
 		active,
@@ -386,4 +428,5 @@ export function useWorkspace(
 	};
 }
 const EMPTY_DRAFTS: Record<string, PlanSet> = {};
+type SuggestionHistory = FunctionReturnType<typeof api.sets.suggestionHistory>;
 export type SessionWorkspace = ReturnType<typeof useSessionWorkspace>;
