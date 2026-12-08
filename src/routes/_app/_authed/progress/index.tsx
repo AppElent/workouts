@@ -42,7 +42,7 @@ function ProgressPage() {
 	];
 
 	return (
-		<div className="p-4 sm:p-6 max-w-4xl mx-auto">
+		<div className="p-4 md:p-6 max-w-4xl mx-auto">
 			<h1 className="text-2xl font-bold text-text mb-4">{t.title}</h1>
 
 			<div className="flex border-b border-border mb-6">

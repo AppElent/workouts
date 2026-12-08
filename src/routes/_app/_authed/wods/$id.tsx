@@ -28,7 +28,7 @@ function WodDetailPage() {
 	}
 
 	return (
-		<div className="p-4 sm:p-6 max-w-3xl mx-auto flex flex-col gap-6">
+		<div className="p-4 md:p-6 max-w-3xl mx-auto flex flex-col gap-6">
 			<div>
 				<Link
 					to="/wods"

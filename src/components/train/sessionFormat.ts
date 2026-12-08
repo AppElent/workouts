@@ -37,7 +37,9 @@ export function formatDuration(t: Summary, seconds: number) {
 }
 
 /** "8,420 kg" / "8.420 kg". */
+/** "8.420 kg", or "—" when no weight was moved (timed or bodyweight sets). */
 export function formatVolume(locale: Locale, kg: number) {
+	if (kg <= 0) return "—";
 	return `${new Intl.NumberFormat(locale).format(Math.round(kg))} kg`;
 }
 

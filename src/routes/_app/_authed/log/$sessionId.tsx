@@ -210,7 +210,7 @@ function ActiveSessionPage() {
 
 	return (
 		<RestTimerProvider>
-			<div className="p-4 sm:p-6 max-w-3xl mx-auto">
+			<div className="p-4 md:p-6 max-w-3xl mx-auto">
 				<div className="mb-6">
 					<h1 className="text-xl font-bold text-text">
 						{session.name ??

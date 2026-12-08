@@ -19,7 +19,7 @@ function RoutinesPage() {
 	const t = useMessages().routines;
 
 	return (
-		<div className="p-4 sm:p-6 max-w-4xl mx-auto">
+		<div className="p-4 md:p-6 max-w-4xl mx-auto">
 			<h1 className="text-2xl font-bold text-text mb-6">{t.title}</h1>
 
 			{routines.length > 0 ? (

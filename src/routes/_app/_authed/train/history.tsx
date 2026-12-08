@@ -7,7 +7,7 @@ import {
 	useRouter,
 } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
-import { AlertTriangle, ChevronRight, History } from "lucide-react";
+import { AlertTriangle, History } from "lucide-react";
 import { Fragment, useEffect } from "react";
 import { SessionRow } from "#/components/train/SessionRow";
 import {
@@ -141,9 +141,6 @@ function HistoryPage() {
 						<th scope="col" className="pb-2 text-right font-medium">
 							{t.volume}
 						</th>
-						<th scope="col" className="pb-2">
-							<span className="sr-only">{t.session}</span>
-						</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -152,7 +149,7 @@ function HistoryPage() {
 							<tr>
 								<th
 									scope="colgroup"
-									colSpan={6}
+									colSpan={5}
 									className="pt-4 pb-1 text-left text-xs font-semibold uppercase tracking-wide text-text-muted"
 								>
 									{formatMonth(locale, group.at)}
@@ -180,13 +177,6 @@ function HistoryPage() {
 									</td>
 									<td className="border-t border-border py-2.5 text-right font-semibold tabular-nums text-text">
 										{formatVolume(locale, session.volumeKg)}
-									</td>
-									<td className="w-6 border-t border-border py-2.5 text-right">
-										<ChevronRight
-											size={16}
-											aria-hidden="true"
-											className="inline text-text-faint"
-										/>
 									</td>
 								</tr>
 							))}

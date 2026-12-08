@@ -71,7 +71,7 @@ function ExercisesPage() {
 	);
 
 	return (
-		<div className="p-4 sm:p-6 max-w-5xl mx-auto pb-20 sm:pb-6">
+		<div className="p-4 md:p-6 max-w-5xl mx-auto pb-20 md:pb-6">
 			<div className="flex items-center justify-between mb-4">
 				<h1 className="text-xl font-bold text-text tracking-tight">
 					{lib.title}

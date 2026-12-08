@@ -22,6 +22,7 @@ describe("session summaries", () => {
 	it("groups thousands by locale", () => {
 		expect(formatVolume("nl", 8420)).toBe("8.420 kg");
 		expect(formatVolume("en", 8420)).toBe("8,420 kg");
+		expect(formatVolume("en", 0)).toBe("—");
 	});
 
 	it("names an unnamed session after its day", () => {

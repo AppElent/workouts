@@ -109,3 +109,17 @@ describe("listHistory", () => {
 		expect(second.isDone).toBe(true);
 	});
 });
+
+describe("signed-out callers", () => {
+	it("rejects listRecentFinished and listHistory without an identity", async () => {
+		const t = convexTest(schema, modules);
+		await expect(
+			t.query(api.workoutSessions.listRecentFinished, {}),
+		).rejects.toThrow();
+		await expect(
+			t.query(api.workoutSessions.listHistory, {
+				paginationOpts: { numItems: 5, cursor: null },
+			}),
+		).rejects.toThrow();
+	});
+});
