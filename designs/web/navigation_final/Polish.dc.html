@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Polish details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif}
+.t-light{--bg:#f4f5f0;--surface:#fff;--surface-2:#e9ece3;--ink:#466400;--fill:#c8f73c;--on-fill:#0a0b09;--text:#1a2015;--muted:#535e49;--faint:#606b57;--border:rgba(26,32,21,.12);--border-strong:rgba(26,32,21,.25)}
+.t-dark{--bg:#0a0b09;--surface:#141613;--surface-2:#1d201b;--ink:#c8f73c;--fill:#c8f73c;--on-fill:#0a0b09;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.14)}
+.cap{font-size:13px;font-weight:600;color:#1a2015}
+.box{border-radius:14px;padding:18px;background:var(--bg);color:var(--text);display:flex;flex-direction:column;gap:12px}
+.bar{width:320px;display:flex;border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:6px 0 8px}
+.bar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.bar a.on{color:var(--ink);font-weight:600}
+.btn{height:44px;padding:0 20px;border-radius:999px;font-size:14px;font-weight:700;font-family:inherit}
+.lbl{font-size:12px;color:var(--muted)}
+</style>
+</helmet>
+<div style="width:1180px;height:820px;box-sizing:border-box;padding:40px;display:grid;grid-template-columns:360px minmax(0,1fr) minmax(0,1fr);gap:28px;background:#d9dbd4;align-content:start">
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<div class="cap">Onderbalk op 320 px</div>
+<div class="t-light box"><span class="lbl">Nederlands · licht</span>
+<nav class="bar" aria-label="Hoofdnavigatie"><a class="on" href="#" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</a><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Trainen</a><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 5v16"/></svg>Oefeningen</a><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Voortgang</a><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profiel</a></nav>
+</div>
+<div class="t-dark box"><span class="lbl">English · dark</span>
+<nav class="bar" aria-label="Main navigation"><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</a><a class="on" href="#" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Train</a><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 5v16"/></svg>Exercises</a><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Progress</a><a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+</div>
+<p style="margin:0;font-size:12px;line-height:1.5;color:#3b4236">64 px per item; het langste label ("Oefeningen", 10 px) is ±52 px breed. Geen afkapping.</p>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<div class="cap">Uitgeschakelde knop</div>
+<div class="t-light box"><span class="lbl">Voor: limoen op 50% (troebel)</span>
+<button type="button" disabled class="btn" style="border:0;background:var(--fill);color:var(--on-fill);opacity:.5">Starten…</button>
+<span class="lbl">Na: --disabled-fill + --on-disabled</span>
+<button type="button" disabled class="btn" style="border:0;background:var(--surface-2);color:var(--faint);font-weight:600">Starten…</button>
+</div>
+<div class="t-dark box"><span class="lbl">Voor</span>
+<button type="button" disabled class="btn" style="border:0;background:var(--fill);color:var(--on-fill);opacity:.5">Starten…</button>
+<span class="lbl">Na</span>
+<button type="button" disabled class="btn" style="border:0;background:var(--surface-2);color:var(--faint);font-weight:600">Starten…</button>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<div class="cap">Afmelden en linkkleur</div>
+<div class="t-light box"><span class="lbl">Voor: gestippelde rand</span>
+<button type="button" class="btn" style="border:1.5px dashed var(--border-strong);background:transparent;color:var(--muted);font-weight:600">Afmelden</button>
+<span class="lbl">Na: gewone secundaire knop</span>
+<button type="button" class="btn" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-weight:600">Afmelden</button>
+<p style="margin:4px 0 0;font-size:14px;line-height:1.5">Links zijn altijd <a href="#" style="color:var(--ink);font-weight:600">accent-ink</a>, onderstreept bij hover en focus. Geen blauwe of grijze links meer.</p>
+</div>
+<div class="t-dark box"><span class="lbl">Na · donker</span>
+<button type="button" class="btn" style="border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-weight:600">Afmelden</button>
+<p style="margin:0;font-size:14px;line-height:1.5"><a href="#" style="color:var(--ink);font-weight:600">Alle trainingen</a></p>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

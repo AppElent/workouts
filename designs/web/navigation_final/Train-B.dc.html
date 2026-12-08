@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Trainen subtabs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif}
+.t-light{--bg:#f4f5f0;--surface:#fff;--surface-2:#e9ece3;--accent-dim:rgba(70,100,0,.10);--ink:#466400;--fill:#c8f73c;--on-fill:#0a0b09;--text:#1a2015;--muted:#535e49;--faint:#606b57;--border:rgba(26,32,21,.12)}
+.t-dark{--bg:#0a0b09;--surface:#141613;--surface-2:#1d201b;--accent-dim:rgba(200,247,60,.13);--ink:#c8f73c;--fill:#c8f73c;--on-fill:#0a0b09;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;--border:rgba(255,255,255,.07)}
+a{color:var(--ink);text-decoration:none}
+.tab{flex:1;display:flex;align-items:center;justify-content:center;height:36px;border-radius:999px;font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap}
+.on{background:var(--fill);color:var(--on-fill);font-weight:700}
+</style>
+</helmet>
+<div style="width:900px;height:960px;box-sizing:border-box;padding:40px;display:flex;gap:40px;background:#d9dbd4">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="font-size:13px;font-weight:600;color:#1a2015">{{t.label}}</div>
+<div class="{{t.cls}}" style="width:390px;height:844px;border-radius:28px;overflow:hidden;background:var(--bg);color:var(--text);display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.18)">
+<main style="flex:1;overflow:hidden;padding:20px 16px;display:flex;flex-direction:column;gap:16px">
+<h1 style="margin:4px 0 0;font-size:24px;font-weight:700">Trainen</h1>
+<nav aria-label="Trainen" style="display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--surface-2)">
+<a class="{{t.logCls}}" href="#">Loggen</a><a class="tab" href="#">Routines</a><a class="tab" href="#">WODs</a><a class="{{t.histCls}}" href="#">Geschiedenis</a>
+</nav>
+<sc-if value="{{t.log}}" hint-placeholder-val="{{ true }}">
+<section style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font-size:15px;font-weight:600">Nieuwe training</h2>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)">Naam (optioneel)<input type="text" placeholder="Bijv. Bovenlichaam" style="height:44px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:0 12px;font-size:16px;font-family:inherit"></label>
+<button type="button" style="height:48px;border:0;border-radius:999px;background:var(--fill);color:var(--on-fill);font-weight:700;font-size:15px;font-family:inherit">Lege training starten</button>
+</section>
+<section style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px">
+<h2 style="margin:0 0 8px;font-size:15px;font-weight:600">Starten vanuit routine</h2>
+<div style="padding:8px 0;font-size:15px;font-weight:600">Push A</div>
+<div style="padding:8px 0;font-size:15px;font-weight:600;border-top:1px solid var(--border)">Pull B</div>
+<div style="padding:8px 0;font-size:15px;font-weight:600;border-top:1px solid var(--border)">Benen</div>
+</section>
+</sc-if>
+<sc-if value="{{t.hist}}" hint-placeholder-val="{{ false }}">
+<div style="font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)">December 2026</div>
+<section style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:4px 16px">
+<div style="display:flex;padding:12px 0"><div style="flex:1"><div style="font-size:15px;font-weight:600">Push A</div><div style="font-size:12px;color:var(--muted)">ma 7 dec · 58 min</div></div><div style="font-size:14px;font-weight:600">8.420 kg</div></div>
+<div style="display:flex;padding:12px 0;border-top:1px solid var(--border)"><div style="flex:1"><div style="font-size:15px;font-weight:600">Benen</div><div style="font-size:12px;color:var(--muted)">za 5 dec · 1 u 12 min</div></div><div style="font-size:14px;font-weight:600">12.960 kg</div></div>
+<div style="display:flex;padding:12px 0;border-top:1px solid var(--border)"><div style="flex:1"><div style="font-size:15px;font-weight:600">Pull B</div><div style="font-size:12px;color:var(--muted)">do 3 dec · 51 min</div></div><div style="font-size:14px;font-weight:600">7.180 kg</div></div>
+</section>
+</sc-if>
+<p style="margin:0;font-size:12px;line-height:1.5;color:var(--muted);background:var(--surface-2);border-radius:12px;padding:10px 12px">Op 320 px past "Geschiedenis" nog net (tabs 13 px); in het Engels ("History") ruim. Nadeel: twee navigatielagen tegelijk zichtbaar.</p>
+</main>
+<nav aria-label="Hoofdnavigatie" style="display:flex;border-top:1px solid var(--border);background:var(--surface);padding:6px 0 18px">
+<a href="Main.dc.html" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</a>
+<a href="#" aria-current="page" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;color:var(--ink)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Trainen</a>
+<a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 5v16"/></svg>Oefeningen</a>
+<a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Voortgang</a>
+<a href="#" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profiel</a>
+</nav>
+</div>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return { themes: [
+{ cls: 't-light', label: 'Licht · tab Loggen', log: true, hist: false, logCls: 'tab on', histCls: 'tab' },
+{ cls: 't-dark', label: 'Donker · tab Geschiedenis', log: false, hist: true, logCls: 'tab', histCls: 'tab on' }
+] };
+}
+}
+</script>
+</body>
+</html>
