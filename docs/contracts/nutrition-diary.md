@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing the Nutrition Diary, weekly review, Nutrition Goals, Capture Drafts, or diary corrections.
-version: 1.0.0
+version: 1.1.0
 status: current
 ---
 
@@ -37,8 +37,12 @@ Studies: [diary](../../designs/nutrition/diary_final.html),
 - **Copy and move.** One sheet: the verb (segmented) sets the title, then nearby
   days as tiles plus a calendar tile, then the target Meal Slot, then an impact
   preview.
-- **Summary.** A compact card with the leading figures and one "All goals" row
-  carrying the worst status as a badge. In the full view a figure lists its
+- **Summary.** A compact card in the [macro layout](../../designs/app/cards-charts_final.md)
+  (APP-1219): the kcal ring with eaten / goal and what is left (over the goal:
+  `warn`, ▲ and words), the macros as value / target on one line with a bar, a
+  macro without a target as its value alone without a bar, and one "All goals"
+  row carrying the worst status as a badge. Without a calorie goal the ring is
+  dashed and says so, with "Set a goal ›" to Goals; the card keeps its shape. In the full view a figure lists its
   sources ranked by contribution and split per Meal Slot; a source opens its
   editor. Incomplete totals (`≥`) list items without a value first, each with a
   fill-in action; approximate totals (`~`) say so. Ranking is a pure function in
@@ -103,8 +107,10 @@ explained, and no Personal Food is created. See
 ## States
 
 Header and period strip stay in every state so other periods remain reachable.
-Pending sync is one line above the summary; an empty period has one action that
-opens its first day.
+Pending sync is one line above the summary. An empty period is not a dead end
+(APP-1284): it shows the period before it (logged days and averages per logged
+day) and one action: "Log today" for the current period, which opens food
+logging for today, else opening its first day.
 
 ## Invariants
 

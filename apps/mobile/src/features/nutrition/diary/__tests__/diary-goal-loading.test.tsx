@@ -38,8 +38,10 @@ it("replaces the loading region with received goals", async () => {
 		screen.getByLabelText(diaryDateLabel(diaryShift(diaryToday(), 1), "en")),
 	);
 	expect(screen.queryByLabelText("Loading goals")).toBeNull();
-	expect(screen.queryByText("No nutrition goals")).toBeNull();
-	expect(screen.getByLabelText("Energy: 0 kcal")).toBeTruthy();
+	expect(screen.queryByText("No calorie goal")).toBeNull();
+	expect(
+		screen.getByLabelText("Energy: 0 of 2,100 kcal, Nothing logged yet"),
+	).toBeTruthy();
 });
 
 it("keeps a downloaded diary usable while its goals are still loading", async () => {

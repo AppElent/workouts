@@ -50,8 +50,8 @@ describe("the nutrition day", () => {
 	it("puts the goals above the meal slots", async () => {
 		await renderApp();
 
-		expect(await screen.findByText("No nutrition goals")).toBeTruthy();
-		expect(screen.getByText("Set up goals")).toBeTruthy();
+		expect(await screen.findByText("No calorie goal")).toBeTruthy();
+		expect(screen.getByLabelText("Set a goal")).toBeTruthy();
 	});
 
 	it("reorders goals from a row menu and saves the global order", async () => {
@@ -152,7 +152,7 @@ describe("the nutrition day", () => {
 		await renderApp();
 
 		expect(await screen.findByText("Protein")).toBeTruthy();
-		expect(screen.getByLabelText("Carbohydrates")).toBeTruthy();
+		expect(screen.getByLabelText("Carbohydrates: 0 of 260 g")).toBeTruthy();
 		expect(screen.getByText("Fat")).toBeTruthy();
 		await fireEvent.press(screen.getByText("All goals"));
 		expect(
@@ -555,7 +555,7 @@ describe("the nutrition day", () => {
 		expect(await screen.findByText("Apple")).toBeTruthy();
 		expect(screen.getByText("Piece × 1")).toBeTruthy();
 		expect(screen.getByText("Approximate")).toBeTruthy();
-		expect(screen.queryByText("1,924 kcal remaining")).toBeNull();
+		expect(screen.queryByText("1,924 kcal left")).toBeNull();
 		await fireEvent.press(screen.getByText("All goals"));
 		expect((await screen.findAllByText(/~ 0 g/)).length).toBeGreaterThan(0);
 		expect(screen.getByText(/≥ 0 g/)).toBeTruthy();
@@ -629,7 +629,9 @@ describe("the nutrition day", () => {
 		// Activity at all would show for this exact diary and goal data — the
 		// completed session contributes nothing to either number.
 		expect(await screen.findByText("Apple")).toBeTruthy();
-		expect(screen.getByText("1,924 kcal remaining")).toBeTruthy();
-		expect(screen.getByLabelText("Energy: 76 kcal")).toBeTruthy();
+		expect(screen.getByText("1,924 kcal left")).toBeTruthy();
+		expect(
+			screen.getByLabelText("Energy: 76 of 2,000 kcal, 1,924 kcal left"),
+		).toBeTruthy();
 	});
 });

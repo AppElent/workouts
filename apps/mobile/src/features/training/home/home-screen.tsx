@@ -1,4 +1,4 @@
-import { enduranceTotals, formatClock } from "@foundry/core";
+import { enduranceTotals, formatDuration } from "@foundry/core";
 import { useRouter } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { useActiveSession } from "../../../data/session-data";
@@ -53,7 +53,7 @@ export function HomeScreen() {
 				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
 					<StatBox value={String(totals.count)} label={copy.activities} />
 					<StatBox
-						value={formatClock(totals.durationSeconds)}
+						value={formatDuration(totals.durationSeconds, t.common.duration)}
 						label={copy.duration}
 					/>
 				</View>

@@ -3,6 +3,7 @@ import {
 	isoWeek,
 	NUTRIENT_UNITS,
 	weekAverage,
+	weekStartMonday,
 } from "@foundry/core";
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -21,6 +22,7 @@ import { formatNutrientAmount } from "../nutrient-amount";
 import { MACRO_NUTRIENTS } from "../use-nutrient-fields";
 import { WeekBars } from "./components/week-bars";
 import { WeekDatePicker } from "./components/week-date-picker";
+import { WeekEmptyCard } from "./components/week-empty-card";
 import { WeekMenu } from "./components/week-menu";
 import { WeekStatusGrid } from "./components/week-status-grid";
 import { WeekStatusMark } from "./components/week-status-mark";
@@ -36,7 +38,7 @@ import {
 	weekTitleKind,
 	worstGoal,
 } from "./week-summary";
-import { weekEndDate } from "./weekly-review";
+import { previousWeekSummary, weekEndDate } from "./weekly-review";
 
 export function WeekScreen({ startDate }: { startDate?: string }) {
 	const { t, locale } = useI18n();
@@ -151,13 +153,20 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 						</SkeletonGroup>
 					)
 				) : days.every((day) => day.entryCount === 0) ? (
-					<Card inset>
-						<EmptyState
-							title={copy.emptyTitle}
-							body={copy.emptyBody}
-							action={{ label: copy.emptyAction, onPress: () => openDay(week) }}
-						/>
-					</Card>
+					<WeekEmptyCard
+						current={week === weekStartMonday(today)}
+						previous={
+							review.previousDays &&
+							previousWeekSummary(review.previousDays, today)
+						}
+						onLogToday={() =>
+							router.push({
+								pathname: "/nutrition-food",
+								params: { date: today },
+							})
+						}
+						onOpenFirstDay={() => openDay(week)}
+					/>
 				) : (
 					<WeekContent
 						days={days}

@@ -3,7 +3,7 @@
  * numbers shown are the ones actually stored.
  */
 import {
-	formatDurationMinutes,
+	formatDuration,
 	formatScore,
 	timedLookup,
 	toKg,
@@ -120,7 +120,10 @@ export function SessionSummaryScreen() {
 
 	const cancelled = session.status === "cancelled";
 	const duration = session.endTime
-		? formatDurationMinutes(session.endTime - session.startTime)
+		? formatDuration(
+				(session.endTime - session.startTime) / 1000,
+				t.common.duration,
+			)
 		: null;
 	const volume = workingVolume(sets, isTimed);
 

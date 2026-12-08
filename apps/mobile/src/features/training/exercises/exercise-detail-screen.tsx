@@ -13,6 +13,7 @@
  * your 1RM estimate is stale.
  */
 import {
+	type Change,
 	convertLoad,
 	exerciseRecords,
 	isLoadedEquipment,
@@ -73,6 +74,22 @@ const CURVE_REPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const CAN_LIFT_REPS = [1, 3, 5, 8, 10];
 const formatKg = (value: number, locale: string, digits = 1) =>
 	value.toLocaleString(locale, { maximumFractionDigits: digits });
+/** "▲ 320 kg more", "▼ 1.2 t less" or "= same": the delta rule (APP-1219). */
+function volumeChangeText(
+	change: Change | null,
+	copy: ReturnType<typeof useI18n>["t"]["exercises"]["detail"],
+	locale: string,
+): string | undefined {
+	if (!change) return undefined;
+	if (change.direction === "same") return copy.volumeSame;
+	const value =
+		change.amount >= 1000
+			? `${formatKg(change.amount / 1000, locale)} t`
+			: `${formatKg(change.amount, locale, 0)} kg`;
+	return fmt(change.direction === "up" ? copy.volumeUp : copy.volumeDown, {
+		value,
+	});
+}
 const shortDate = (time: number, locale: Locale) =>
 	new Date(time).toLocaleDateString(dateLocale(locale), {
 		day: "numeric",
@@ -695,11 +712,7 @@ function OverviewInsight({
 									: formatKg(volume, locale, 0)
 							}
 							unit={volume >= 1000 ? "t" : "kg"}
-							caption={
-								insight.volumeChange === null
-									? undefined
-									: `${insight.volumeChange >= 0 ? "▲" : "▼"} ${Math.abs(insight.volumeChange)}%`
-							}
+							caption={volumeChangeText(insight.volumeChange, copy, locale)}
 						/>
 					)}
 					<Tile
