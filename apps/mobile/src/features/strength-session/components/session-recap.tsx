@@ -1,4 +1,8 @@
-import { formatClock, primaryMuscleGroup } from "@foundry/core";
+import {
+	type DurationUnits,
+	formatDuration,
+	primaryMuscleGroup,
+} from "@foundry/core";
 import type { Exercise } from "@foundry/core/exercises";
 import { useRouter } from "expo-router";
 /**
@@ -65,6 +69,7 @@ function statDeltas(
 	before: SessionTotals | null,
 	copy: Copy,
 	locale: string,
+	units: DurationUnits,
 ): Record<"duration" | "volume" | "sets" | "reps", Delta> {
 	if (!before) return { duration: null, volume: null, sets: null, reps: null };
 	const signed = (diff: number, text: string, short?: string): Delta =>
@@ -78,7 +83,7 @@ function statDeltas(
 	let duration: Delta = null;
 	if (today.durationSeconds !== null && before.durationSeconds !== null) {
 		const diff = today.durationSeconds - before.durationSeconds;
-		const time = formatClock(Math.abs(diff));
+		const time = formatDuration(Math.abs(diff), units, "second");
 		duration =
 			Math.abs(diff) < SAME_SECONDS
 				? { text: copy.sameAsLast, short: "=", tone: "flat" }
@@ -90,23 +95,13 @@ function statDeltas(
 							tone: "flat",
 						};
 	}
-	const volumeDiff = Math.round(today.volume - before.volume);
-	const percent =
-		before.volume > 0 ? Math.round((volumeDiff / before.volume) * 100) : null;
+	// The delta rule (APP-1219): the absolute change in kg, never a percentage.
+	const volumeDiff = Math.round(today.volume) - Math.round(before.volume);
 	return {
 		duration,
 		volume:
 			today.volume > 0 || before.volume > 0
-				? signed(
-						volumeDiff,
-						percent === null
-							? `${formatNumber(Math.abs(volumeDiff), locale)} kg`
-							: `${Math.abs(percent)}% · ${formatNumber(Math.abs(volumeDiff), locale)} kg`,
-						// Under half a percent reads as "0%", so say the kilograms instead.
-						percent === null || percent === 0
-							? `${formatNumber(Math.abs(volumeDiff), locale)} kg`
-							: `${Math.abs(percent)}%`,
-					)
+				? signed(volumeDiff, `${formatNumber(Math.abs(volumeDiff), locale)} kg`)
 				: null,
 		sets: signed(
 			today.workingSets - before.workingSets,
@@ -218,7 +213,7 @@ export function SessionRecap({
 	const before = previous
 		? totalsOf(previous.sets, previous.durationSeconds, isTimed)
 		: null;
-	const deltas = statDeltas(today, before, copy, locale);
+	const deltas = statDeltas(today, before, copy, locale, t.common.duration);
 	const records = recap.heroes;
 	const scoreText = (rounds: number, sets: number) =>
 		formatScore(groupCopy, locale, { rounds, sets });
@@ -232,7 +227,7 @@ export function SessionRecap({
 		{
 			key: "duration",
 			label: copy.statDuration,
-			value: formatClock(elapsedSeconds),
+			value: formatDuration(elapsedSeconds, t.common.duration),
 			delta: deltas.duration,
 		},
 		{
@@ -255,8 +250,6 @@ export function SessionRecap({
 			delta: deltas.reps,
 		},
 	];
-	const deltaColor = (delta: Delta) =>
-		delta?.tone === "up" ? colors.success : colors.textMuted;
 	const subtitle = [
 		formatSessionDate(session.startTime, locale),
 		records.length > 0
@@ -337,7 +330,8 @@ export function SessionRecap({
 								<AppText
 									variant={compact ? "caption" : "label"}
 									numberOfLines={compact ? 2 : undefined}
-									style={[styles.tabular, { color: deltaColor(stat.delta) }]}
+									// A delta is neutral (APP-1219): the arrow and words carry it.
+									style={[styles.tabular, { color: colors.text }]}
 								>
 									{compact ? stat.delta.short : stat.delta.text}
 								</AppText>

@@ -1,4 +1,9 @@
-import { type IsoDate, isRealIsoDate, weekStartMonday } from "@foundry/core";
+import {
+	type IsoDate,
+	isRealIsoDate,
+	shiftIsoDate,
+	weekStartMonday,
+} from "@foundry/core";
 import { useState } from "react";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
@@ -23,11 +28,19 @@ export function useWeekReview(startDate: string | undefined) {
 	});
 	const stalledOffline = useStalledOffline(result === undefined);
 	const days: readonly WeeklyReviewDay[] | undefined = result?.days;
+	// Only an empty week reads the week before it, for its averages.
+	const empty = days?.every((day) => day.entryCount === 0) ?? false;
+	const previous = useQuery(
+		api.nutritionReview.week,
+		empty ? { startDate: shiftIsoDate(week, -7), today } : "skip",
+	);
+	const previousDays: readonly WeeklyReviewDay[] | undefined = previous?.days;
 	return {
 		today,
 		week,
 		setWeek: (next: IsoDate) => setWeek(next > current ? current : next),
 		days,
+		previousDays,
 		stalledOffline,
 	};
 }

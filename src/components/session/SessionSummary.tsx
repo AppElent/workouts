@@ -1,7 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import {
-	formatDurationMinutes,
+	formatDuration,
 	formatScore,
 	plural,
 	timedLookup,
@@ -26,6 +26,9 @@ import { useConvexErrorMessage } from "#/lib/convexError";
 import { fmt, useI18n } from "#/lib/i18n";
 import { formatMediumDate, formatTime } from "#/lib/i18n/format";
 import { setCount } from "#/lib/load";
+
+/** The web summary is English-only; the phone takes these from its catalog. */
+const DURATION_UNITS = { hour: "h", minute: "min", second: "s" };
 
 interface Props {
 	session: Doc<"workoutSessions">;
@@ -130,7 +133,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 					{durationMs !== null && (
 						<span className="flex items-center gap-1">
 							<Clock size={11} />
-							{formatDurationMinutes(durationMs)}
+							{formatDuration(durationMs / 1000, DURATION_UNITS)}
 						</span>
 					)}
 				</div>
