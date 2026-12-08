@@ -5,7 +5,6 @@ import type { ExerciseId } from "@foundry/core/exercises";
 import { HOSTED_WORKOUTS_ENABLED } from "@foundry/core/features";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { format } from "date-fns";
 import { CheckCircle, Plus, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExercisePicker } from "#/components/exercises/ExercisePicker";
@@ -21,7 +20,8 @@ import { Modal, ModalHeader } from "#/components/ui/Modal";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
 import { useExercises } from "#/lib/exercises";
-import { useMessages } from "#/lib/i18n";
+import { fmt, useI18n } from "#/lib/i18n";
+import { formatShortDate, formatTime } from "#/lib/i18n/format";
 
 function isEmptySessionError(error: unknown) {
 	return parseConvexError(error).code === "emptySession";
@@ -56,7 +56,9 @@ function ActiveSessionPage() {
 	const confirm = useConfirm();
 	const toast = useToast();
 	const errorMessage = useConvexErrorMessage();
-	const hostedCopy = useMessages().hosted;
+	const { locale, messages } = useI18n();
+	const hostedCopy = messages.hosted;
+	const copy = messages.session;
 	const submitHostedScore = useMutation(
 		api.hostedWorkoutSubmissions.submitForSession,
 	);
@@ -136,10 +138,7 @@ function ActiveSessionPage() {
 			)
 				setShowAddExercise(false);
 		} catch (error) {
-			toast.error(
-				"Couldn't add exercise",
-				errorMessage(error, "Please try again."),
-			);
+			toast.error(copy.addExerciseFailed, errorMessage(error, copy.tryAgain));
 		}
 	}
 
@@ -152,12 +151,15 @@ function ActiveSessionPage() {
 		);
 		if (
 			!(await confirm({
-				title: sets.length === 0 ? "End this session?" : "Finish this session?",
+				title:
+					sets.length === 0
+						? copy.finishConfirm.titleEmpty
+						: copy.finishConfirm.title,
 				description: unfinished
-					? "Unfinished targets will not be logged. Only saved performance is counted."
-					: "Only saved performance is counted.",
-				confirmLabel: "Finish",
-				cancelLabel: "Keep going",
+					? copy.finishConfirm.descriptionUnfinished
+					: copy.finishConfirm.description,
+				confirmLabel: copy.finishConfirm.confirm,
+				cancelLabel: copy.finishConfirm.keepGoing,
 			}))
 		)
 			return;
@@ -170,20 +172,17 @@ function ActiveSessionPage() {
 				await handleCancel();
 				return;
 			}
-			toast.error(
-				"Couldn't finish workout",
-				errorMessage(err, "Please try again."),
-			);
+			toast.error(copy.finishFailed, errorMessage(err, copy.tryAgain));
 		}
 	}
 
 	async function handleCancel() {
 		if (writePending.current) return;
 		const ok = await confirm({
-			title: "Cancel this workout?",
-			description: "All logged sets will be kept.",
-			confirmLabel: "Cancel workout",
-			cancelLabel: "Keep going",
+			title: copy.cancelConfirm.title,
+			description: copy.cancelConfirm.description,
+			confirmLabel: copy.cancelConfirm.confirm,
+			cancelLabel: copy.finishConfirm.keepGoing,
 			destructive: true,
 		});
 		if (!ok) return;
@@ -192,18 +191,15 @@ function ActiveSessionPage() {
 				cancelSession({ id: sessionId as Id<"workoutSessions"> }),
 			);
 		} catch (err) {
-			toast.error(
-				"Couldn't cancel workout",
-				errorMessage(err, "Please try again."),
-			);
+			toast.error(copy.cancelFailed, errorMessage(err, copy.tryAgain));
 		}
 	}
 
 	if (session === undefined) {
-		return <div className="p-6 text-text-muted text-sm">Loading…</div>;
+		return <div className="p-6 text-text-muted text-sm">{copy.loading}</div>;
 	}
 	if (session === null) {
-		return <div className="p-6 text-danger text-sm">Session not found.</div>;
+		return <div className="p-6 text-danger text-sm">{copy.notFound}</div>;
 	}
 
 	if (session.status !== "active") {
@@ -218,29 +214,34 @@ function ActiveSessionPage() {
 				<div className="mb-6">
 					<h1 className="text-xl font-bold text-text">
 						{session.name ??
-							`Session ${format(new Date(session.startTime), "MMM d")}`}
+							fmt(copy.untitled, {
+								date: formatShortDate(locale, session.startTime),
+							})}
 					</h1>
 					<p className="text-xs text-text-muted mt-1">
-						Started {format(new Date(session.startTime), "h:mm a · MMM d")}
+						{fmt(copy.started, {
+							time: formatTime(locale, session.startTime),
+							date: formatShortDate(locale, session.startTime),
+						})}
 					</p>
 					<div className="flex items-center gap-2 mt-4">
 						<button
 							type="button"
 							onClick={() => void handleFinish()}
 							disabled={busy}
-							className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-accent-fill text-on-accent text-sm font-bold hover:bg-accent-pressed transition-colors"
+							className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-accent-fill text-on-accent text-sm font-bold hover:bg-accent-pressed transition-colors disabled:bg-disabled-fill disabled:text-on-disabled"
 						>
 							<CheckCircle size={15} />
-							Finish Workout
+							{copy.finish}
 						</button>
 						<button
 							type="button"
 							onClick={() => void handleCancel()}
 							disabled={busy}
-							className="flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-border text-text-muted text-sm hover:text-danger hover:border-danger/30 transition-colors"
+							className="flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-border text-text-muted text-sm hover:text-danger hover:border-danger/30 transition-colors disabled:text-on-disabled"
 						>
 							<XCircle size={15} />
-							Cancel
+							{copy.cancel}
 						</button>
 					</div>
 				</div>
@@ -289,14 +290,14 @@ function ActiveSessionPage() {
 				<button
 					type="button"
 					onClick={() => setShowAddExercise(true)}
-					className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-border text-text-muted text-sm hover:border-accent-ink/40 hover:text-accent-ink transition-colors"
+					className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-border text-text-muted text-sm hover:border-accent-ink/40 hover:text-accent-ink transition-colors"
 				>
 					<Plus size={16} />
-					Add Exercise
+					{copy.addExercise}
 				</button>
 
 				<Modal open={showAddExercise} onOpenChange={setShowAddExercise}>
-					<ModalHeader title="Add Exercise" />
+					<ModalHeader title={copy.addExercise} />
 					<ExercisePicker
 						autoFocus
 						onSelect={(exercise) => void handleExerciseSelect(exercise._id)}
@@ -317,9 +318,7 @@ function ActiveSessionPage() {
 										}),
 									))
 								)
-									throw new Error(
-										"Another session change is still saving. Please try again.",
-									);
+									throw new Error(copy.hostedBusy);
 							}}
 						/>
 					</div>

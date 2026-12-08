@@ -1,8 +1,22 @@
 import type { Doc } from "@convex/_generated/dataModel";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	render as renderWithoutLocale,
+	screen,
+} from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { LocaleProvider } from "#/lib/i18n";
 import { SetCard } from "./SetCard";
 import { SetRow } from "./SetRow";
+
+function render(ui: ReactElement) {
+	return renderWithoutLocale(ui, {
+		wrapper: ({ children }) => (
+			<LocaleProvider initialLocale="en">{children}</LocaleProvider>
+		),
+	});
+}
 
 afterEach(cleanup);
 
@@ -29,13 +43,13 @@ function renderRow(value: Doc<"sets">) {
 it("shows a set's note in its type cell", () => {
 	renderRow({ ...set, notes: "Narrow grip" });
 	const note = screen.getByText("Narrow grip");
-	expect(note.closest("td")?.textContent).toBe("workingNarrow grip");
+	expect(note.closest("td")?.textContent).toBe("WorkingNarrow grip");
 });
 
 it("adds nothing to the row of a set without a note", () => {
 	renderRow(set);
-	expect(screen.getByText("working").closest("td")?.textContent).toBe(
-		"working",
+	expect(screen.getByText("Working").closest("td")?.textContent).toBe(
+		"Working",
 	);
 });
 

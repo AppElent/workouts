@@ -96,7 +96,7 @@ export function LogWodResultForm({ wodId, type, sessionId, onLogged }: Props) {
 			<button
 				type="submit"
 				disabled={saving}
-				className="w-full h-11 rounded-full bg-accent-fill text-on-accent text-sm font-bold disabled:opacity-40 hover:bg-accent-pressed transition-colors"
+				className="w-full h-11 rounded-full bg-accent-fill text-on-accent text-sm font-bold disabled:bg-disabled-fill disabled:text-on-disabled hover:bg-accent-pressed transition-colors"
 			>
 				{t.logResult.submit}
 			</button>

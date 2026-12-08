@@ -102,6 +102,6 @@ describe("paused state", () => {
 it("leaves Host Workout out of the nav", async () => {
 	auth.isSignedIn = true;
 	await visit(NavLabels);
-	expect(screen.getByText("WODs")).toBeTruthy();
+	expect(screen.getByText("Train")).toBeTruthy();
 	expect(screen.queryByText("Host Workout")).toBeNull();
 });

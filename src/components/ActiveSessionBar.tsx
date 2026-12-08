@@ -26,7 +26,7 @@ export function ActiveSessionBar() {
 	const label = activeSession.name ?? shell.activeSession.fallbackName;
 
 	return (
-		<div className="fixed bottom-16 sm:bottom-0 left-0 right-0 z-40 flex items-center justify-between gap-4 px-4 py-3 bg-surface border-t border-accent-ink/30">
+		<div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-40 flex items-center justify-between gap-4 px-4 py-3 bg-surface border-t border-accent-ink/30">
 			<div className="flex items-center gap-3 min-w-0">
 				<div className="flex-shrink-0 w-8 h-8 rounded-full bg-accent-dim flex items-center justify-center">
 					<Dumbbell size={14} className="text-accent-ink" />

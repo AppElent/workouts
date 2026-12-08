@@ -1,9 +1,11 @@
 import { api } from "@convex/_generated/api";
-import { deviceUtcOffsetMinutes } from "@foundry/core";
+import {
+	deviceUtcOffsetMinutes,
+	type StrengthReferenceSource,
+} from "@foundry/core";
 import type { ExerciseId } from "@foundry/core/exercises";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { format } from "date-fns";
 import { useState } from "react";
 import {
 	Bar,
@@ -18,6 +20,8 @@ import {
 } from "recharts";
 import { BodyMetricsPanel } from "#/components/progress/BodyMetricsPanel";
 import { useExercises } from "#/lib/exercises";
+import { fmt, useI18n, useMessages } from "#/lib/i18n";
+import { formatShortDate } from "#/lib/i18n/format";
 import { cn } from "#/lib/utils";
 
 export const Route = createFileRoute("/_app/_authed/progress/")({
@@ -30,30 +34,31 @@ function ProgressPage() {
 	const exercises = useExercises();
 	const [selectedId, setSelectedId] = useState<ExerciseId | "">("");
 	const [tab, setTab] = useState<ProgressTab>("exercises");
+	const { progress: t } = useMessages();
 
 	const tabs: { id: ProgressTab; label: string }[] = [
-		{ id: "exercises", label: "Exercises" },
-		{ id: "body", label: "Body" },
+		{ id: "exercises", label: t.tabs.exercises },
+		{ id: "body", label: t.tabs.body },
 	];
 
 	return (
 		<div className="p-4 sm:p-6 max-w-4xl mx-auto">
-			<h1 className="text-2xl font-bold text-text mb-4">Progress</h1>
+			<h1 className="text-2xl font-bold text-text mb-4">{t.title}</h1>
 
 			<div className="flex border-b border-border mb-6">
-				{tabs.map((t) => (
+				{tabs.map((tabItem) => (
 					<button
-						key={t.id}
+						key={tabItem.id}
 						type="button"
-						onClick={() => setTab(t.id)}
+						onClick={() => setTab(tabItem.id)}
 						className={cn(
 							"flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-semibold transition-colors",
-							tab === t.id
+							tab === tabItem.id
 								? "text-accent-ink border-b-2 border-accent-ink"
 								: "text-text-muted hover:text-text",
 						)}
 					>
-						{t.label}
+						{tabItem.label}
 					</button>
 				))}
 			</div>
@@ -62,11 +67,12 @@ function ProgressPage() {
 				<>
 					<div className="mb-6">
 						<select
+							aria-label={t.selectExerciseLabel}
 							value={selectedId}
 							onChange={(e) => setSelectedId(e.target.value as ExerciseId)}
 							className="h-10 rounded-lg border border-border bg-surface px-3 text-sm text-text min-w-[240px] w-full sm:w-auto focus:outline-none focus:ring-1 focus:ring-accent-ink"
 						>
-							<option value="">Select an exercise…</option>
+							<option value="">{t.selectExercise}</option>
 							{exercises.map((ex) => (
 								<option key={ex._id} value={ex._id}>
 									{ex.name}
@@ -79,9 +85,7 @@ function ProgressPage() {
 						<ExerciseCharts exerciseId={selectedId as ExerciseId} />
 					) : (
 						<div className="rounded-xl bg-surface border border-border p-10 text-center">
-							<p className="text-text-muted text-sm">
-								Select an exercise to view your progress charts.
-							</p>
+							<p className="text-text-muted text-sm">{t.selectHint}</p>
 						</div>
 					)}
 				</>
@@ -93,6 +97,8 @@ function ProgressPage() {
 }
 
 function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
+	const { locale, messages } = useI18n();
+	const t = messages.progress;
 	const ormRecords =
 		useQuery(api.oneRepMaxes.listForExercise, { exerciseId }) ?? [];
 	const volumeData =
@@ -104,7 +110,7 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 	const ormChartData = [...ormRecords]
 		.sort((a, b) => a.date - b.date)
 		.map((r) => ({
-			date: format(new Date(r.date), "MMM d"),
+			date: formatShortDate(locale, r.date),
 			value: r.value,
 			source: r.source,
 		}));
@@ -122,10 +128,8 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 	return (
 		<div className="flex flex-col gap-6">
 			<div className="rounded-xl bg-surface border border-border p-5">
-				<h2 className="text-sm font-semibold text-text mb-1">1RM Over Time</h2>
-				<p className="text-xs text-text-muted mb-4">
-					Actual + estimated (Epley) records
-				</p>
+				<h2 className="text-sm font-semibold text-text mb-1">{t.orm.title}</h2>
+				<p className="text-xs text-text-muted mb-4">{t.orm.note}</p>
 				{ormChartData.length > 0 ? (
 					<ResponsiveContainer width="100%" height={240}>
 						<LineChart data={ormChartData}>
@@ -149,10 +153,13 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 									((
 										value: number | undefined,
 										_: string,
-										entry: { payload: { source: string } },
+										entry: { payload: { source: StrengthReferenceSource } },
 									) => [
-										`${value ?? ""} kg (${entry.payload.source})`,
-										"1RM",
+										fmt(t.orm.tooltip, {
+											value: value ?? "",
+											source: t.orm.source[entry.payload.source],
+										}),
+										t.orm.series,
 										// biome-ignore lint/suspicious/noExplicitAny: Recharts formatter type mismatch
 									]) as any
 								}
@@ -169,16 +176,16 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 					</ResponsiveContainer>
 				) : (
 					<p className="text-sm text-text-muted py-8 text-center">
-						No 1RM data yet. Log some sets!
+						{t.orm.empty}
 					</p>
 				)}
 			</div>
 
 			<div className="rounded-xl bg-surface border border-border p-5">
-				<h2 className="text-sm font-semibold text-text mb-1">Weekly Volume</h2>
-				<p className="text-xs text-text-muted mb-4">
-					Kg lifted per week (weight × reps), warm-ups excluded
-				</p>
+				<h2 className="text-sm font-semibold text-text mb-1">
+					{t.volume.title}
+				</h2>
+				<p className="text-xs text-text-muted mb-4">{t.volume.note}</p>
 				{volumeData.length > 0 ? (
 					<ResponsiveContainer width="100%" height={200}>
 						<BarChart data={volumeData}>
@@ -200,8 +207,8 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 								{...tooltipStyle}
 								formatter={
 									((value: number | undefined) => [
-										`${value ?? ""} kg`,
-										"Volume",
+										fmt(t.volume.tooltip, { value: value ?? "" }),
+										t.volume.series,
 										// biome-ignore lint/suspicious/noExplicitAny: Recharts formatter type mismatch
 									]) as any
 								}
@@ -216,7 +223,7 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 					</ResponsiveContainer>
 				) : (
 					<p className="text-sm text-text-muted py-8 text-center">
-						No volume data yet.
+						{t.volume.empty}
 					</p>
 				)}
 			</div>

@@ -1,5 +1,6 @@
 import type { Doc } from "@convex/_generated/dataModel";
 import { Pencil } from "lucide-react";
+import { fmt, useMessages } from "#/lib/i18n";
 import { setCount, setReference } from "#/lib/load";
 
 interface Props {
@@ -10,14 +11,16 @@ interface Props {
 }
 
 export function SetRow({ set, timed, onEdit }: Props) {
+	const { session, exercise } = useMessages();
+	const history = exercise.history;
 	const orm = setReference(set);
 
 	return (
 		<tr className="border-b border-border last:border-0 text-sm">
 			<td className="py-2 pl-2 pr-3 text-text-muted w-8">{set.setNumber}</td>
 			<td className="py-2 pr-3 w-24">
-				<span className="text-xs capitalize text-text-muted">
-					{set.setType}
+				<span className="text-xs text-text-muted">
+					{history.setType[set.setType]}
 				</span>
 				{set.notes ? (
 					<p className="text-xs text-text-muted whitespace-pre-wrap break-words">
@@ -32,7 +35,7 @@ export function SetRow({ set, timed, onEdit }: Props) {
 						<span className="text-xs text-text-muted ml-0.5">{set.unit}</span>
 					</>
 				) : (
-					<span className="text-text-muted">BW</span>
+					<span className="text-text-muted">{history.bodyweight}</span>
 				)}
 			</td>
 			<td className="py-2 pr-3 w-16">
@@ -44,7 +47,7 @@ export function SetRow({ set, timed, onEdit }: Props) {
 			<td className="py-2 pr-3 w-24">
 				<span className="text-xs text-text-muted">
 					{orm
-						? `${orm.value} ${orm.kind === "calculated" ? "est." : "actual"}`
+						? `${orm.value} ${orm.kind === "calculated" ? history.estimated : session.set.actual}`
 						: "—"}
 				</span>
 			</td>
@@ -53,7 +56,7 @@ export function SetRow({ set, timed, onEdit }: Props) {
 					type="button"
 					onClick={() => onEdit(set)}
 					className="p-1.5 text-text-muted hover:text-accent-ink transition-colors"
-					aria-label={`Edit set ${set.setNumber}`}
+					aria-label={fmt(session.set.edit, { number: set.setNumber })}
 				>
 					<Pencil size={13} />
 				</button>

@@ -200,7 +200,7 @@ function ExercisesPage() {
 				<button
 					type="button"
 					onClick={() => setModalOpen(true)}
-					className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-30 w-[52px] h-[52px] rounded-full bg-accent-fill text-on-accent flex items-center justify-center shadow-lg hover:bg-accent-pressed transition-colors"
+					className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-30 w-[52px] h-[52px] rounded-full bg-accent-fill text-on-accent flex items-center justify-center shadow-lg hover:bg-accent-pressed transition-colors"
 					aria-label={t.form.addTitle}
 				>
 					<Plus size={24} strokeWidth={2.5} />

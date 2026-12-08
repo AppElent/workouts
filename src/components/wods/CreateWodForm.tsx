@@ -26,6 +26,7 @@ function newMovement(): MovementDraft {
 export function CreateWodForm() {
 	const createWod = useMutation(api.wods.create);
 	const wodCopy = useMessages().wods;
+	const t = wodCopy.create;
 	const toast = useToast();
 	const errorMessage = useConvexErrorMessage();
 	const [saving, setSaving] = useState(false);
@@ -71,10 +72,7 @@ export function CreateWodForm() {
 				movements: cleanMovements,
 			});
 		} catch (error) {
-			toast.error(
-				"Couldn't save WOD",
-				errorMessage(error, "Your input is kept. Please try again."),
-			);
+			toast.error(t.failed, errorMessage(error, t.failedHint));
 			return;
 		} finally {
 			setSaving(false);
@@ -96,11 +94,12 @@ export function CreateWodForm() {
 			onSubmit={(e) => void handleSubmit(e)}
 			className="rounded-xl bg-surface border border-border p-5 flex flex-col gap-4"
 		>
-			<h2 className="text-sm font-semibold text-text">Create WOD</h2>
+			<h2 className="text-sm font-semibold text-text">{t.title}</h2>
 
 			<input
 				type="text"
-				placeholder="WOD name (e.g. Monday Metcon)"
+				placeholder={t.name}
+				aria-label={t.name}
 				value={name}
 				onChange={(e) => setName(e.target.value)}
 				className={inputCls}
@@ -128,7 +127,8 @@ export function CreateWodForm() {
 			<div className="flex gap-2">
 				<input
 					type="text"
-					placeholder="Rep scheme (e.g. 21-15-9)"
+					placeholder={t.repScheme}
+					aria-label={t.repScheme}
 					value={repScheme}
 					onChange={(e) => setRepScheme(e.target.value)}
 					className={`${inputCls} flex-1`}
@@ -146,7 +146,8 @@ export function CreateWodForm() {
 			</div>
 
 			<textarea
-				placeholder="Description / notes (optional)"
+				placeholder={t.description}
+				aria-label={t.description}
 				value={description}
 				onChange={(e) => setDescription(e.target.value)}
 				rows={2}
@@ -158,21 +159,24 @@ export function CreateWodForm() {
 					<div key={m.id} className="flex gap-2 items-center">
 						<input
 							type="text"
-							placeholder="Movement"
+							placeholder={t.movement}
+							aria-label={t.movement}
 							value={m.name}
 							onChange={(e) => updateMovement(m.id, { name: e.target.value })}
 							className={`${inputCls} flex-1`}
 						/>
 						<input
 							type="number"
-							placeholder="Reps"
+							placeholder={t.reps}
+							aria-label={t.reps}
 							value={m.reps}
 							onChange={(e) => updateMovement(m.id, { reps: e.target.value })}
 							className={`${inputCls} w-20`}
 						/>
 						<input
 							type="number"
-							placeholder="kg"
+							placeholder={t.weight}
+							aria-label={t.weight}
 							value={m.weight}
 							onChange={(e) => updateMovement(m.id, { weight: e.target.value })}
 							className={`${inputCls} w-20`}
@@ -181,7 +185,7 @@ export function CreateWodForm() {
 							type="button"
 							onClick={() => removeMovement(m.id)}
 							className="p-1 text-text-muted hover:text-danger transition-colors"
-							aria-label="Remove movement"
+							aria-label={t.removeMovement}
 						>
 							<X size={14} />
 						</button>
@@ -190,10 +194,10 @@ export function CreateWodForm() {
 				<button
 					type="button"
 					onClick={addMovement}
-					className="flex items-center gap-2 text-sm text-accent-ink hover:underline self-start"
+					className="flex items-center gap-2 text-sm text-accent-ink hover:underline focus-visible:underline self-start"
 				>
 					<Plus size={14} />
-					Add Movement
+					{t.addMovement}
 				</button>
 			</div>
 
@@ -201,9 +205,9 @@ export function CreateWodForm() {
 				<button
 					type="submit"
 					disabled={saving || !name.trim()}
-					className="px-5 py-2 rounded-full bg-accent-fill text-on-accent text-sm font-bold disabled:opacity-40 hover:bg-accent-pressed transition-colors"
+					className="px-5 py-2 rounded-full bg-accent-fill text-on-accent text-sm font-bold disabled:bg-disabled-fill disabled:text-on-disabled hover:bg-accent-pressed transition-colors"
 				>
-					Save WOD
+					{t.submit}
 				</button>
 			</div>
 		</form>

@@ -10,6 +10,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { fmt, useMessages } from "#/lib/i18n";
 
 const STORAGE_KEY = "restTimer.defaultSeconds";
 const PRESETS = [60, 90, 120, 180] as const;
@@ -69,6 +70,7 @@ function playChime() {
 }
 
 export function RestTimerProvider({ children }: { children: ReactNode }) {
+	const copy = useMessages().session.rest;
 	const [defaultSeconds, setDefaultSecondsState] = useState(loadDefault);
 	const [duration, setDuration] = useState(0);
 	const [remaining, setRemaining] = useState(0);
@@ -154,7 +156,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 		<RestTimerContext.Provider value={value}>
 			{children}
 			{active && (
-				<div className="fixed inset-x-0 bottom-16 sm:bottom-4 z-50 px-3 sm:px-0 pointer-events-none">
+				<div className="fixed inset-x-0 bottom-16 md:bottom-4 z-50 px-3 md:px-0 pointer-events-none">
 					<div className="pointer-events-auto mx-auto max-w-md rounded-2xl border border-border bg-surface-2 shadow-overlay overflow-hidden">
 						<div className="h-1 w-full bg-border">
 							<div
@@ -169,9 +171,9 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 									type="button"
 									onClick={() => setShowPresets((s) => !s)}
 									className="text-xl font-bold tabular-nums text-text tracking-tight"
-									aria-label="Rest remaining — tap to change default"
+									aria-label={copy.remaining}
 								>
-									{finished ? "Rest done" : formatClock(remaining)}
+									{finished ? copy.done : formatClock(remaining)}
 								</button>
 							</div>
 
@@ -195,9 +197,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 										<button
 											type="button"
 											onClick={togglePause}
-											aria-label={
-												running ? "Pause rest timer" : "Resume rest timer"
-											}
+											aria-label={running ? copy.pause : copy.resume}
 											className="h-9 w-9 flex items-center justify-center rounded-lg bg-surface border border-border text-text active:scale-95 transition"
 										>
 											{running ? <Pause size={15} /> : <Play size={15} />}
@@ -208,7 +208,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 									<button
 										type="button"
 										onClick={() => start(duration)}
-										aria-label="Restart rest timer"
+										aria-label={copy.restart}
 										className="h-9 w-9 flex items-center justify-center rounded-lg bg-surface border border-border text-text active:scale-95 transition"
 									>
 										<RotateCcw size={15} />
@@ -217,7 +217,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 								<button
 									type="button"
 									onClick={dismiss}
-									aria-label="Dismiss rest timer"
+									aria-label={copy.dismiss}
 									className="h-9 w-9 flex items-center justify-center rounded-lg bg-accent-fill text-on-accent active:scale-95 transition"
 								>
 									<X size={16} />
@@ -228,7 +228,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 						{showPresets && (
 							<div className="flex items-center gap-1.5 px-2.5 pb-2.5">
 								<span className="text-micro uppercase tracking-wide text-text-muted mr-1">
-									Default
+									{copy.default}
 								</span>
 								{PRESETS.map((p) => (
 									<button
@@ -245,7 +245,9 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 												: "bg-surface text-text-muted border border-border hover:text-text"
 										}`}
 									>
-										{p < 120 ? `${p}s` : `${p / 60}m`}
+										{p < 120
+											? fmt(copy.seconds, { count: p })
+											: fmt(copy.minutes, { count: p / 60 })}
 									</button>
 								))}
 							</div>
