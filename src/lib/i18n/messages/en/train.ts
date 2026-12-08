@@ -46,8 +46,8 @@ export const train = {
 		errorBody: "Check your connection and try again.",
 		retry: "Try again",
 		end: {
-			one: "This is your first session. {count} in total.",
-			other: "This is your first session. {count} in total.",
+			one: "That's everything: {count} session.",
+			other: "That's everything: {count} sessions.",
 		},
 		date: "Date",
 		duration: "Duration",

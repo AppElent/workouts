@@ -49,8 +49,8 @@ export const train: typeof trainEn = {
 		errorBody: "Controleer je verbinding en probeer het opnieuw.",
 		retry: "Opnieuw proberen",
 		end: {
-			one: "Dit is je eerste training. {count} in totaal.",
-			other: "Dit is je eerste training. {count} in totaal.",
+			one: "Dat was alles: {count} training.",
+			other: "Dat was alles: {count} trainingen.",
 		},
 		date: "Datum",
 		duration: "Duur",
