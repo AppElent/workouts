@@ -189,7 +189,12 @@ describe("week overview", () => {
 });
 
 describe("week overview at 320 pt and accessibility text (APP-1228)", () => {
+	const originalWindow = ReactNative.Dimensions.get("window");
 	beforeEach(() => {
+		// `useWindowDimensions` reads Dimensions, so set it as well as the spy.
+		ReactNative.Dimensions.set({
+			window: { width: 320, height: 640, scale: 3, fontScale: 2 },
+		});
 		mockConnection.mockReturnValue({
 			isWebSocketConnected: true,
 		} as ReturnType<typeof useConvexConnectionState>);
@@ -197,7 +202,10 @@ describe("week overview at 320 pt and accessibility text (APP-1228)", () => {
 			.spyOn(ReactNative, "useWindowDimensions")
 			.mockReturnValue({ width: 320, height: 640, scale: 3, fontScale: 2 });
 	});
-	afterEach(() => jest.restoreAllMocks());
+	afterEach(() => {
+		jest.restoreAllMocks();
+		ReactNative.Dimensions.set({ window: originalWindow });
+	});
 
 	it("keeps the empty week's text off the card's edges", async () => {
 		serveWeek(dates.map((date) => reviewDay(date, null)));

@@ -67,6 +67,8 @@ export type PreviousWeekSummary = {
 	readonly averages: readonly {
 		readonly nutrient: (typeof PREVIOUS_WEEK_NUTRIENTS)[number];
 		readonly value: number;
+		/** Includes estimates: shown with "~". */
+		readonly qualified: boolean;
 	}[];
 };
 
@@ -83,7 +85,9 @@ export function previousWeekSummary(
 			.length,
 		averages: PREVIOUS_WEEK_NUTRIENTS.flatMap((nutrient) => {
 			const average = weekAverage(days, nutrient, today);
-			return average ? [{ nutrient, value: average.value }] : [];
+			return average
+				? [{ nutrient, value: average.value, qualified: average.qualified }]
+				: [];
 		}),
 	};
 }

@@ -74,7 +74,7 @@ const CURVE_REPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const CAN_LIFT_REPS = [1, 3, 5, 8, 10];
 const formatKg = (value: number, locale: string, digits = 1) =>
 	value.toLocaleString(locale, { maximumFractionDigits: digits });
-/** "▲ 320 kg more", "▼ 1.2 t less" or "= same": the delta rule (APP-1219). */
+/** "▲ 320 kg vs prev. 4 wk", "▼ 1.2 t vs prev. 4 wk" or "= prev. 4 wk": the delta rule (APP-1219). */
 function volumeChangeText(
 	change: Change | null,
 	copy: ReturnType<typeof useI18n>["t"]["exercises"]["detail"],
@@ -520,11 +520,14 @@ function Tile({
 	value,
 	unit,
 	caption,
+	captionTone,
 }: {
 	label: string;
 	value: string;
 	unit?: string;
 	caption?: string;
+	/** A delta reads in `text`, a plain caption in `textMuted` (APP-1219). */
+	captionTone?: "delta";
 }) {
 	const colors = useTokens();
 	const styles = useThemedStyles(createStyles);
@@ -557,7 +560,11 @@ function Tile({
 				<AppText
 					variant="caption"
 					numberOfLines={1}
-					style={{ color: colors.textMuted }}
+					adjustsFontSizeToFit
+					minimumFontScale={0.8}
+					style={{
+						color: captionTone === "delta" ? colors.text : colors.textMuted,
+					}}
 				>
 					{caption}
 				</AppText>
@@ -713,6 +720,7 @@ function OverviewInsight({
 							}
 							unit={volume >= 1000 ? "t" : "kg"}
 							caption={volumeChangeText(insight.volumeChange, copy, locale)}
+							captionTone="delta"
 						/>
 					)}
 					<Tile

@@ -64,6 +64,7 @@ export function DiarySummary({
 	const ring = ringState(
 		energy,
 		total,
+		target,
 		energy ? outcome(colors, { t, locale }, energy, total).label : null,
 	);
 	const exceeded = groups.filter(
@@ -92,7 +93,12 @@ export function DiarySummary({
 					name: t.nutrition.nutrients.energy,
 					amount: formatNutrientTotal("energy", total, locale),
 					goal: kcal(target),
-					status: ringText,
+					status:
+						ring.kind === "over"
+							? fmt(copy.overSpoken, { amount: kcal(ring.amount) })
+							: ring.kind === "empty"
+								? copy.nothingYetSpoken
+								: ringText,
 				});
 
 	return (
@@ -152,7 +158,11 @@ export function DiarySummary({
 											r={RADIUS}
 											fill="none"
 											stroke={
-												total?.incomplete ? colors.textMuted : colors.accent
+												total?.incomplete
+													? colors.textMuted
+													: ring.kind === "over"
+														? colors.warn
+														: colors.accent
 											}
 											strokeWidth={STROKE}
 											strokeLinecap="round"
@@ -264,6 +274,7 @@ export function DiarySummary({
 function ringState(
 	energy: GoalBounds | undefined,
 	total: NutrientTotal | undefined,
+	target: number | undefined,
 	statusLabel: string | null,
 ): RingState {
 	if (!energy) return { kind: "noGoal" };
@@ -273,9 +284,11 @@ function ringState(
 	if (evaluation.status === "exceeded")
 		return { kind: "over", amount: evaluation.over ?? 0 };
 	if (evaluation.status === "incomplete") return { kind: "incomplete" };
-	if (!evaluation.approximate) {
-		const left = evaluation.toMaximum ?? evaluation.toMinimum;
-		if (left) return { kind: "left", amount: left };
+	// What is left counts toward the goal the ring shows (max, else min), so
+	// "1,000 / 2,200" with a 1,800–2,200 range reads "1,200 kcal left".
+	if (!evaluation.approximate && target !== undefined) {
+		const left = target - (total?.amount ?? 0);
+		if (left > 0) return { kind: "left", amount: left };
 	}
 	return { kind: "status", label: statusLabel ?? "" };
 }
@@ -297,18 +310,26 @@ function MacroRow({
 	const target = group?.max ?? group?.min;
 	const amount = total?.amount ?? 0;
 	const over = group?.max !== undefined && amount > group.max;
+	const overBy =
+		over && group?.max !== undefined
+			? formatNutrientAmount(nutrient, amount - group.max, locale)
+			: null;
 	const value = formatNutrientTotal(nutrient, total, locale);
+	const spoken =
+		target !== undefined
+			? fmt(copy.macroOf, {
+					name,
+					amount: value,
+					target: formatNutrientAmount(nutrient, target, locale),
+				})
+			: fmt(copy.macroValue, { name, amount: value });
 	return (
 		<View
 			accessible
 			accessibilityLabel={
-				target !== undefined
-					? fmt(copy.macroOf, {
-							name,
-							amount: value,
-							target: formatNutrientAmount(nutrient, target, locale),
-						})
-					: `${name}: ${value} g`
+				overBy
+					? `${spoken}, ${fmt(copy.macroOverSpoken, { amount: overBy })}`
+					: spoken
 			}
 			style={{ gap: 4 }}
 		>
@@ -323,6 +344,11 @@ function MacroRow({
 			>
 				<AppText variant="label" style={{ color: colors.textMuted }}>
 					{nutrient === "carbs" ? copy.carbsShort : name}
+					{overBy ? (
+						<AppText variant="label" style={{ color: colors.warn }}>
+							{`  ${fmt(copy.macroOver, { amount: overBy })}`}
+						</AppText>
+					) : null}
 				</AppText>
 				<AppText
 					variant="body"

@@ -54,6 +54,11 @@ export const diaryEn = {
 		ringOf: "{name}: {amount} of {goal} kcal, {status}",
 		ringNoGoal: "{name}: {amount} kcal. No calorie goal set.",
 		macroOf: "{name}: {amount} of {target} g",
+		macroValue: "{name}: {amount} g",
+		macroOver: "▲ {amount} g",
+		macroOverSpoken: "{amount} g over target",
+		overSpoken: "{amount} kcal over your goal",
+		nothingYetSpoken: "nothing logged yet",
 	},
 };
 
@@ -115,5 +120,10 @@ export const diaryNl: typeof diaryEn = {
 		ringOf: "{name}: {amount} van {goal} kcal, {status}",
 		ringNoGoal: "{name}: {amount} kcal. Geen calorie-doel ingesteld.",
 		macroOf: "{name}: {amount} van {target} g",
+		macroValue: "{name}: {amount} g",
+		macroOver: "▲ {amount} g",
+		macroOverSpoken: "{amount} g boven doel",
+		overSpoken: "{amount} kcal boven je doel",
+		nothingYetSpoken: "nog niets gelogd",
 	},
 };

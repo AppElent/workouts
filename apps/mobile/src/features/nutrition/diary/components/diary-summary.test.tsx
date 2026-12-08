@@ -91,22 +91,61 @@ describe("the macro layout (APP-1219)", () => {
 
 		expect(screen.getByText("▲ 120 over goal")).toBeTruthy();
 		expect(screen.getByText("2 over target")).toBeTruthy();
+		// VoiceOver hears words, not the triangle.
+		expect(
+			screen.getByLabelText(
+				"Energy: 2,420 of 2,300 kcal, 120 kcal over your goal",
+			),
+		).toBeTruthy();
+		// A macro over its target says so in words, not colour alone.
+		expect(screen.getByText(/▲ 13 g/)).toBeTruthy();
+		expect(
+			screen.getByLabelText("Fat: 83 of 70 g, 13 g over target"),
+		).toBeTruthy();
+	});
+
+	it("counts what is left toward the goal the ring shows, for a range", async () => {
+		await renderSummary({ energy: 1000 }, [
+			{ nutrient: "energy", direction: "min", target: 1800 },
+			{ nutrient: "energy", direction: "max", target: 2200 },
+		] as NutrientGoal[]);
+
+		expect(screen.getByText("1,200 kcal left")).toBeTruthy();
+		expect(
+			screen.getByLabelText("Energy: 1,000 of 2,200 kcal, 1,200 kcal left"),
+		).toBeTruthy();
 	});
 
 	it("says nothing is logged yet on an empty day", async () => {
 		await renderSummary({});
 
 		expect(screen.getByText("Nothing logged yet")).toBeTruthy();
+		expect(
+			screen.getByLabelText("Energy: 0 of 2,300 kcal, nothing logged yet"),
+		).toBeTruthy();
 	});
 });
 
 describe("the macro layout at 320 pt and large text", () => {
-	afterEach(() => jest.restoreAllMocks());
+	const originalWindow = ReactNative.Dimensions.get("window");
+	afterEach(() => ReactNative.Dimensions.set({ window: originalWindow }));
+
+	it("keeps the ring beside the macros at default text size", async () => {
+		ReactNative.Dimensions.set({
+			window: { width: 320, height: 640, scale: 3, fontScale: 1 },
+		});
+		await renderSummary({ energy: 1460, protein: 92 });
+
+		const row = screen.getByTestId("diary-kcal-ring").parent?.parent;
+		expect(ReactNative.StyleSheet.flatten(row?.props.style)).toMatchObject({
+			flexDirection: "row",
+		});
+	});
 
 	it("stacks the ring above the macros", async () => {
-		jest
-			.spyOn(ReactNative, "useWindowDimensions")
-			.mockReturnValue({ width: 320, height: 640, scale: 3, fontScale: 2 });
+		ReactNative.Dimensions.set({
+			window: { width: 320, height: 640, scale: 3, fontScale: 2 },
+		});
 		await renderSummary({ energy: 1460, protein: 92 });
 
 		const ring = screen.getByTestId("diary-kcal-ring");

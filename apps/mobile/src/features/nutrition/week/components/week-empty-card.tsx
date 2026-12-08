@@ -11,7 +11,7 @@ import { metrics, radius, spacing, useTokens } from "../../../../theme";
 import { GhostButton, PrimaryButton } from "../../../../ui/button";
 import { SkeletonBlock } from "../../../../ui/skeleton";
 import { AppText } from "../../../../ui/text";
-import { formatNutrientAmount } from "../../nutrient-amount";
+import { formatNutrientTotal } from "../../nutrient-amount";
 import type { PreviousWeekSummary } from "../weekly-review";
 
 export function WeekEmptyCard({
@@ -86,7 +86,7 @@ export function WeekEmptyCard({
 								accessibilityLabel={`${copy.perDay}: ${previous.averages
 									.map(
 										(average) =>
-											`${t.nutrition.nutrients[average.nutrient]} ${formatNutrientAmount(average.nutrient, average.value, locale, { unit: true })}`,
+											`${t.nutrition.nutrients[average.nutrient]} ${formatNutrientTotal(average.nutrient, asTotal(average), locale, { unit: true })}`,
 									)
 									.join(", ")}`}
 								style={{ gap: spacing.xs }}
@@ -108,9 +108,9 @@ export function WeekEmptyCard({
 													fontVariant: ["tabular-nums"],
 												}}
 											>
-												{formatNutrientAmount(
+												{formatNutrientTotal(
 													average.nutrient,
-													average.value,
+													asTotal(average),
 													locale,
 												)}
 												<AppText variant="caption">
@@ -142,4 +142,13 @@ export function WeekEmptyCard({
 			)}
 		</View>
 	);
+}
+
+/** An average as a total, so it carries the "~" estimate marker. */
+function asTotal(average: { value: number; qualified: boolean }) {
+	return {
+		amount: average.value,
+		incomplete: false,
+		qualified: average.qualified,
+	};
 }

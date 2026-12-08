@@ -40,7 +40,7 @@ it("replaces the loading region with received goals", async () => {
 	expect(screen.queryByLabelText("Loading goals")).toBeNull();
 	expect(screen.queryByText("No calorie goal")).toBeNull();
 	expect(
-		screen.getByLabelText("Energy: 0 of 2,100 kcal, Nothing logged yet"),
+		screen.getByLabelText("Energy: 0 of 2,100 kcal, nothing logged yet"),
 	).toBeTruthy();
 });
 
