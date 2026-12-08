@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Geschiedenis toestanden</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif}
+.t-light{--bg:#f4f5f0;--surface:#fff;--surface-2:#e9ece3;--accent-dim:rgba(70,100,0,.10);--ink:#466400;--fill:#c8f73c;--on-fill:#0a0b09;--text:#1a2015;--muted:#535e49;--faint:#606b57;--border:rgba(26,32,21,.12);--danger:#b42332;--danger-soft:rgba(180,35,50,.09)}
+.t-dark{--bg:#0a0b09;--surface:#141613;--surface-2:#1d201b;--accent-dim:rgba(200,247,60,.13);--ink:#c8f73c;--fill:#c8f73c;--on-fill:#0a0b09;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;--border:rgba(255,255,255,.07);--danger:#ff6b6b;--danger-soft:rgba(255,107,107,.12)}
+a{color:var(--ink);text-decoration:none}
+.sk{background:var(--surface-2);border-radius:6px}
+.mo{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:4px 4px 0}
+.row{display:flex;align-items:center;gap:10px;padding:11px 14px}.row+.row{border-top:1px solid var(--border)}
+.ph{width:320px;height:568px;border-radius:22px;overflow:hidden;background:var(--bg);color:var(--text);display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.mn{flex:1;overflow:hidden;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.bar{height:56px;border-top:1px solid var(--border);background:var(--surface);display:flex;justify-content:space-around;align-items:center;font-size:10px;color:var(--muted)}
+</style>
+</helmet>
+<div style="width:1480px;height:780px;box-sizing:border-box;padding:40px;display:flex;gap:40px;background:#d9dbd4;align-items:flex-start">
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="font-size:13px;font-weight:600;color:#1a2015">Laden · skelet (licht)</div>
+<div class="t-light ph"><div class="mn" aria-busy="true">
+<div style="font-size:13px"><a href="#">Trainen</a> <span style="color:var(--faint)">›</span> <span style="color:var(--muted)">Geschiedenis</span></div>
+<h1 style="margin:0 0 4px;font-size:24px;font-weight:700">Geschiedenis</h1>
+<div class="sk" style="width:120px;height:12px;margin:6px 4px 2px"></div>
+<div style="background:var(--surface);border:1px solid var(--border);border-radius:14px">
+<div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:60%;height:14px"></div><div class="sk" style="width:80%;height:10px"></div></div><div class="sk" style="width:56px;height:14px"></div></div>
+<div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:45%;height:14px"></div><div class="sk" style="width:75%;height:10px"></div></div><div class="sk" style="width:56px;height:14px"></div></div>
+<div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:55%;height:14px"></div><div class="sk" style="width:70%;height:10px"></div></div><div class="sk" style="width:56px;height:14px"></div></div>
+<div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:50%;height:14px"></div><div class="sk" style="width:78%;height:10px"></div></div><div class="sk" style="width:56px;height:14px"></div></div>
+</div>
+</div><div class="bar"><span>Home</span><span style="color:var(--ink);font-weight:600">Trainen</span><span>Oefeningen</span><span>Voortgang</span><span>Profiel</span></div></div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="font-size:13px;font-weight:600;color:#1a2015">Leeg (donker)</div>
+<div class="t-dark ph"><div class="mn">
+<div style="font-size:13px"><a href="#">Trainen</a> <span style="color:var(--faint)">›</span> <span style="color:var(--muted)">Geschiedenis</span></div>
+<h1 style="margin:0 0 4px;font-size:24px;font-weight:700">Geschiedenis</h1>
+<div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="color:var(--muted)" aria-hidden="true"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>
+<h2 style="margin:0;font-size:16px;font-weight:600">Nog geen trainingen</h2>
+<p style="margin:0;font-size:13px;line-height:1.45;color:var(--muted)">Afgeronde krachttrainingen verschijnen hier, de nieuwste bovenaan.</p>
+<a href="#" style="margin-top:6px;display:inline-flex;align-items:center;height:44px;padding:0 20px;border-radius:999px;background:var(--fill);color:var(--on-fill);font-weight:700;font-size:14px">Training starten</a>
+</div>
+</div><div class="bar"><span>Home</span><span style="color:var(--ink);font-weight:600">Trainen</span><span>Oefeningen</span><span>Voortgang</span><span>Profiel</span></div></div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="font-size:13px;font-weight:600;color:#1a2015">Fout · gedeelde fallback (licht)</div>
+<div class="t-light ph"><div class="mn">
+<div style="font-size:13px"><a href="#">Trainen</a> <span style="color:var(--faint)">›</span> <span style="color:var(--muted)">Geschiedenis</span></div>
+<h1 style="margin:0 0 4px;font-size:24px;font-weight:700">Geschiedenis</h1>
+<div role="alert" style="background:var(--danger-soft);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-size:15px;font-weight:600;color:var(--danger)">Geschiedenis laden is mislukt</h2>
+<p style="margin:0;font-size:13px;line-height:1.45;color:var(--text)">Controleer je verbinding en probeer het opnieuw.</p>
+<button type="button" style="align-self:flex-start;height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:600;font-size:14px;font-family:inherit">Opnieuw proberen</button>
+</div>
+</div><div class="bar"><span>Home</span><span style="color:var(--ink);font-weight:600">Trainen</span><span>Oefeningen</span><span>Voortgang</span><span>Profiel</span></div></div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="font-size:13px;font-weight:600;color:#1a2015">Meer laden bezig, dan einde (donker)</div>
+<div class="t-dark ph"><div class="mn">
+<h2 class="mo">Oktober 2026</h2>
+<div style="background:var(--surface);border:1px solid var(--border);border-radius:14px">
+<div class="row"><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">Push A</div><div style="font-size:12px;color:var(--muted)">ma 26 okt · 55 min · 18 sets</div></div><div style="font-size:14px;font-weight:600">7.860 kg</div></div>
+<div class="row"><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">Benen</div><div style="font-size:12px;color:var(--muted)">za 24 okt · 1 u 8 min · 20 sets</div></div><div style="font-size:14px;font-weight:600">12.100 kg</div></div>
+</div>
+<button type="button" disabled aria-busy="true" style="align-self:center;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 22px;border-radius:999px;border:0;background:var(--surface-2);color:var(--faint);font-size:14px;font-weight:600;font-family:inherit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Laden…</button>
+<div style="border-top:1px dashed transparent;height:6px"></div>
+<h2 class="mo">September 2026</h2>
+<div style="background:var(--surface);border:1px solid var(--border);border-radius:14px">
+<div class="row"><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">Training 14 sep</div><div style="font-size:12px;color:var(--muted)">ma 14 sep · 41 min · 12 sets</div></div><div style="font-size:14px;font-weight:600">4.300 kg</div></div>
+</div>
+<p style="margin:2px 0 0;text-align:center;font-size:12px;color:var(--muted)">Dit is je eerste training. 38 in totaal.</p>
+</div><div class="bar"><span>Home</span><span style="color:var(--ink);font-weight:600">Trainen</span><span>Oefeningen</span><span>Voortgang</span><span>Profiel</span></div></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1480,"height":780}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
