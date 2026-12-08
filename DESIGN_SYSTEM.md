@@ -42,6 +42,16 @@ intentionally differs from the web until an explicit design migration.
 ## Both platforms
 
 UI copy, accessible names, validation, and navigation ship in English and Dutch
-through the i18n seam. For screen studies in `designs/` or on a Claude Design
+through the i18n seam.
+
+**Accent rule.** Titles, large titles and navigation bar titles use the text
+token. The accent (lime on native, green on the web) marks only actions, the
+selected state, progress toward a goal, and highlighted data: at most one value
+per card that the screen is about, such as a record or the current period in a
+chart. Plain data values use the text token; a delta is neutral (an arrow, the
+absolute change and words, never colour alone or a percentage). Sport tints are
+not the accent, and warn is for over a limit only. The full rule, with do's and
+don'ts, is in [Foundry's mobile design system](apps/mobile/DESIGN_SYSTEM.md#accent-rule),
+from the approved [cards and charts study](designs/app/cards-charts_final.md). For screen studies in `designs/` or on a Claude Design
 canvas, follow [design studies](docs/runbooks/design-studies.md). The canvas design
 system is the [Foundry Design System artifact](https://claude.ai/artifact/XavwDT8mweqXGUFhzCmkon).
