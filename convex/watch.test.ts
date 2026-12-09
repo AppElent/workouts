@@ -273,6 +273,170 @@ describe("routes", () => {
 		expect(session.exercises[0].step).toBeGreaterThan(0);
 	});
 
+	it("answers home's nutrition as the phone's diary, the week and the routines", async () => {
+		const { t, alice } = setup();
+		const create = (name: string) =>
+			alice.mutation(api.routines.create, {
+				name,
+				exercises: [{ exerciseId: bench, defaultSets: 3, defaultReps: 8 }],
+			});
+		const push = await create("Push A");
+		const legs = await create("Benen");
+		const pull = await create("Pull A");
+		// A range counts toward its maximum, whichever bound is stored first.
+		await alice.mutation(api.nutritionGoals.replace, {
+			effectiveFrom: "2026-12-01",
+			goals: [
+				{ nutrient: "energy", direction: "min", target: 1800 },
+				{ nutrient: "energy", direction: "max", target: 2300 },
+				{ nutrient: "protein", direction: "min", target: 160 },
+			],
+		});
+		const eat = (date: string, energy: number, protein: number) =>
+			alice.mutation(api.nutritionDiary.applyOperation, {
+				operationId: `eat-${date}-${energy}`,
+				expectedSubject: "alice",
+				operation: {
+					kind: "create",
+					entry: {
+						clientEntryId: `entry-${date}-${energy}`,
+						date,
+						meal: "lunch",
+						name: { en: "Meal", nl: "Maaltijd" },
+						serving: { en: "Serving", nl: "Portie" },
+						quantity: 1,
+						amount: 100,
+						baseUnit: "g",
+						nutrients: {
+							energy: { kind: "value", amount: energy },
+							protein: { kind: "value", amount: protein },
+							carbs: { kind: "value", amount: 0 },
+							fat: { kind: "value", amount: 0 },
+							saturatedFat: { kind: "value", amount: 0 },
+							fibre: { kind: "value", amount: 0 },
+							sugars: { kind: "value", amount: 0 },
+							salt: { kind: "value", amount: 0 },
+						},
+						provenance: { source: "oneOff" },
+					},
+				},
+			});
+		await eat("2026-12-08", 999, 99);
+		await eat("2026-12-09", 460, 48);
+		const at = (iso: string) => Date.parse(iso);
+		const session = (
+			routineId: typeof push | undefined,
+			start: string,
+			minutes: number,
+		) =>
+			t.run((ctx) =>
+				ctx.db.insert("workoutSessions", {
+					userId: "alice",
+					date: at(start),
+					startTime: at(start),
+					endTime: at(start) + minutes * 60_000,
+					routineId,
+					status: "completed",
+				}),
+			);
+		await session(pull, "2026-12-04T18:00:00+01:00", 40);
+		// Sunday 23:30 in Amsterdam is last week; Monday 00:30 is this week.
+		await session(push, "2026-12-06T23:30:00+01:00", 20);
+		await session(legs, "2026-12-07T00:30:00+01:00", 30);
+		await t.run(async (ctx) => {
+			for (const [index, [sport, iso]] of (
+				[
+					["running", "2026-12-08T07:00:00+01:00"],
+					["cycling", "2026-12-09T07:00:00+01:00"],
+					["running", "2026-12-06T07:00:00+01:00"],
+				] as const
+			).entries())
+				await ctx.db.insert("activities", {
+					userId: "alice",
+					clientEntryId: `activity-${index}`,
+					sport,
+					occurredAt: at(iso),
+					durationSeconds: 1800,
+					createdAt: 1,
+					updatedAt: 1,
+				});
+		});
+		const { key } = await pair(alice);
+		const path = "home?date=2026-12-09&utcOffsetMinutes=60";
+
+		expect(await read(await get(t, key, path))).toMatchObject({
+			nutrition: {
+				energy: {
+					goal: 2300,
+					direction: "max",
+					eaten: 460,
+					left: 1840,
+					approximate: false,
+					incomplete: false,
+				},
+				protein: { goal: 160, direction: "min", eaten: 48, left: 112 },
+			},
+			week: { from: "2026-12-07", sessions: 1, runs: 1, rides: 1 },
+			nextRoutine: { id: pull, name: "Pull A", doneToday: false },
+			doneRoutine: null,
+		});
+
+		await eat("2026-12-09", 2050, 120);
+		await session(legs, "2026-12-09T07:00:00+01:00", 52);
+		await session(undefined, "2026-12-09T12:00:00+01:00", 10);
+		const evening = await read(await get(t, key, path));
+		expect(evening).toMatchObject({
+			nutrition: { energy: { left: -210 }, protein: { left: -8 } },
+			week: { sessions: 3 },
+			nextRoutine: { id: pull },
+		});
+		expect(evening.doneRoutine).toEqual({
+			id: legs,
+			name: "Benen",
+			minutes: 52,
+		});
+		// The next day it is no longer "done today".
+		expect(
+			(
+				await read(
+					await get(t, key, "home?date=2026-12-10&utcOffsetMinutes=60"),
+				)
+			).doneRoutine,
+		).toBeNull();
+	});
+
+	it("picks a routine never done before the one not done longest", async () => {
+		const { t, alice } = setup();
+		const { key } = await pair(alice);
+		const home = async () => read(await get(t, key, "home?date=2026-12-09"));
+		expect(await home()).toMatchObject({
+			nutrition: { energy: null, protein: null },
+			nextRoutine: null,
+			doneRoutine: null,
+		});
+		const exercises = [{ exerciseId: bench, defaultSets: 1, defaultReps: 5 }];
+		const done = await alice.mutation(api.routines.create, {
+			name: "Done",
+			exercises,
+		});
+		await t.run((ctx) =>
+			ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				date: 1,
+				startTime: 1,
+				endTime: 2,
+				routineId: done,
+				status: "completed",
+			}),
+		);
+		expect((await home()).nextRoutine).toMatchObject({ name: "Done" });
+		await alice.mutation(api.routines.create, { name: "New", exercises });
+		expect((await home()).nextRoutine).toMatchObject({
+			name: "New",
+			lastDoneAt: null,
+		});
+	});
+
 	it("applies each change kind once, and refuses what is not the watch's", async () => {
 		const { t, alice, bob } = setup();
 		const { key } = await pair(alice);
