@@ -16,6 +16,7 @@ export const common = {
 	actions: {
 		cancel: "Cancel",
 	},
+	duration: { hour: "h", minute: "min", second: "s" },
 	header: {
 		switchLanguage: "Switch to {language}",
 	},

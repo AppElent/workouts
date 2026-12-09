@@ -80,7 +80,7 @@ export function LogWodResultForm({ wodId, type, sessionId, onLogged }: Props) {
 								: "bg-surface-2 text-text-muted border border-border hover:text-text",
 						].join(" ")}
 					>
-						{v}
+						{t.rxScaled[v]}
 					</button>
 				))}
 			</div>
