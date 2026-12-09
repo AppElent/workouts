@@ -1,4 +1,4 @@
-import type { WodTimingField, WodType } from "@foundry/core";
+import type { RxScaled, WodTimingField, WodType } from "@foundry/core";
 import type { WodScoreError } from "#/lib/wodScore";
 
 export const wods = {
@@ -8,6 +8,10 @@ export const wods = {
 		emom: "EMOM",
 		load: "Load",
 	} satisfies Record<WodType, string>,
+	rxScaled: {
+		rx: "RX",
+		scaled: "Scaled",
+	} satisfies Record<RxScaled, string>,
 	timing: {
 		timeCapSeconds: "Time cap",
 		durationSeconds: "Duration",

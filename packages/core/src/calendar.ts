@@ -102,3 +102,17 @@ export function isoWeekKey(date: IsoDate): string {
 	const { year, week } = isoWeek(date);
 	return `${pad(year, 4)}-W${pad(week)}`;
 }
+
+/** The Monday that starts an `isoWeekKey` week, or null for a malformed key. */
+export function isoWeekKeyMonday(key: string): IsoDate | null {
+	const match = /^(\d{4})-W(\d{2})$/.exec(key);
+	if (!match) return null;
+	const year = Number(match[1]);
+	const week = Number(match[2]);
+	if (week < 1 || week > 53) return null;
+	const monday = shiftIsoDate(
+		weekStartMonday(isoDateFrom(year, 1, 4)),
+		(week - 1) * 7,
+	);
+	return isoWeekKey(monday) === key ? monday : null;
+}

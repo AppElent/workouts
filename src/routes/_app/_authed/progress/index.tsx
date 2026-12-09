@@ -21,7 +21,7 @@ import {
 import { BodyMetricsPanel } from "#/components/progress/BodyMetricsPanel";
 import { useExercises } from "#/lib/exercises";
 import { fmt, useI18n, useMessages } from "#/lib/i18n";
-import { formatShortDate } from "#/lib/i18n/format";
+import { formatShortDate, formatWeekLabel } from "#/lib/i18n/format";
 import { cn } from "#/lib/utils";
 
 export const Route = createFileRoute("/_app/_authed/progress/")({
@@ -101,11 +101,12 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 	const t = messages.progress;
 	const ormRecords =
 		useQuery(api.oneRepMaxes.listForExercise, { exerciseId }) ?? [];
-	const volumeData =
+	const volumeData = (
 		useQuery(api.progress.weeklyVolume, {
 			exerciseId,
 			utcOffsetMinutes: deviceUtcOffsetMinutes(),
-		}) ?? [];
+		}) ?? []
+	).map((w) => ({ ...w, weekLabel: formatWeekLabel(locale, w.week) }));
 
 	const ormChartData = [...ormRecords]
 		.sort((a, b) => a.date - b.date)
@@ -191,7 +192,7 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 						<BarChart data={volumeData}>
 							<CartesianGrid strokeDasharray="3 3" stroke="var(--separator)" />
 							<XAxis
-								dataKey="week"
+								dataKey="weekLabel"
 								tick={{ fill: "var(--text-muted)", fontSize: 10 }}
 								axisLine={false}
 								tickLine={false}
