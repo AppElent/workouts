@@ -12,6 +12,20 @@ export function formatSessionDay(locale: Locale, at: number) {
 	}).format(new Date(at));
 }
 
+/**
+ * "ma 7 dec" / "Mon, Dec 7", with the year added when `at` is not in the
+ * current year ("di 3 dec 2025"); the Train hub's "last <date>".
+ */
+export function formatLastDay(locale: Locale, at: number, now = Date.now()) {
+	const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
+	return new Intl.DateTimeFormat(locale, {
+		weekday: "short",
+		day: "numeric",
+		month: "short",
+		...(sameYear ? {} : { year: "numeric" }),
+	}).format(new Date(at));
+}
+
 /** "December 2026", the History month heading. */
 export function formatMonth(locale: Locale, at: number) {
 	return new Intl.DateTimeFormat(locale, {
