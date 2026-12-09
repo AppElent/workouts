@@ -36,6 +36,7 @@ import type * as lib_nutritionAi from "../lib/nutritionAi.js";
 import type * as lib_nutritionLibraryIndex from "../lib/nutritionLibraryIndex.js";
 import type * as lib_operationReceipt from "../lib/operationReceipt.js";
 import type * as lib_personalData from "../lib/personalData.js";
+import type * as lib_sessionHistory from "../lib/sessionHistory.js";
 import type * as lib_strengthReferences from "../lib/strengthReferences.js";
 import type * as lib_strengthSession from "../lib/strengthSession.js";
 import type * as lib_testDataBaseline from "../lib/testDataBaseline.js";
@@ -103,6 +104,7 @@ declare const fullApi: ApiFromModules<{
   "lib/nutritionLibraryIndex": typeof lib_nutritionLibraryIndex;
   "lib/operationReceipt": typeof lib_operationReceipt;
   "lib/personalData": typeof lib_personalData;
+  "lib/sessionHistory": typeof lib_sessionHistory;
   "lib/strengthReferences": typeof lib_strengthReferences;
   "lib/strengthSession": typeof lib_strengthSession;
   "lib/testDataBaseline": typeof lib_testDataBaseline;
