@@ -559,8 +559,9 @@ describe("the nutrition day", () => {
 
 		expect(await screen.findByText("Apple")).toBeTruthy();
 		expect(screen.getByText("Piece × 1")).toBeTruthy();
-		expect(screen.getByText("Approximate")).toBeTruthy();
-		expect(screen.queryByText("1,924 kcal left")).toBeNull();
+		// The estimated total keeps what is left, marked "~" (APP-1341).
+		expect(screen.getByText("~ 1,924 kcal left")).toBeTruthy();
+		expect(screen.queryByText("Approximate")).toBeNull();
 		await fireEvent.press(screen.getByText("All goals"));
 		expect((await screen.findAllByText(/~ 0 g/)).length).toBeGreaterThan(0);
 		expect(screen.getByText(/≥ 0 g/)).toBeTruthy();

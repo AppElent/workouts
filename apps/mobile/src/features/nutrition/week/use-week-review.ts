@@ -35,12 +35,18 @@ export function useWeekReview(startDate: string | undefined) {
 		empty ? { startDate: shiftIsoDate(week, -7), today } : "skip",
 	);
 	const previousDays: readonly WeeklyReviewDay[] | undefined = previous?.days;
+	// Offline after a cached empty week, the week before never arrives: say so
+	// instead of leaving its block as a skeleton (APP-1341).
+	const previousStalledOffline = useStalledOffline(
+		empty && previous === undefined,
+	);
 	return {
 		today,
 		week,
 		setWeek: (next: IsoDate) => setWeek(next > current ? current : next),
 		days,
 		previousDays,
+		previousStalledOffline,
 		stalledOffline,
 	};
 }

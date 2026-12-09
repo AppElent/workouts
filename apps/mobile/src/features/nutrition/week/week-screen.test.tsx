@@ -169,6 +169,65 @@ describe("week overview", () => {
 		expect(screen.getByText("Log vandaag")).toBeTruthy();
 	});
 
+	it.each([
+		{ locale: "en", text: "avg. ~ 2,300" },
+		{ locale: "nl", text: "gem. ~ 2.300" },
+	])(
+		"marks an average with an estimate in $locale",
+		async ({ locale, text }) => {
+			writeLocal(PREFERENCE_KEYS.locale, locale);
+			const week = fullWeek();
+			week[1] = {
+				...week[1],
+				totals: {
+					...week[1].totals,
+					energy: { ...week[1].totals.energy, qualified: true },
+				},
+			};
+			serveWeek(week);
+			await renderApp(`/nutrition-weekly-review?startDate=${lastWeek}`);
+
+			expect(await screen.findByText(text)).toBeTruthy();
+		},
+	);
+
+	it("leaves the average unmarked without estimates", async () => {
+		serveWeek(fullWeek());
+		await renderApp(`/nutrition-weekly-review?startDate=${lastWeek}`);
+
+		expect(await screen.findByText("avg. 2,300")).toBeTruthy();
+		expect(screen.queryByText(/~/)).toBeNull();
+	});
+
+	it("does not leave the week before as a skeleton offline", async () => {
+		jest.useFakeTimers();
+		mockConnection.mockReturnValue({
+			isWebSocketConnected: false,
+		} as ReturnType<typeof useConvexConnectionState>);
+		// The empty week is cached; the week before it never arrives.
+		mockUseQuery.mockImplementation((reference, args?) => {
+			const name = getFunctionName(reference);
+			const startDate = (args as { startDate?: string } | undefined)?.startDate;
+			if (name === "nutritionReview:week" && startDate === lastWeek)
+				return {
+					startDate,
+					days: dates.map((date) => reviewDay(date, null)),
+					averages: {},
+				};
+			if (name === "nutritionDiary:loggedDates") return [];
+			return undefined;
+		});
+		await renderApp(`/nutrition-weekly-review?startDate=${lastWeek}`);
+		await act(async () => {
+			jest.advanceTimersByTime(OFFLINE_GRACE_MS);
+		});
+
+		expect(
+			await screen.findByText("The week before shows once you're online."),
+		).toBeTruthy();
+		expect(screen.getByText("Nothing logged this week")).toBeTruthy();
+	});
+
 	it("keeps the strip and explains when the week stalls offline", async () => {
 		jest.useFakeTimers();
 		mockConnection.mockReturnValue({

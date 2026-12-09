@@ -1,5 +1,8 @@
+import { commonEn, commonNl } from "../../i18n/messages/common";
 import {
+	formatDurationGap,
 	formatLoadOnly,
+	formatRest,
 	formatSetFull,
 	formatSetShort,
 	LOADED_FORMAT,
@@ -32,5 +35,25 @@ describe("set formats", () => {
 		expect(
 			formatSetFull({ kg: 95, unit: "kg", reps: 5 }, LOADED_FORMAT, "en"),
 		).toBe("95 kg × 5");
+	});
+});
+
+describe.each([
+	{ locale: "en", units: commonEn.duration, hour: "h" },
+	{ locale: "nl", units: commonNl.duration, hour: "u" },
+])("rest and duration gaps in $locale", ({ units, hour }) => {
+	it("writes a rest with units, never as a clock", () => {
+		expect(formatRest(90, units)).toBe("1 min 30 s");
+		expect(formatRest(120, units)).toBe("2 min");
+		expect(formatRest(45, units)).toBe("45 s");
+		expect(formatRest(0, units)).toBe("0 s");
+	});
+	it("rounds a gap of a minute or more to whole minutes", () => {
+		expect(formatDurationGap(40, units)).toBe("40 s");
+		expect(formatDurationGap(59, units)).toBe("59 s");
+		expect(formatDurationGap(60, units)).toBe("1 min");
+		expect(formatDurationGap(130, units)).toBe("2 min");
+		expect(formatDurationGap(-150, units)).toBe("3 min");
+		expect(formatDurationGap(3720, units)).toBe(`1 ${hour} 2 min`);
 	});
 });
