@@ -69,6 +69,7 @@ export const wods = {
 		empty: "No results yet. Log your first result above.",
 		personalBest: "Personal best",
 		pr: "PR",
+		result: "Result",
 	},
 	create: {
 		title: "New WOD",

@@ -69,6 +69,7 @@ export const wods: typeof wodsEn = {
 		empty: "Nog geen resultaten. Leg hierboven je eerste resultaat vast.",
 		personalBest: "Persoonlijk record",
 		pr: "PR",
+		result: "Resultaat",
 	},
 	create: {
 		title: "Nieuwe WOD",

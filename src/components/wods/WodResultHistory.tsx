@@ -17,6 +17,25 @@ import {
 import { useI18n } from "#/lib/i18n";
 import { formatShortDate } from "#/lib/i18n/format";
 
+type WodType = Doc<"wods">["type"];
+
+/**
+ * Y-axis tick label for a chart that plots `scoreRank`. For Time ranks are
+ * negative seconds (faster sits higher), so they read back as a clock time;
+ * other types keep their raw value.
+ */
+export function wodRankTickFormatter(type: WodType): (rank: number) => string {
+	if (type === "forTime") {
+		return (rank) => formatScore("forTime", { timeSeconds: -rank });
+	}
+	return (rank) => String(rank);
+}
+
+/** Tooltip value for a chart point: the formatted score, not the raw rank. */
+export function wodTooltipValue(item: { payload?: unknown }): string {
+	return (item.payload as { score: string }).score;
+}
+
 interface Props {
 	type: Doc<"wods">["type"];
 	results: Doc<"wodResults">[];
@@ -33,6 +52,7 @@ export function WodResultHistory({ type, results }: Props) {
 	const chartData = results.map((r) => ({
 		date: formatShortDate(locale, r.date),
 		rank: scoreRank(type, r),
+		score: formatScore(type, r),
 	}));
 
 	// Walk results oldest→newest, marking each new personal best and how much
@@ -74,7 +94,12 @@ export function WodResultHistory({ type, results }: Props) {
 				<ResponsiveContainer width="100%" height="100%">
 					<LineChart data={chartData}>
 						<XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
-						<YAxis stroke="var(--text-muted)" fontSize={11} width={36} />
+						<YAxis
+							stroke="var(--text-muted)"
+							fontSize={11}
+							width={type === "forTime" ? 44 : 36}
+							tickFormatter={wodRankTickFormatter(type)}
+						/>
 						<Tooltip
 							contentStyle={{
 								background: "var(--surface)",
@@ -82,6 +107,10 @@ export function WodResultHistory({ type, results }: Props) {
 								borderRadius: 8,
 								fontSize: 12,
 							}}
+							formatter={(_value, _name, item) => [
+								wodTooltipValue(item),
+								t.result,
+							]}
 						/>
 						<Line
 							type="monotone"
