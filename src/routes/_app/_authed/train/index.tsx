@@ -1,12 +1,12 @@
 import { api } from "@convex/_generated/api";
-import type { Doc } from "@convex/_generated/dataModel";
+import type { Doc, Id } from "@convex/_generated/dataModel";
 import { plural } from "@foundry/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronRight, Play } from "lucide-react";
 import { useId, useState } from "react";
 import { useStartRoutine } from "#/components/routines/useStartRoutine";
-import { sessionName } from "#/components/train/sessionFormat";
+import { formatLastDay, sessionName } from "#/components/train/sessionFormat";
 import { useConvexErrorMessage } from "#/lib/convexError";
 import { fmt, useI18n } from "#/lib/i18n";
 
@@ -22,6 +22,10 @@ function TrainPage() {
 	const activeSession = useQuery(api.workoutSessions.getActive);
 	const routines = useQuery(api.routines.list);
 	const wods = useQuery(api.wods.list);
+	const summary = useQuery(api.workoutSessions.trainHubSummary);
+	const lastFinished = new Map<Id<"routines">, number>(
+		summary?.routines.map((r) => [r.routineId, r.lastFinishedAt]),
+	);
 	const createSession = useMutation(api.workoutSessions.create);
 	const errorMessage = useConvexErrorMessage();
 	const nameId = useId();
@@ -123,6 +127,7 @@ function TrainPage() {
 							<RoutineRow
 								key={routine._id}
 								routine={routine}
+								lastFinishedAt={lastFinished.get(routine._id)}
 								disabled={!!activeSession}
 							/>
 						))}
@@ -154,7 +159,16 @@ function TrainPage() {
 					label={messages.nav.wods.label}
 					count={wods?.length}
 				/>
-				<HubRow to="/train/history" label={messages.nav.history.label} />
+				<HubRow
+					to="/train/history"
+					label={messages.nav.history.label}
+					count={
+						summary &&
+						(summary.capped
+							? `${summary.finishedCount}+`
+							: summary.finishedCount)
+					}
+				/>
 			</nav>
 		</div>
 	);
@@ -162,9 +176,11 @@ function TrainPage() {
 
 function RoutineRow({
 	routine,
+	lastFinishedAt,
 	disabled,
 }: {
 	routine: Doc<"routines">;
+	lastFinishedAt?: number;
 	disabled: boolean;
 }) {
 	const { locale, messages } = useI18n();
@@ -181,6 +197,10 @@ function RoutineRow({
 						routine.exercises.length,
 						messages.routines.exerciseCount,
 					)}
+					{lastFinishedAt !== undefined &&
+						` · ${fmt(messages.train.hub.lastTrained, {
+							date: formatLastDay(locale, lastFinishedAt),
+						})}`}
 				</p>
 			</div>
 			<button
@@ -205,7 +225,7 @@ function HubRow({
 }: {
 	to: "/routines" | "/wods" | "/train/history";
 	label: string;
-	count?: number;
+	count?: number | string;
 }) {
 	return (
 		<Link
