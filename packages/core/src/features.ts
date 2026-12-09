@@ -175,7 +175,7 @@ export const FEATURES = defineFeatures([
 		status: "parity",
 		platforms: ["web", "mobile"],
 		routes: {
-			web: ["_app/_authed/log/*"],
+			web: ["_app/_authed/log/*", "_app/_authed/train/*"],
 			mobile: [
 				"(app)/(coach)/train/index",
 				"(app)/start-activity/index",

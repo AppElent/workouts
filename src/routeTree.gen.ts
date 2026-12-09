@@ -30,6 +30,8 @@ import { Route as AppAuthedLogIndexRouteImport } from './routes/_app/_authed/log
 import { Route as AppAuthedLogSessionIdRouteImport } from './routes/_app/_authed/log/$sessionId'
 import { Route as AppAuthedProgressIndexRouteImport } from './routes/_app/_authed/progress/index'
 import { Route as AppAuthedRoutinesIndexRouteImport } from './routes/_app/_authed/routines/index'
+import { Route as AppAuthedTrainIndexRouteImport } from './routes/_app/_authed/train/index'
+import { Route as AppAuthedTrainHistoryRouteImport } from './routes/_app/_authed/train/history'
 import { Route as AppAuthedWodsIndexRouteImport } from './routes/_app/_authed/wods/index'
 import { Route as AppAuthedWodsIdRouteImport } from './routes/_app/_authed/wods/$id'
 import { Route as AppAuthedHostedWorkoutsEditIdRouteImport } from './routes/_app/_authed/hosted-workouts/edit.$id'
@@ -140,6 +142,16 @@ const AppAuthedRoutinesIndexRoute = AppAuthedRoutinesIndexRouteImport.update({
   path: '/routines/',
   getParentRoute: () => AppAuthedRoute,
 } as any)
+const AppAuthedTrainIndexRoute = AppAuthedTrainIndexRouteImport.update({
+  id: '/train/',
+  path: '/train/',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedTrainHistoryRoute = AppAuthedTrainHistoryRouteImport.update({
+  id: '/train/history',
+  path: '/train/history',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
 const AppAuthedWodsIndexRoute = AppAuthedWodsIndexRouteImport.update({
   id: '/wods/',
   path: '/wods/',
@@ -171,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/hosted-workouts/$id': typeof AppAuthedHostedWorkoutsIdRoute
   '/hosted-workouts/new': typeof AppAuthedHostedWorkoutsNewRoute
   '/log/$sessionId': typeof AppAuthedLogSessionIdRoute
+  '/train/history': typeof AppAuthedTrainHistoryRoute
   '/wods/$id': typeof AppAuthedWodsIdRoute
   '/account/': typeof AppAuthedAccountIndexRoute
   '/dashboard/': typeof AppAuthedDashboardIndexRoute
@@ -178,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/log/': typeof AppAuthedLogIndexRoute
   '/progress/': typeof AppAuthedProgressIndexRoute
   '/routines/': typeof AppAuthedRoutinesIndexRoute
+  '/train/': typeof AppAuthedTrainIndexRoute
   '/wods/': typeof AppAuthedWodsIndexRoute
   '/hosted-workouts/edit/$id': typeof AppAuthedHostedWorkoutsEditIdRoute
 }
@@ -195,6 +209,7 @@ export interface FileRoutesByTo {
   '/hosted-workouts/$id': typeof AppAuthedHostedWorkoutsIdRoute
   '/hosted-workouts/new': typeof AppAuthedHostedWorkoutsNewRoute
   '/log/$sessionId': typeof AppAuthedLogSessionIdRoute
+  '/train/history': typeof AppAuthedTrainHistoryRoute
   '/wods/$id': typeof AppAuthedWodsIdRoute
   '/account': typeof AppAuthedAccountIndexRoute
   '/dashboard': typeof AppAuthedDashboardIndexRoute
@@ -202,6 +217,7 @@ export interface FileRoutesByTo {
   '/log': typeof AppAuthedLogIndexRoute
   '/progress': typeof AppAuthedProgressIndexRoute
   '/routines': typeof AppAuthedRoutinesIndexRoute
+  '/train': typeof AppAuthedTrainIndexRoute
   '/wods': typeof AppAuthedWodsIndexRoute
   '/hosted-workouts/edit/$id': typeof AppAuthedHostedWorkoutsEditIdRoute
 }
@@ -222,6 +238,7 @@ export interface FileRoutesById {
   '/_app/_authed/hosted-workouts/$id': typeof AppAuthedHostedWorkoutsIdRoute
   '/_app/_authed/hosted-workouts/new': typeof AppAuthedHostedWorkoutsNewRoute
   '/_app/_authed/log/$sessionId': typeof AppAuthedLogSessionIdRoute
+  '/_app/_authed/train/history': typeof AppAuthedTrainHistoryRoute
   '/_app/_authed/wods/$id': typeof AppAuthedWodsIdRoute
   '/_app/_authed/account/': typeof AppAuthedAccountIndexRoute
   '/_app/_authed/dashboard/': typeof AppAuthedDashboardIndexRoute
@@ -229,6 +246,7 @@ export interface FileRoutesById {
   '/_app/_authed/log/': typeof AppAuthedLogIndexRoute
   '/_app/_authed/progress/': typeof AppAuthedProgressIndexRoute
   '/_app/_authed/routines/': typeof AppAuthedRoutinesIndexRoute
+  '/_app/_authed/train/': typeof AppAuthedTrainIndexRoute
   '/_app/_authed/wods/': typeof AppAuthedWodsIndexRoute
   '/_app/_authed/hosted-workouts/edit/$id': typeof AppAuthedHostedWorkoutsEditIdRoute
 }
@@ -248,6 +266,7 @@ export interface FileRouteTypes {
     | '/hosted-workouts/$id'
     | '/hosted-workouts/new'
     | '/log/$sessionId'
+    | '/train/history'
     | '/wods/$id'
     | '/account/'
     | '/dashboard/'
@@ -255,6 +274,7 @@ export interface FileRouteTypes {
     | '/log/'
     | '/progress/'
     | '/routines/'
+    | '/train/'
     | '/wods/'
     | '/hosted-workouts/edit/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -272,6 +292,7 @@ export interface FileRouteTypes {
     | '/hosted-workouts/$id'
     | '/hosted-workouts/new'
     | '/log/$sessionId'
+    | '/train/history'
     | '/wods/$id'
     | '/account'
     | '/dashboard'
@@ -279,6 +300,7 @@ export interface FileRouteTypes {
     | '/log'
     | '/progress'
     | '/routines'
+    | '/train'
     | '/wods'
     | '/hosted-workouts/edit/$id'
   id:
@@ -298,6 +320,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/hosted-workouts/$id'
     | '/_app/_authed/hosted-workouts/new'
     | '/_app/_authed/log/$sessionId'
+    | '/_app/_authed/train/history'
     | '/_app/_authed/wods/$id'
     | '/_app/_authed/account/'
     | '/_app/_authed/dashboard/'
@@ -305,6 +328,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/log/'
     | '/_app/_authed/progress/'
     | '/_app/_authed/routines/'
+    | '/_app/_authed/train/'
     | '/_app/_authed/wods/'
     | '/_app/_authed/hosted-workouts/edit/$id'
   fileRoutesById: FileRoutesById
@@ -469,6 +493,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedRoutinesIndexRouteImport
       parentRoute: typeof AppAuthedRoute
     }
+    '/_app/_authed/train/': {
+      id: '/_app/_authed/train/'
+      path: '/train'
+      fullPath: '/train/'
+      preLoaderRoute: typeof AppAuthedTrainIndexRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/train/history': {
+      id: '/_app/_authed/train/history'
+      path: '/train/history'
+      fullPath: '/train/history'
+      preLoaderRoute: typeof AppAuthedTrainHistoryRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
     '/_app/_authed/wods/': {
       id: '/_app/_authed/wods/'
       path: '/wods'
@@ -497,6 +535,7 @@ interface AppAuthedRouteChildren {
   AppAuthedHostedWorkoutsIdRoute: typeof AppAuthedHostedWorkoutsIdRoute
   AppAuthedHostedWorkoutsNewRoute: typeof AppAuthedHostedWorkoutsNewRoute
   AppAuthedLogSessionIdRoute: typeof AppAuthedLogSessionIdRoute
+  AppAuthedTrainHistoryRoute: typeof AppAuthedTrainHistoryRoute
   AppAuthedWodsIdRoute: typeof AppAuthedWodsIdRoute
   AppAuthedAccountIndexRoute: typeof AppAuthedAccountIndexRoute
   AppAuthedDashboardIndexRoute: typeof AppAuthedDashboardIndexRoute
@@ -504,6 +543,7 @@ interface AppAuthedRouteChildren {
   AppAuthedLogIndexRoute: typeof AppAuthedLogIndexRoute
   AppAuthedProgressIndexRoute: typeof AppAuthedProgressIndexRoute
   AppAuthedRoutinesIndexRoute: typeof AppAuthedRoutinesIndexRoute
+  AppAuthedTrainIndexRoute: typeof AppAuthedTrainIndexRoute
   AppAuthedWodsIndexRoute: typeof AppAuthedWodsIndexRoute
   AppAuthedHostedWorkoutsEditIdRoute: typeof AppAuthedHostedWorkoutsEditIdRoute
 }
@@ -512,6 +552,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedHostedWorkoutsIdRoute: AppAuthedHostedWorkoutsIdRoute,
   AppAuthedHostedWorkoutsNewRoute: AppAuthedHostedWorkoutsNewRoute,
   AppAuthedLogSessionIdRoute: AppAuthedLogSessionIdRoute,
+  AppAuthedTrainHistoryRoute: AppAuthedTrainHistoryRoute,
   AppAuthedWodsIdRoute: AppAuthedWodsIdRoute,
   AppAuthedAccountIndexRoute: AppAuthedAccountIndexRoute,
   AppAuthedDashboardIndexRoute: AppAuthedDashboardIndexRoute,
@@ -519,6 +560,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedLogIndexRoute: AppAuthedLogIndexRoute,
   AppAuthedProgressIndexRoute: AppAuthedProgressIndexRoute,
   AppAuthedRoutinesIndexRoute: AppAuthedRoutinesIndexRoute,
+  AppAuthedTrainIndexRoute: AppAuthedTrainIndexRoute,
   AppAuthedWodsIndexRoute: AppAuthedWodsIndexRoute,
   AppAuthedHostedWorkoutsEditIdRoute: AppAuthedHostedWorkoutsEditIdRoute,
 }

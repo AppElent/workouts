@@ -4,9 +4,11 @@ import {
 	type NutrientKey,
 	type NutrientTotal,
 	shiftIsoDate,
+	weekAverage,
 	weekStartMonday,
 } from "@foundry/core";
 import { todayIsoDate } from "../../../dates/calendar-day";
+import { MACRO_NUTRIENTS } from "../use-nutrient-fields";
 
 export type WeeklyReviewDay = {
 	readonly date: IsoDate;
@@ -55,4 +57,37 @@ export function emptyReviewTotals(): Record<NutrientKey, NutrientTotal> {
 			},
 		]),
 	) as Record<NutrientKey, NutrientTotal>;
+}
+
+/** The nutrients an empty week shows the previous week's averages for. */
+export const PREVIOUS_WEEK_NUTRIENTS = ["energy", ...MACRO_NUTRIENTS] as const;
+
+export type PreviousWeekSummary = {
+	readonly loggedDays: number;
+	readonly averages: readonly {
+		readonly nutrient: (typeof PREVIOUS_WEEK_NUTRIENTS)[number];
+		readonly value: number;
+		/** Includes estimates: shown with "~". */
+		readonly qualified: boolean;
+	}[];
+};
+
+/**
+ * What an empty week shows of the week before it: how many days were logged
+ * and the average per logged day, over the same days the week review counts.
+ */
+export function previousWeekSummary(
+	days: readonly WeeklyReviewDay[],
+	today: IsoDate,
+): PreviousWeekSummary {
+	return {
+		loggedDays: days.filter((day) => day.date <= today && day.entryCount > 0)
+			.length,
+		averages: PREVIOUS_WEEK_NUTRIENTS.flatMap((nutrient) => {
+			const average = weekAverage(days, nutrient, today);
+			return average
+				? [{ nutrient, value: average.value, qualified: average.qualified }]
+				: [];
+		}),
+	};
 }

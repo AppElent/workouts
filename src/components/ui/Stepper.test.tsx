@@ -1,6 +1,20 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+	fireEvent,
+	render as renderWithoutLocale,
+	screen,
+} from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { LocaleProvider } from "#/lib/i18n";
 import { Stepper } from "./Stepper";
+
+function render(ui: ReactElement) {
+	return renderWithoutLocale(ui, {
+		wrapper: ({ children }) => (
+			<LocaleProvider initialLocale="en">{children}</LocaleProvider>
+		),
+	});
+}
 
 describe("Stepper", () => {
 	it("gives the label a column wide enough for Dutch labels and lets long labels wrap", () => {

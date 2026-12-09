@@ -1,4 +1,4 @@
-import { type ActivitySummary, formatClock } from "@foundry/core";
+import { type ActivitySummary, formatDuration } from "@foundry/core";
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { dateLocale, useI18n } from "../../../i18n";
@@ -52,7 +52,7 @@ export function ActivityRow({ item }: { item: ActivitySummary }) {
 						month: "short",
 						year: "numeric",
 					})}{" "}
-					· {formatClock(item.durationSeconds)}
+					· {formatDuration(item.durationSeconds, t.common.duration)}
 				</AppText>
 				{item.distanceMeters !== undefined ? (
 					<AppText variant="caption">

@@ -15,25 +15,13 @@ export const Route = createFileRoute("/")({
 });
 
 const features = [
-	{
-		icon: Dumbbell,
-		title: "Real-time logging",
-		description: "Add sets while you're between reps. Auto-saved.",
-	},
-	{
-		icon: TrendingUp,
-		title: "1RM tracking",
-		description: "Calculated and actual maxes plotted over time.",
-	},
-	{
-		icon: ClipboardList,
-		title: "Routines",
-		description: "Save your splits, then run them with one tap.",
-	},
-];
+	{ key: "logging", icon: Dumbbell },
+	{ key: "oneRepMax", icon: TrendingUp },
+	{ key: "routines", icon: ClipboardList },
+] as const;
 
 function IntroPage() {
-	const { legal } = useMessages();
+	const { legal, intro } = useMessages();
 	const { locale } = useI18n();
 	const { deleted } = Route.useSearch();
 	const navigate = useNavigate();
@@ -72,9 +60,13 @@ function IntroPage() {
 
 			<header className="relative z-10 flex items-center justify-between px-8 py-5">
 				<div className="flex items-center gap-2.5">
-					<div className="w-[30px] h-[30px] rounded-md flex items-center justify-center font-black bg-accent-fill text-on-accent text-body">
-						W
-					</div>
+					<img
+						src="/logo192.png"
+						alt=""
+						width={30}
+						height={30}
+						className="w-[30px] h-[30px] rounded-md"
+					/>
 					<span className="text-text font-bold text-sm">Foundry</span>
 				</div>
 
@@ -86,7 +78,7 @@ function IntroPage() {
 			<section className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-8 py-20">
 				<div style={{ maxWidth: 880, width: "100%" }}>
 					<p className="mb-6 text-caption font-bold uppercase tracking-[2px] text-accent-ink">
-						YOUR GYM. YOUR DATA.
+						{intro.eyebrow}
 					</p>
 
 					<h1
@@ -97,33 +89,32 @@ function IntroPage() {
 							className="block text-text"
 							style={{ fontSize: 56, fontWeight: 900 }}
 						>
-							Track every lift.
+							{intro.headline1}
 						</span>
 						<span
 							className="block text-text"
 							style={{ fontSize: 56, fontWeight: 900 }}
 						>
-							Own every PR.
+							{intro.headline2}
 						</span>
 					</h1>
 
 					<p className="mb-9 mx-auto text-control font-normal leading-[1.6] max-w-[560px] text-text-muted">
-						Log sets, track 1RMs, and watch your strength compound — session by
-						session.
+						{intro.lede}
 					</p>
 
 					<div className="flex flex-wrap items-center justify-center gap-3">
 						<Link
-							to="/log"
+							to="/train"
 							className="inline-flex items-center rounded-full bg-accent-fill px-8 py-3 font-bold text-on-accent text-sm transition-colors hover:bg-accent-pressed"
 						>
-							Start Logging →
+							{intro.start}
 						</Link>
 						<Link
 							to="/exercises"
 							className="inline-flex items-center px-8 py-3 text-text text-sm font-bold border border-border rounded-full transition-colors hover:bg-text/5"
 						>
-							Browse exercises
+							{intro.browse}
 						</Link>
 					</div>
 				</div>
@@ -134,17 +125,17 @@ function IntroPage() {
 					className="mx-auto grid gap-4 sm:grid-cols-3"
 					style={{ maxWidth: 960 }}
 				>
-					{features.map(({ icon: Icon, title, description }) => (
+					{features.map(({ key, icon: Icon }) => (
 						<div
-							key={title}
+							key={key}
 							className="rounded-xl p-5 border border-border bg-surface"
 						>
 							<Icon size={20} className="text-accent-ink" strokeWidth={1.75} />
 							<div className="mt-3 text-sm font-semibold text-text">
-								{title}
+								{intro.features[key].title}
 							</div>
 							<div className="mt-1.5 text-xs leading-relaxed text-text-muted">
-								{description}
+								{intro.features[key].description}
 							</div>
 						</div>
 					))}

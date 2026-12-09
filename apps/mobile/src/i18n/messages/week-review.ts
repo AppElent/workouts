@@ -31,6 +31,14 @@ export const weekReviewEn = {
 	emptyTitle: "Nothing logged this week",
 	emptyBody: "There is no average or goal status.",
 	emptyAction: "Open Monday in diary",
+	emptyCurrentTitle: "Nothing logged this week yet",
+	emptyCurrentBody: "Log a meal and your averages and goal status appear here.",
+	logToday: "Log today",
+	previousWeek: "Last week",
+	weekBefore: "The week before",
+	loggedDays: { one: "1 of 7 days logged", other: "{count} of 7 days logged" },
+	previousEmpty: "Nothing logged then either.",
+	perDay: "average per logged day",
 	openInDiary: "Open in diary",
 	dayGoals: "Goals for this day",
 	status: {
@@ -104,6 +112,18 @@ export const weekReviewNl: typeof weekReviewEn = {
 	emptyTitle: "Niets gelogd in deze week",
 	emptyBody: "Er is geen gemiddelde of doelstatus.",
 	emptyAction: "Open maandag in dagboek",
+	emptyCurrentTitle: "Nog niets gelogd deze week",
+	emptyCurrentBody:
+		"Log een maaltijd, dan zie je hier je gemiddelden en doelstatus.",
+	logToday: "Log vandaag",
+	previousWeek: "Vorige week",
+	weekBefore: "De week ervoor",
+	loggedDays: {
+		one: "1 van 7 dagen gelogd",
+		other: "{count} van 7 dagen gelogd",
+	},
+	previousEmpty: "Toen ook niets gelogd.",
+	perDay: "gemiddeld per gelogde dag",
 	openInDiary: "Open in dagboek",
 	dayGoals: "Doelen van deze dag",
 	status: {

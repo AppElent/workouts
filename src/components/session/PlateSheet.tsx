@@ -5,6 +5,7 @@ import {
 	type LoadUnit,
 } from "@foundry/core";
 import { Modal, ModalCloseButton, ModalTitle } from "#/components/ui/Modal";
+import { fmt, useMessages } from "#/lib/i18n";
 
 interface Props {
 	open: boolean;
@@ -35,6 +36,7 @@ export function PlateSheet({
 	exerciseName,
 	onClose,
 }: Props) {
+	const copy = useMessages().session.plates;
 	const bar = DEFAULT_BAR[unit];
 	const plates = calcPlates(weight, bar, unit);
 	const warmup = generateWarmup(weight, bar, unit);
@@ -48,8 +50,7 @@ export function PlateSheet({
 			<div className="flex items-baseline justify-between mb-4">
 				<div>
 					<ModalTitle className="text-micro font-bold uppercase tracking-[0.1em] text-accent-ink">
-						Plates · {bar}
-						{unit} bar
+						{fmt(copy.title, { bar, unit })}
 					</ModalTitle>
 					<div className="text-base font-bold text-text mt-0.5">
 						{weight} {unit} · {exerciseName}
@@ -60,12 +61,12 @@ export function PlateSheet({
 
 			{plates.belowBar ? (
 				<p className="text-sm text-text-muted py-4 text-center">
-					{weight} {unit} is at or below the empty bar ({bar} {unit}).
+					{fmt(copy.belowBar, { weight, unit, bar })}
 				</p>
 			) : (
 				<div className="rounded-xl bg-surface-2 border border-border p-4">
 					<p className="text-micro uppercase tracking-wide text-text-muted mb-3">
-						Per side
+						{copy.perSide}
 					</p>
 					{plates.perSide.length > 0 ? (
 						<div className="flex items-end justify-center gap-1.5 min-h-[64px]">
@@ -85,16 +86,18 @@ export function PlateSheet({
 							))}
 						</div>
 					) : (
-						<p className="text-sm text-text-muted text-center">Just the bar.</p>
+						<p className="text-sm text-text-muted text-center">
+							{copy.justBar}
+						</p>
 					)}
 					<p className="text-center text-xs text-text-muted mt-3">
 						{plates.perSide.length > 0
-							? `${plates.perSide.join(" + ")} ${unit} each side`
+							? fmt(copy.eachSide, { plates: plates.perSide.join(" + "), unit })
 							: ""}
 					</p>
 					{plates.remainder > 0 && (
 						<p className="text-center text-xs text-warn mt-1">
-							{plates.remainder} {unit} can't be loaded with standard plates.
+							{fmt(copy.remainder, { remainder: plates.remainder, unit })}
 						</p>
 					)}
 				</div>
@@ -103,7 +106,7 @@ export function PlateSheet({
 			{warmup.length > 0 && (
 				<div className="mt-4">
 					<p className="text-micro uppercase tracking-wide text-text-muted mb-2">
-						Suggested warmup
+						{copy.warmup}
 					</p>
 					<div className="flex flex-col gap-1.5">
 						{warmup.map((s) => (

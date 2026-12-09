@@ -170,6 +170,13 @@ describe("Nutrition navigation", () => {
 		);
 		expect(app.getSearchParams()).toMatchObject({ startDate: selectedDate });
 		const monday = weekStartMonday(selectedDate);
+		if (monday === weekStartMonday(todayIsoDate())) {
+			// An empty current week offers logging today instead (APP-1284).
+			await fireEvent.press(await screen.findByText("Log today"));
+			await waitFor(() => expect(app.getPathname()).toBe("/nutrition-food"));
+			expect(app.getSearchParams()).toMatchObject({ date: todayIsoDate() });
+			return;
+		}
 		await fireEvent.press(await screen.findByText("Open Monday in diary"));
 
 		await waitFor(() => expect(app.getPathname()).toBe("/nutrition"));

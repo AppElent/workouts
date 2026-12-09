@@ -1,0 +1,125 @@
+/// <reference types="vite/client" />
+
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import schema from "./schema";
+
+const modules = import.meta.glob("./**/*.*s");
+const bench = "shipped:exercise:barbell-bench-press";
+const DAY = 24 * 60 * 60 * 1000;
+const start = Date.UTC(2026, 10, 1, 9);
+
+type Athlete = ReturnType<ReturnType<typeof convexTest>["withIdentity"]>;
+
+async function session(
+	athlete: Athlete,
+	day: number,
+	{
+		name,
+		sets = [{ reps: 5, weight: 60 }],
+		end = "finish",
+	}: {
+		name?: string;
+		sets?: { reps: number; weight: number; setType?: "warmup" | "working" }[];
+		end?: "finish" | "cancel" | "keep";
+	} = {},
+) {
+	const startTime = start + day * DAY;
+	const id = await athlete.mutation(api.workoutSessions.create, {
+		name,
+		startTime,
+	});
+	for (const [index, set] of sets.entries())
+		await athlete.mutation(api.sets.add, {
+			operationId: crypto.randomUUID(),
+			sessionId: id,
+			exerciseId: bench,
+			setNumber: index + 1,
+			reps: set.reps,
+			weight: set.weight,
+			unit: "kg",
+			setType: set.setType ?? "working",
+			loggedAt: startTime + 60_000,
+		});
+	if (end === "finish")
+		await athlete.mutation(api.workoutSessions.finish, {
+			id,
+			endTime: startTime + 45 * 60_000,
+		});
+	if (end === "cancel")
+		await athlete.mutation(api.workoutSessions.cancel, { id });
+	return id;
+}
+
+describe("listRecentFinished", () => {
+	it("leaves out cancelled and active sessions and adds sets and volume", async () => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const done = await session(athlete, 0, {
+			name: "Push",
+			sets: [
+				{ reps: 10, weight: 20, setType: "warmup" },
+				{ reps: 5, weight: 100 },
+				{ reps: 5, weight: 100 },
+			],
+		});
+		await session(athlete, 1, { end: "cancel" });
+		await session(athlete, 2, { end: "keep" });
+
+		const recent = await athlete.query(
+			api.workoutSessions.listRecentFinished,
+			{},
+		);
+		expect(recent).toEqual([
+			{
+				_id: done,
+				date: start,
+				name: "Push",
+				durationSeconds: 45 * 60,
+				setCount: 2,
+				volumeKg: 1000,
+			},
+		]);
+	});
+});
+
+describe("listHistory", () => {
+	it("pages through finished sessions, newest first, and only the caller's", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const bob = t.withIdentity({ subject: "bob" });
+		const ids: Id<"workoutSessions">[] = [];
+		for (const day of [0, 1, 2]) ids.push(await session(alice, day));
+		await session(alice, 3, { end: "cancel" });
+		await session(bob, 4);
+
+		const first = await alice.query(api.workoutSessions.listHistory, {
+			paginationOpts: { numItems: 2, cursor: null },
+		});
+		expect(first.page.map((row) => row._id)).toEqual([ids[2], ids[1]]);
+		expect(first.isDone).toBe(false);
+
+		const second = await alice.query(api.workoutSessions.listHistory, {
+			paginationOpts: { numItems: 2, cursor: first.continueCursor },
+		});
+		expect(second.page.map((row) => row._id)).toEqual([ids[0]]);
+		expect(second.isDone).toBe(true);
+	});
+});
+
+describe("signed-out callers", () => {
+	it("rejects listRecentFinished and listHistory without an identity", async () => {
+		const t = convexTest(schema, modules);
+		await expect(
+			t.query(api.workoutSessions.listRecentFinished, {}),
+		).rejects.toThrow();
+		await expect(
+			t.query(api.workoutSessions.listHistory, {
+				paginationOpts: { numItems: 5, cursor: null },
+			}),
+		).rejects.toThrow();
+	});
+});

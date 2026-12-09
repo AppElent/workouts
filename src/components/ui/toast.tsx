@@ -98,8 +98,8 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
 		<Toast.Provider>
 			{children}
 			<Toast.Portal>
-				{/* bottom-20 clears the mobile bottom tab bar; sm:bottom-6 on desktop */}
-				<Toast.Viewport className="fixed right-4 bottom-20 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-6">
+				{/* bottom-20 clears the mobile bottom tab bar; md:bottom-6 from 768 px */}
+				<Toast.Viewport className="fixed right-4 bottom-20 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2 md:right-6 md:bottom-6">
 					<ToastList />
 				</Toast.Viewport>
 			</Toast.Portal>

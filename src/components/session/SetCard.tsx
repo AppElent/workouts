@@ -1,5 +1,6 @@
 import type { Doc } from "@convex/_generated/dataModel";
 import { ChevronRight } from "lucide-react";
+import { fmt, useMessages } from "#/lib/i18n";
 import { setCount, setReference } from "#/lib/load";
 
 interface Props {
@@ -17,6 +18,8 @@ const TYPE_DOT_COLOR: Record<Doc<"sets">["setType"], string> = {
 };
 
 export function SetCard({ set, timed, onEdit }: Props) {
+	const { session, exercise } = useMessages();
+	const history = exercise.history;
 	const orm = setReference(set);
 	const dotColor = TYPE_DOT_COLOR[set.setType];
 
@@ -25,7 +28,14 @@ export function SetCard({ set, timed, onEdit }: Props) {
 			type="button"
 			onClick={() => onEdit(set)}
 			className="w-full rounded-lg border border-border bg-surface-2 flex items-center px-3 py-3 text-left hover:border-border-strong transition-colors"
-			aria-label={`Edit set ${set.setNumber}${set.notes ? `, note: ${set.notes}` : ""}`}
+			aria-label={
+				set.notes
+					? fmt(session.set.editWithNote, {
+							number: set.setNumber,
+							note: set.notes,
+						})
+					: fmt(session.set.edit, { number: set.setNumber })
+			}
 		>
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center gap-2 overflow-hidden">
@@ -36,8 +46,8 @@ export function SetCard({ set, timed, onEdit }: Props) {
 					<span className="text-xs text-text-muted shrink-0 font-semibold">
 						#{set.setNumber}
 					</span>
-					<span className="text-xs text-text-muted capitalize shrink-0">
-						{set.setType}
+					<span className="text-xs text-text-muted shrink-0">
+						{history.setType[set.setType]}
 					</span>
 					{set.weight > 0 ? (
 						<span className="text-sm text-text font-medium shrink-0 tabular-nums">
@@ -45,7 +55,9 @@ export function SetCard({ set, timed, onEdit }: Props) {
 							<span className="text-xs text-text-muted ml-0.5">{set.unit}</span>
 						</span>
 					) : (
-						<span className="text-sm text-text-muted shrink-0">BW</span>
+						<span className="text-sm text-text-muted shrink-0">
+							{history.bodyweight}
+						</span>
 					)}
 					<span className="text-sm text-text shrink-0 tabular-nums">
 						×{setCount(set, timed)}
@@ -58,7 +70,8 @@ export function SetCard({ set, timed, onEdit }: Props) {
 					{orm && (
 						<span className="text-xs text-text-muted shrink-0 ml-auto tabular-nums">
 							{orm.value}
-							{orm.kind === "calculated" ? " est." : ""} 1RM
+							{orm.kind === "calculated" ? ` ${history.estimated}` : ""}{" "}
+							{session.set.oneRm}
 						</span>
 					)}
 				</div>

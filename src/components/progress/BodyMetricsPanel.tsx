@@ -2,7 +2,6 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { LOAD_UNITS, type LoadUnit } from "@foundry/core";
 import { useMutation, useQuery } from "convex/react";
-import { format } from "date-fns";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -16,6 +15,8 @@ import {
 } from "recharts";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
+import { fmt, useI18n } from "#/lib/i18n";
+import { formatShortDate } from "#/lib/i18n/format";
 
 export function BodyMetricsPanel() {
 	const entries = useQuery(api.bodyMetrics.list) ?? [];
@@ -24,6 +25,8 @@ export function BodyMetricsPanel() {
 	const removeEntry = useMutation(api.bodyMetrics.remove);
 	const errorMessage = useConvexErrorMessage();
 	const toast = useToast();
+	const { locale, messages } = useI18n();
+	const t = messages.progress.body;
 
 	const [unit, setUnit] = useState<LoadUnit>("kg");
 	const [weight, setWeight] = useState("");
@@ -40,10 +43,7 @@ export function BodyMetricsPanel() {
 		try {
 			await removeEntry({ id });
 		} catch (e) {
-			toast.error(
-				"Couldn't delete entry",
-				errorMessage(e, "Please try again."),
-			);
+			toast.error(t.deleteFailed, errorMessage(e, t.tryAgain));
 		}
 	}
 
@@ -66,7 +66,7 @@ export function BodyMetricsPanel() {
 		const w = num(weight);
 		const bf = num(bodyFat);
 		if (w === undefined && bf === undefined && !hasMeasurements) {
-			setError("Enter at least one measurement.");
+			setError(t.needOne);
 			return;
 		}
 		setSaving(true);
@@ -85,7 +85,7 @@ export function BodyMetricsPanel() {
 			setThighs("");
 			setShowMore(false);
 		} catch (e) {
-			setError(errorMessage(e, "Failed to save."));
+			setError(errorMessage(e, t.saveFailed));
 		} finally {
 			setSaving(false);
 		}
@@ -95,7 +95,7 @@ export function BodyMetricsPanel() {
 		.filter((e) => e.weight !== undefined)
 		.sort((a, b) => a.date - b.date)
 		.map((e) => ({
-			date: format(new Date(e.date), "MMM d"),
+			date: formatShortDate(locale, e.date),
 			weight: e.weight,
 		}));
 
@@ -109,37 +109,35 @@ export function BodyMetricsPanel() {
 			{latest && (
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
 					<StatCard
-						label="Weight"
+						label={t.weight}
 						value={latest.weight ? `${latest.weight}` : "—"}
 						unit={latest.weight ? latest.unit : ""}
 					/>
 					<StatCard
-						label="Body fat"
+						label={t.bodyFat}
 						value={latest.bodyFatPct ? `${latest.bodyFatPct}` : "—"}
 						unit={latest.bodyFatPct ? "%" : ""}
 					/>
 					<StatCard
-						label="Waist"
+						label={t.waist}
 						value={
 							latest.measurements?.waist ? `${latest.measurements.waist}` : "—"
 						}
 						unit={latest.measurements?.waist ? "cm" : ""}
 					/>
 					<StatCard
-						label="Logged"
-						value={format(new Date(latest.date), "MMM d")}
+						label={t.logged}
+						value={formatShortDate(locale, latest.date)}
 						unit=""
 					/>
 				</div>
 			)}
 
 			<div className="rounded-xl bg-surface border border-border p-4 sm:p-5">
-				<h2 className="text-sm font-semibold text-text mb-4">
-					Log measurement
-				</h2>
+				<h2 className="text-sm font-semibold text-text mb-4">{t.logTitle}</h2>
 				<div className="grid grid-cols-2 gap-3">
 					<div className="col-span-2 sm:col-span-1">
-						<span className={labelCls}>Weight</span>
+						<span className={labelCls}>{t.weight}</span>
 						<div className="flex gap-2">
 							<input
 								type="number"
@@ -161,6 +159,7 @@ export function BodyMetricsPanel() {
 											],
 									)
 								}
+								aria-label={fmt(t.switchUnit, { unit })}
 								className="h-11 px-3 shrink-0 rounded-lg border border-border bg-surface-2 text-sm font-semibold text-accent-ink"
 							>
 								{unit}
@@ -168,7 +167,7 @@ export function BodyMetricsPanel() {
 						</div>
 					</div>
 					<div className="col-span-2 sm:col-span-1">
-						<span className={labelCls}>Body fat %</span>
+						<span className={labelCls}>{t.bodyFatPercent}</span>
 						<input
 							type="number"
 							inputMode="decimal"
@@ -176,7 +175,7 @@ export function BodyMetricsPanel() {
 							step="0.1"
 							value={bodyFat}
 							onChange={(e) => setBodyFat(e.target.value)}
-							placeholder="optional"
+							placeholder={t.optional}
 							className={inputCls}
 						/>
 					</div>
@@ -191,20 +190,20 @@ export function BodyMetricsPanel() {
 						size={14}
 						className={`transition-transform ${showMore ? "rotate-180" : ""}`}
 					/>
-					Circumference (cm)
+					{t.circumference}
 				</button>
 
 				{showMore && (
 					<div className="grid grid-cols-2 gap-3 mt-3">
 						{(
 							[
-								["Chest", chest, setChest],
-								["Waist", waist, setWaist],
-								["Arms", arms, setArms],
-								["Thighs", thighs, setThighs],
+								["chest", t.chest, chest, setChest],
+								["waist", t.waist, waist, setWaist],
+								["arms", t.arms, arms, setArms],
+								["thighs", t.thighs, thighs, setThighs],
 							] as const
-						).map(([label, val, setter]) => (
-							<div key={label}>
+						).map(([key, label, val, setter]) => (
+							<div key={key}>
 								<span className={labelCls}>{label}</span>
 								<input
 									type="number"
@@ -227,15 +226,15 @@ export function BodyMetricsPanel() {
 					type="button"
 					onClick={() => void handleSave()}
 					disabled={saving}
-					className="mt-4 w-full h-12 rounded-full bg-accent-fill text-on-accent text-body font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-40"
+					className="mt-4 w-full h-12 rounded-full bg-accent-fill text-on-accent text-body font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:bg-disabled-fill disabled:text-on-disabled"
 				>
 					<Plus size={18} />
-					Save
+					{saving ? t.saving : t.save}
 				</button>
 			</div>
 
 			<div className="rounded-xl bg-surface border border-border p-5">
-				<h2 className="text-sm font-semibold text-text mb-4">Weight trend</h2>
+				<h2 className="text-sm font-semibold text-text mb-4">{t.trendTitle}</h2>
 				{chartData.length > 1 ? (
 					<ResponsiveContainer width="100%" height={220}>
 						<LineChart data={chartData}>
@@ -274,14 +273,16 @@ export function BodyMetricsPanel() {
 					</ResponsiveContainer>
 				) : (
 					<p className="text-sm text-text-muted py-8 text-center">
-						Log your weight on at least two days to see the trend.
+						{t.trendEmpty}
 					</p>
 				)}
 			</div>
 
 			{entries.length > 0 && (
 				<div className="rounded-xl bg-surface border border-border p-5">
-					<h2 className="text-sm font-semibold text-text mb-3">History</h2>
+					<h2 className="text-sm font-semibold text-text mb-3">
+						{t.historyTitle}
+					</h2>
 					<div className="flex flex-col divide-y divide-border">
 						{entries.map((e) => (
 							<div
@@ -298,23 +299,30 @@ export function BodyMetricsPanel() {
 										{e.bodyFatPct !== undefined && (
 											<span className="text-text-muted">
 												{e.weight !== undefined ? " · " : ""}
-												{e.bodyFatPct}% bf
+												{fmt(t.bodyFatShort, { value: e.bodyFatPct })}
 											</span>
 										)}
 										{e.measurements?.waist !== undefined && (
 											<span className="text-text-muted">
-												{" · "}waist {e.measurements.waist}cm
+												{" · "}
+												{fmt(t.waistShort, { value: e.measurements.waist })}
 											</span>
 										)}
 									</p>
 									<p className="text-xs text-text-muted mt-0.5">
-										{format(new Date(e.date), "EEE, MMM d · h:mm a")}
+										{new Intl.DateTimeFormat(locale, {
+											weekday: "short",
+											month: "short",
+											day: "numeric",
+											hour: "numeric",
+											minute: "2-digit",
+										}).format(new Date(e.date))}
 									</p>
 								</div>
 								<button
 									type="button"
 									onClick={() => void handleRemove(e._id)}
-									aria-label="Delete entry"
+									aria-label={t.deleteEntry}
 									className="p-2 text-text-muted hover:text-danger transition-colors shrink-0"
 								>
 									<Trash2 size={15} />

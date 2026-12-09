@@ -7,6 +7,7 @@ import {
 	isLoadedExercise,
 	isTimedExercise,
 	type LoadUnit,
+	plural,
 	SET_LIMITS,
 	SET_TYPES,
 	type SetType,
@@ -22,6 +23,7 @@ import { useEffect, useRef, useState } from "react";
 import { Stepper } from "#/components/ui/Stepper";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
+import { fmt, useI18n } from "#/lib/i18n";
 import { PlateSheet } from "./PlateSheet";
 import { useRestTimer } from "./RestTimer";
 import { SetCard } from "./SetCard";
@@ -49,6 +51,10 @@ export function ExerciseSection({
 	write,
 }: Props) {
 	const { _id: exerciseId, name: exerciseName, equipment } = exercise;
+	const { locale, messages } = useI18n();
+	const copy = messages.session.exercise;
+	const setTypes = messages.exercise.history.setType;
+	const bodyweight = messages.exercise.history.bodyweight;
 	const toast = useToast();
 	const errorMessage = useConvexErrorMessage();
 	const [attempt, setAttempt] = useState<FunctionArgs<
@@ -65,7 +71,7 @@ export function ExerciseSection({
 	const isBodyweight = !isLoadedExercise(exercise);
 	/** A hold: the set's count is seconds, stepped in fives. */
 	const timed = isTimedExercise(exercise);
-	const countLabel = timed ? "Seconds" : "Reps";
+	const countLabel = timed ? copy.seconds : copy.reps;
 	const defaultCount = timed ? TIMED_DEFAULT_SECONDS : 8;
 	const weightStep = getWeightStep(equipment, exercise.weightIncrement);
 
@@ -134,10 +140,7 @@ export function ExerciseSection({
 			if (payload.setType !== "warmup") startRest();
 		} catch (error) {
 			if (error instanceof ConvexError) setAttempt(null);
-			toast.error(
-				"Couldn't log set",
-				errorMessage(error, "Your input is kept. Please try again."),
-			);
+			toast.error(copy.logFailed, errorMessage(error, copy.logFailedHint));
 		}
 	}
 
@@ -152,21 +155,26 @@ export function ExerciseSection({
 						className="flex items-center gap-1.5 shrink-0 px-2.5 h-8 rounded-lg border border-border bg-surface-2 text-xs font-medium text-text-muted hover:text-accent-ink hover:border-accent-ink/40 transition-colors"
 					>
 						<Weight size={14} />
-						Plates
+						{copy.plates}
 					</button>
 				)}
 			</div>
 
 			{!valid && (
 				<p role="alert" className="text-sm text-text-muted">
-					Enter weight up to {SET_LIMITS.weight.max} kg, {SET_LIMITS.reps.min}–
-					{SET_LIMITS.reps.max} whole {timed ? "seconds" : "reps"}, and optional
-					RPE from {SET_LIMITS.rpe.min} to {SET_LIMITS.rpe.max} in half steps.
+					{fmt(copy.invalid, {
+						maxWeight: SET_LIMITS.weight.max,
+						minCount: SET_LIMITS.reps.min,
+						maxCount: SET_LIMITS.reps.max,
+						unit: timed ? copy.invalidUnit.seconds : copy.invalidUnit.reps,
+						minRpe: SET_LIMITS.rpe.min,
+						maxRpe: SET_LIMITS.rpe.max,
+					})}
 				</p>
 			)}
 			{plannedSets.length > sets.length ? (
 				<p className="text-xs text-text-muted mb-3">
-					{plannedSets.length - sets.length} planned sets remaining ·{" "}
+					{plural(locale, plannedSets.length - sets.length, copy.planned)} ·{" "}
 					{plannedSets[sets.length]?.weight} {plannedSets[sets.length]?.unit} ×{" "}
 					{plannedSets[sets.length]?.reps}
 					{timed ? " s" : ""}
@@ -177,16 +185,22 @@ export function ExerciseSection({
 					<table className="w-full text-sm">
 						<thead>
 							<tr className="border-b border-border">
-								{["#", "Type", "Weight", countLabel, "RPE", "Est. 1RM", ""].map(
-									(h) => (
-										<th
-											key={h}
-											className="text-left pb-2 text-xs text-text-muted font-medium pr-3 first:pl-2 whitespace-nowrap"
-										>
-											{h}
-										</th>
-									),
-								)}
+								{[
+									"#",
+									copy.type,
+									copy.weight,
+									countLabel,
+									"RPE",
+									copy.estimate,
+									"",
+								].map((h) => (
+									<th
+										key={h}
+										className="text-left pb-2 text-xs text-text-muted font-medium pr-3 first:pl-2 whitespace-nowrap"
+									>
+										{h}
+									</th>
+								))}
 							</tr>
 						</thead>
 						<tbody>
@@ -225,16 +239,16 @@ export function ExerciseSection({
 				>
 					<Plus size={18} className="text-accent-ink shrink-0" />
 					<span className="text-sm font-semibold text-text shrink-0">
-						Add set
+						{copy.addSet}
 					</span>
 					<span className="text-xs text-text-muted truncate ml-1 tabular-nums">
 						{isBodyweight
 							? weight > 0
-								? `BW +${weight} kg`
-								: "BW"
+								? `${bodyweight} +${weight} kg`
+								: bodyweight
 							: `${weight} kg`}{" "}
-						· {timed ? `${reps} s` : `${reps} reps`} ·{" "}
-						<span className="capitalize">{setType}</span>
+						· {fmt(timed ? copy.secondsCount : copy.repsCount, { count: reps })}{" "}
+						· {setTypes[setType]}
 					</span>
 				</button>
 			)}
@@ -243,11 +257,13 @@ export function ExerciseSection({
 				className={`flex-col gap-2.5 sm:hidden ${expanded ? "flex" : "hidden"}`}
 			>
 				<div className="flex items-center justify-between">
-					<p className="text-xs text-text-muted">Set {sets.length + 1}</p>
+					<p className="text-xs text-text-muted">
+						{fmt(copy.setNumber, { number: sets.length + 1 })}
+					</p>
 					<button
 						type="button"
 						onClick={() => setExpanded(false)}
-						aria-label="Collapse add set form"
+						aria-label={copy.collapse}
 						className="p-1 text-text-muted hover:text-text transition-colors"
 					>
 						<ChevronUp size={16} />
@@ -262,7 +278,7 @@ export function ExerciseSection({
 						min={SET_LIMITS.weight.min}
 						max={SET_LIMITS.weight.max}
 						unit="kg"
-						label={isBodyweight ? "Added weight" : "Weight"}
+						label={isBodyweight ? copy.addedWeight : copy.weight}
 					/>
 
 					<Stepper
@@ -289,13 +305,13 @@ export function ExerciseSection({
 								type="button"
 								onClick={() => setSetType(type)}
 								className={[
-									"flex-1 h-9 rounded-lg text-xs font-medium capitalize transition-all touch-manipulation",
+									"flex-1 h-9 rounded-lg text-xs font-medium transition-all touch-manipulation",
 									setType === type
 										? "bg-accent-dim text-accent-ink border border-accent-ink/50"
 										: "bg-surface-2 text-text-muted border border-border hover:text-text",
 								].join(" ")}
 							>
-								{type}
+								{setTypes[type]}
 							</button>
 						))}
 					</div>
@@ -305,17 +321,17 @@ export function ExerciseSection({
 						onClick={() => setRpe(undefined)}
 						className="text-xs text-text-muted"
 					>
-						{rpe === undefined ? "RPE not recorded" : "Clear RPE"}
+						{rpe === undefined ? copy.rpeNotRecorded : copy.clearRpe}
 					</button>
 				</fieldset>
 				<button
 					type="button"
 					onClick={() => void handleLogSet()}
 					disabled={!valid || busy}
-					className="w-full h-12 rounded-full bg-accent-fill text-on-accent text-body font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-40 disabled:pointer-events-none mt-1"
+					className="w-full h-12 rounded-full bg-accent-fill text-on-accent text-body font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:bg-disabled-fill disabled:text-on-disabled disabled:pointer-events-none mt-1"
 				>
 					<Plus size={18} />
-					Log set
+					{copy.logSet}
 				</button>
 			</div>
 
@@ -332,7 +348,7 @@ export function ExerciseSection({
 							htmlFor="set-type"
 							className="text-micro text-text-muted uppercase"
 						>
-							Type
+							{copy.type}
 						</label>
 						<select
 							id="set-type"
@@ -341,8 +357,8 @@ export function ExerciseSection({
 							className="h-8 rounded border border-border bg-surface-2 px-2 text-xs text-text focus:outline-none focus:ring-1 focus:ring-accent-ink"
 						>
 							{SET_TYPES.map((t) => (
-								<option key={t} value={t} className="capitalize">
-									{t}
+								<option key={t} value={t}>
+									{setTypes[t]}
 								</option>
 							))}
 						</select>
@@ -353,7 +369,7 @@ export function ExerciseSection({
 							htmlFor="set-weight"
 							className="text-micro text-text-muted uppercase"
 						>
-							{isBodyweight ? "added kg" : "kg"}
+							{isBodyweight ? copy.addedKg : copy.kg}
 						</label>
 						<input
 							id="set-weight"
@@ -372,7 +388,7 @@ export function ExerciseSection({
 							htmlFor="set-reps"
 							className="text-micro text-text-muted uppercase"
 						>
-							{timed ? "Sec" : "Reps"}
+							{timed ? copy.sec : copy.reps}
 						</label>
 						<input
 							id="set-reps"
@@ -410,10 +426,10 @@ export function ExerciseSection({
 				<button
 					type="submit"
 					disabled={!valid || busy}
-					className="h-8 flex items-center gap-1 px-3 rounded border border-accent-ink/40 text-accent-ink text-xs font-medium hover:bg-accent-dim transition-colors disabled:opacity-40 disabled:pointer-events-none"
+					className="h-8 flex items-center gap-1 px-3 rounded border border-accent-ink/40 text-accent-ink text-xs font-medium hover:bg-accent-dim transition-colors disabled:border-border disabled:bg-disabled-fill disabled:text-on-disabled disabled:pointer-events-none"
 				>
 					<Plus size={13} />
-					Log set
+					{copy.logSet}
 				</button>
 			</form>
 

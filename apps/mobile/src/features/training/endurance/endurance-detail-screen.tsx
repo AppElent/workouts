@@ -1,3 +1,4 @@
+import { formatDuration } from "@foundry/core";
 import { useMutation } from "convex/react";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -109,12 +110,11 @@ export function EnduranceDetailScreen({ id }: { id?: Id<"activities"> }) {
 		dateStyle: "full",
 		timeStyle: "short",
 	}).format(new Date(activity.occurredAt));
-	const h = Math.floor(activity.durationSeconds / 3600);
-	const m = Math.floor((activity.durationSeconds % 3600) / 60);
-	const s = activity.durationSeconds % 60;
-	const durationText = [h ? `${h} h` : "", `${m} min`, s ? `${s} s` : ""]
-		.filter(Boolean)
-		.join(" ");
+	const durationText = formatDuration(
+		activity.durationSeconds,
+		t.common.duration,
+		"second",
+	);
 
 	return (
 		<ScrollView

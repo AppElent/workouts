@@ -1,8 +1,10 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getOwned, requireOwned, requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
+import { sessionSummary } from "./lib/sessionHistory";
 import { recalcStrengthReferences } from "./lib/strengthReferences";
 import {
 	ensureSessionExercise,
@@ -28,6 +30,53 @@ export const listRecent = query({
 			.withIndex("by_user_date", (q) => q.eq("userId", userId))
 			.order("desc")
 			.take(Math.min(limit, 50));
+	},
+});
+
+/**
+ * Home's recent sessions (APP-1227): the latest finished ones, newest first,
+ * never active or cancelled, with sets and volume.
+ */
+export const listRecentFinished = query({
+	args: { limit: v.optional(v.number()) },
+	handler: async (ctx, { limit = 5 }) => {
+		const userId = await requireUserId(ctx);
+		const sessions = await ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_status_date", (q) =>
+				q.eq("userId", userId).eq("status", "completed"),
+			)
+			.order("desc")
+			.take(Math.max(1, Math.min(limit, 50)));
+		const timed = new Map<string, boolean>();
+		return Promise.all(
+			sessions.map((session) => sessionSummary(ctx, userId, session, timed)),
+		);
+	},
+});
+
+/** History (APP-1227): finished Strength Sessions, newest first, a page at a time. */
+export const listHistory = query({
+	args: { paginationOpts: paginationOptsValidator },
+	handler: async (ctx, { paginationOpts }) => {
+		const userId = await requireUserId(ctx);
+		const page = await ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_status_date", (q) =>
+				q.eq("userId", userId).eq("status", "completed"),
+			)
+			.order("desc")
+			.paginate({
+				...paginationOpts,
+				numItems: Math.max(1, Math.min(paginationOpts.numItems, 50)),
+			});
+		const timed = new Map<string, boolean>();
+		return {
+			...page,
+			page: await Promise.all(
+				page.page.map((session) => sessionSummary(ctx, userId, session, timed)),
+			),
+		};
 	},
 });
 

@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_app/_authed/hosted-workouts/new")({
 function NewHostedWorkoutPage() {
 	const navigate = useNavigate();
 	return (
-		<div className="mx-auto max-w-3xl p-4 sm:p-6">
+		<div className="mx-auto max-w-3xl p-4 md:p-6">
 			<h1 className="mb-6 text-2xl font-bold text-text">Host Workout</h1>
 			<HostedWorkoutBuilder
 				onSaved={(id) =>

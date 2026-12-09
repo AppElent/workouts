@@ -1,8 +1,9 @@
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import {
-	formatDurationMinutes,
+	formatDuration,
 	formatScore,
+	plural,
 	timedLookup,
 	toKg,
 	workingVolume,
@@ -10,7 +11,6 @@ import {
 import type { Exercise } from "@foundry/core/exercises";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { format } from "date-fns";
 import {
 	CheckCircle2,
 	Clock,
@@ -23,7 +23,12 @@ import {
 import { useConfirm } from "#/components/ui/confirm-dialog";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
+import { fmt, useI18n } from "#/lib/i18n";
+import { formatMediumDate, formatTime } from "#/lib/i18n/format";
 import { setCount } from "#/lib/load";
+
+/** The web summary is English-only; the phone takes these from its catalog. */
+const DURATION_UNITS = { hour: "h", minute: "min", second: "s" };
 
 interface Props {
 	session: Doc<"workoutSessions">;
@@ -32,6 +37,9 @@ interface Props {
 }
 
 export function SessionSummary({ session, sets, exerciseMap }: Props) {
+	const { locale, messages } = useI18n();
+	const copy = messages.session.summary;
+	const bodyweight = messages.exercise.history.bodyweight;
 	const navigate = useNavigate();
 	const removeSession = useMutation(api.workoutSessions.remove);
 	const confirm = useConfirm();
@@ -66,7 +74,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 		);
 		return {
 			id,
-			name: exerciseMap.get(id)?.name ?? "Unknown",
+			name: exerciseMap.get(id)?.name ?? copy.unknownExercise,
 			sets: exerciseSets,
 			bestSet,
 		};
@@ -74,9 +82,9 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 
 	async function handleDelete() {
 		const ok = await confirm({
-			title: "Delete this workout?",
-			description: "This cannot be undone.",
-			confirmLabel: "Delete workout",
+			title: copy.deleteConfirm.title,
+			description: copy.deleteConfirm.description,
+			confirmLabel: copy.deleteConfirm.confirm,
 			destructive: true,
 		});
 		if (!ok) return;
@@ -84,12 +92,12 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 			await removeSession({ id: session._id });
 		} catch (err) {
 			toast.error(
-				"Couldn't delete workout",
-				errorMessage(err, "Please try again."),
+				copy.deleteFailed,
+				errorMessage(err, messages.session.tryAgain),
 			);
 			return;
 		}
-		void navigate({ to: "/log" });
+		void navigate({ to: "/train" });
 	}
 
 	return (
@@ -100,29 +108,32 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 						<>
 							<CheckCircle2 size={16} className="text-accent-ink" />
 							<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-accent-dim text-accent-ink">
-								Workout Complete
+								{copy.completed}
 							</span>
 						</>
 					) : (
 						<>
 							<XCircle size={16} className="text-text-muted" />
 							<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-text/5 text-text-muted">
-								Workout Cancelled
+								{copy.cancelled}
 							</span>
 						</>
 					)}
 				</div>
 				<h1 className="text-xl font-bold text-text">
-					{session.name ?? "Workout Session"}
+					{session.name ?? copy.untitled}
 				</h1>
 				<div className="flex items-center gap-3 mt-1 text-xs text-text-muted">
 					<span>
-						{format(new Date(session.startTime), "h:mm a · MMM d, yyyy")}
+						{fmt(copy.when, {
+							time: formatTime(locale, session.startTime),
+							date: formatMediumDate(locale, session.startTime),
+						})}
 					</span>
 					{durationMs !== null && (
 						<span className="flex items-center gap-1">
 							<Clock size={11} />
-							{formatDurationMinutes(durationMs)}
+							{formatDuration(durationMs / 1000, DURATION_UNITS)}
 						</span>
 					)}
 				</div>
@@ -130,13 +141,13 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 
 			<div className="grid grid-cols-2 gap-3 mb-6">
 				<div className="rounded-xl bg-text/5 p-4">
-					<p className="text-xs text-text-muted mb-1">Total Sets</p>
+					<p className="text-xs text-text-muted mb-1">{copy.totalSets}</p>
 					<p className="text-2xl font-bold text-text">{sets.length}</p>
 				</div>
 				<div className="rounded-xl bg-text/5 p-4">
-					<p className="text-xs text-text-muted mb-1">Volume</p>
+					<p className="text-xs text-text-muted mb-1">{copy.volume}</p>
 					<p className="text-2xl font-bold text-text">
-						{totalVolume > 0 ? `${totalVolume.toLocaleString()} kg` : "—"}
+						{totalVolume > 0 ? `${totalVolume.toLocaleString(locale)} kg` : "—"}
 					</p>
 				</div>
 			</div>
@@ -145,7 +156,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 				{exerciseBreakdown.length === 0 ? (
 					<div className="rounded-xl bg-text/5 p-4 text-sm text-text-muted flex items-center gap-2">
 						<Dumbbell size={14} />
-						No sets logged
+						{copy.noSets}
 					</div>
 				) : (
 					exerciseBreakdown.map((ex) => (
@@ -155,7 +166,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 									{ex.name}
 								</span>
 								<span className="text-xs text-text-muted">
-									{ex.sets.length} {ex.sets.length === 1 ? "set" : "sets"}
+									{plural(locale, ex.sets.length, copy.sets)}
 								</span>
 							</div>
 							<div className="flex flex-wrap gap-2">
@@ -168,15 +179,18 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 												: "bg-text/5 text-text-muted"
 										}`}
 									>
-										{i + 1}. {s.weight > 0 ? `${s.weight}${s.unit}` : "BW"} ×{" "}
+										{i + 1}.{" "}
+										{s.weight > 0 ? `${s.weight}${s.unit}` : bodyweight} ×{" "}
 										{setCount(s, isTimed(ex.id))}
 									</span>
 								))}
 							</div>
 							{ex.bestSet && ex.bestSet.weight > 0 && !isTimed(ex.id) && (
 								<p className="text-xs text-text-muted mt-2">
-									Best: {ex.bestSet.weight}
-									{ex.bestSet.unit} × {ex.bestSet.reps} reps
+									{fmt(copy.best, {
+										load: `${ex.bestSet.weight}${ex.bestSet.unit}`,
+										reps: ex.bestSet.reps,
+									})}
 								</p>
 							)}
 						</div>
@@ -186,7 +200,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 
 			{wodResults.length > 0 && (
 				<div className="mt-4 flex flex-col gap-2">
-					<h3 className="text-sm font-semibold text-text">WODs</h3>
+					<h3 className="text-sm font-semibold text-text">{copy.wods}</h3>
 					{wodResults.map((r) => {
 						const wod = wodMap.get(r.wodId as string);
 						if (!wod) return null;
@@ -214,14 +228,14 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 					className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-accent-fill text-on-accent text-sm font-bold hover:bg-accent-pressed transition-colors"
 				>
 					<LayoutDashboard size={15} />
-					Go to Dashboard
+					{copy.dashboard}
 				</Link>
 				<Link
-					to="/log"
+					to="/train"
 					className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-border text-text-muted text-sm hover:text-text hover:border-border-strong transition-colors"
 				>
 					<ListChecks size={15} />
-					Back to Log
+					{copy.backToLog}
 				</Link>
 				<button
 					type="button"
@@ -229,7 +243,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 					className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-border text-text-muted text-sm hover:text-danger hover:border-danger/30 transition-colors"
 				>
 					<Trash2 size={15} />
-					Delete
+					{copy.delete}
 				</button>
 			</div>
 		</div>

@@ -13,6 +13,7 @@ import { useConfirm } from "#/components/ui/confirm-dialog";
 import { Modal, ModalTitle } from "#/components/ui/Modal";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
+import { fmt, useMessages } from "#/lib/i18n";
 
 type Unit = Doc<"sets">["unit"];
 
@@ -82,6 +83,9 @@ export function SetEditSheet({
 	busy,
 	write,
 }: Props) {
+	const { session, exercise } = useMessages();
+	const copy = session.sheet;
+	const setTypes = exercise.history.setType;
 	const toast = useToast();
 	const errorMessage = useConvexErrorMessage();
 	const confirm = useConfirm();
@@ -152,10 +156,7 @@ export function SetEditSheet({
 			);
 			if (saved) onClose();
 		} catch (error) {
-			toast.error(
-				"Could not save set",
-				errorMessage(error, "Your changes are kept. Please try again."),
-			);
+			toast.error(copy.saveFailed, errorMessage(error, copy.saveFailedHint));
 		}
 	};
 
@@ -163,8 +164,8 @@ export function SetEditSheet({
 		if (
 			busy ||
 			!(await confirm({
-				title: "Delete this set?",
-				confirmLabel: "Delete set",
+				title: copy.deleteTitle,
+				confirmLabel: copy.deleteConfirm,
 				destructive: true,
 			}))
 		)
@@ -172,10 +173,7 @@ export function SetEditSheet({
 		try {
 			if (await write(() => removeSet({ id: set._id }))) onClose();
 		} catch (error) {
-			toast.error(
-				"Could not delete set",
-				errorMessage(error, "Please try again."),
-			);
+			toast.error(copy.deleteFailed, errorMessage(error, session.tryAgain));
 		}
 	};
 
@@ -184,8 +182,8 @@ export function SetEditSheet({
 		if (
 			dirty &&
 			!(await confirm({
-				title: "Discard changes to this saved set?",
-				confirmLabel: "Discard",
+				title: copy.discardTitle,
+				confirmLabel: copy.discard,
 				destructive: true,
 			}))
 		)
@@ -268,7 +266,7 @@ export function SetEditSheet({
 			>
 				<div>
 					<ModalTitle className="text-micro font-bold uppercase tracking-[0.1em] text-accent-ink">
-						Set {set.setNumber}
+						{fmt(copy.title, { number: set.setNumber })}
 					</ModalTitle>
 					<div className="text-base font-bold text-text mt-0.5">
 						{exerciseName}
@@ -279,7 +277,7 @@ export function SetEditSheet({
 					onClick={requestClose}
 					onPointerDown={(e) => e.stopPropagation()}
 					className="p-1.5 text-text-muted hover:text-text transition-colors"
-					aria-label="Close"
+					aria-label={copy.close}
 				>
 					<X size={20} />
 				</button>
@@ -288,10 +286,10 @@ export function SetEditSheet({
 			<div className="mb-3.5">
 				<div className="flex items-baseline justify-between mb-1.5">
 					<span className="text-micro font-bold uppercase tracking-[0.1em] text-text-muted">
-						Weight · {draft.unit}
+						{fmt(copy.weight, { unit: draft.unit })}
 					</span>
 					<span className="text-micro uppercase tracking-[0.05em] text-text-faint">
-						step {inc}
+						{fmt(copy.step, { step: inc })}
 					</span>
 				</div>
 				<BigStepper
@@ -300,13 +298,15 @@ export function SetEditSheet({
 					min={SET_LIMITS.weight.min}
 					max={SET_LIMITS.weight.max}
 					quickJumps={weightJumps}
+					decreaseLabel={copy.decrease}
+					increaseLabel={copy.increase}
 					onChange={(v) => update({ weight: v })}
 				/>
 			</div>
 
 			<div className="mb-3.5">
 				<div className="text-micro font-bold uppercase tracking-[0.1em] text-text-muted mb-1.5">
-					{timed ? "Seconds" : "Reps"}
+					{timed ? copy.seconds : copy.reps}
 				</div>
 				<BigStepper
 					value={draft.reps}
@@ -314,6 +314,8 @@ export function SetEditSheet({
 					min={SET_LIMITS.reps.min}
 					max={SET_LIMITS.reps.max}
 					quickJumps={repsJumps}
+					decreaseLabel={copy.decrease}
+					increaseLabel={copy.increase}
 					onChange={(v) => update({ reps: v })}
 				/>
 			</div>
@@ -346,7 +348,7 @@ export function SetEditSheet({
 
 			<div className="mb-4">
 				<div className="text-micro font-bold uppercase tracking-[0.1em] text-text-muted mb-1.5">
-					Type
+					{copy.type}
 				</div>
 				<div className="grid grid-flow-col auto-cols-fr gap-1">
 					{SET_TYPES.map((type) => {
@@ -357,7 +359,7 @@ export function SetEditSheet({
 								key={type}
 								type="button"
 								onClick={() => update({ setType: type })}
-								className="h-10 rounded-lg text-eyebrow font-semibold capitalize border transition-colors"
+								className="h-10 rounded-lg text-eyebrow font-semibold border transition-colors"
 								style={{
 									background: sel
 										? `color-mix(in srgb, ${color} 13%, transparent)`
@@ -368,7 +370,7 @@ export function SetEditSheet({
 										: "var(--border)",
 								}}
 							>
-								{type}
+								{setTypes[type]}
 							</button>
 						);
 					})}
@@ -377,14 +379,14 @@ export function SetEditSheet({
 
 			{confirmingDiscard ? (
 				<div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-surface-2 border border-border">
-					<span className="text-xs text-text">Discard unsaved changes?</span>
+					<span className="text-xs text-text">{copy.discardPrompt}</span>
 					<div className="flex gap-2">
 						<button
 							type="button"
 							onClick={() => setConfirmingDiscard(false)}
 							className="px-3 py-1.5 rounded-md text-xs font-semibold text-text-muted hover:text-text transition-colors"
 						>
-							Keep editing
+							{copy.keepEditing}
 						</button>
 						<button
 							type="button"
@@ -394,7 +396,7 @@ export function SetEditSheet({
 							}}
 							className="px-3 py-1.5 rounded-md bg-danger-soft text-danger text-xs font-semibold"
 						>
-							Discard
+							{copy.discard}
 						</button>
 					</div>
 				</div>
@@ -406,7 +408,7 @@ export function SetEditSheet({
 						className="flex items-center gap-1.5 px-3.5 py-3 rounded-lg bg-danger-soft text-danger text-label font-semibold"
 					>
 						<Trash2 size={14} />
-						Delete
+						{copy.delete}
 					</button>
 					<button
 						type="button"
@@ -414,15 +416,15 @@ export function SetEditSheet({
 						className="flex items-center gap-1.5 px-3.5 py-3 rounded-lg bg-surface-2 text-text text-label font-semibold border border-border"
 					>
 						<Copy size={14} />
-						Repeat
+						{copy.repeat}
 					</button>
 					<button
 						type="button"
 						onClick={() => void handleSave()}
 						disabled={!dirty || busy}
-						className="flex-1 px-4 py-3 rounded-lg bg-accent-fill text-on-accent text-label font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+						className="flex-1 px-4 py-3 rounded-lg bg-accent-fill text-on-accent text-label font-bold disabled:bg-disabled-fill disabled:text-on-disabled disabled:cursor-not-allowed"
 					>
-						Save
+						{copy.save}
 					</button>
 				</div>
 			)}
@@ -437,6 +439,8 @@ interface BigStepperProps {
 	max: number;
 	quickJumps: number[];
 	onChange: (v: number) => void;
+	decreaseLabel: string;
+	increaseLabel: string;
 }
 
 function BigStepper({
@@ -446,6 +450,8 @@ function BigStepper({
 	max,
 	quickJumps,
 	onChange,
+	decreaseLabel,
+	increaseLabel,
 }: BigStepperProps) {
 	const clamp = (v: number) => Math.min(max, Math.max(min, +v.toFixed(2)));
 	return (
@@ -455,7 +461,7 @@ function BigStepper({
 					type="button"
 					onClick={() => onChange(clamp(value - step))}
 					className="w-16 h-full grid place-items-center text-text active:bg-text/5"
-					aria-label="Decrease"
+					aria-label={decreaseLabel}
 				>
 					<Minus size={22} strokeWidth={2.5} />
 				</button>
@@ -466,7 +472,7 @@ function BigStepper({
 					type="button"
 					onClick={() => onChange(clamp(value + step))}
 					className="w-16 h-full grid place-items-center text-text active:bg-text/5"
-					aria-label="Increase"
+					aria-label={increaseLabel}
 				>
 					<Plus size={22} strokeWidth={2.5} />
 				</button>
