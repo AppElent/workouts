@@ -567,6 +567,39 @@ describe("the nutrition day", () => {
 		expect(screen.getByText(/≥ 0 g/)).toBeTruthy();
 	});
 
+	it("shows the met label on the ring when an estimated total meets a minimum", async () => {
+		mockUseQuery.mockImplementation((reference, _args?) => {
+			if (getFunctionName(reference) === "nutritionGoals:forDate") {
+				return {
+					goals: [{ nutrient: "energy", direction: "min", target: 2000 }],
+					basis: "reference",
+					effectiveFrom: null,
+				};
+			}
+			return {
+				entries: [],
+				totals: {
+					energy: {
+						amount: 2100,
+						entryCount: 1,
+						valueCount: 1,
+						traceCount: 0,
+						absentCount: 0,
+						incomplete: false,
+						qualified: true,
+					},
+				},
+			};
+		});
+		await renderApp();
+
+		// APP-1350: the status label stays, no "Approximate".
+		expect((await screen.findAllByText("Minimum met")).length).toBeGreaterThan(
+			0,
+		);
+		expect(screen.queryByText("Approximate")).toBeNull();
+	});
+
 	it("marks no day as trained without a completed Activity", async () => {
 		await renderApp();
 
