@@ -1,4 +1,8 @@
-import { formatNutrientAmount, formatNutrientTotal } from "./nutrient-amount";
+import {
+	formatNutrientAmount,
+	formatNutrientAverage,
+	formatNutrientTotal,
+} from "./nutrient-amount";
 
 describe("nutrient amounts", () => {
 	it("round per nutrient and use the language's digits", () => {
@@ -26,5 +30,30 @@ describe("nutrient amounts", () => {
 				"en",
 			),
 		).toBe("~ 10");
+	});
+});
+
+describe("formatNutrientAverage", () => {
+	it('marks an average that includes an estimate with "~"', () => {
+		expect(
+			formatNutrientAverage("energy", { value: 698.4, qualified: true }, "en"),
+		).toBe("~ 698");
+		expect(
+			formatNutrientAverage(
+				"energy",
+				{ value: 1698.4, qualified: true },
+				"nl",
+				{ unit: true },
+			),
+		).toBe("~ 1.698 kcal");
+	});
+	it("leaves an average of measured days unmarked", () => {
+		expect(
+			formatNutrientAverage(
+				"energy",
+				{ value: 1698.4, qualified: false },
+				"en",
+			),
+		).toBe("1,698");
 	});
 });

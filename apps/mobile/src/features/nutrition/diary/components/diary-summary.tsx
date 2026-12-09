@@ -36,8 +36,8 @@ type RingState =
 	| { kind: "noGoal" }
 	| { kind: "empty" }
 	| { kind: "incomplete" }
-	| { kind: "over"; amount: number }
-	| { kind: "left"; amount: number }
+	| { kind: "over"; amount: number; approximate: boolean }
+	| { kind: "left"; amount: number; approximate: boolean }
 	| { kind: "status"; label: string };
 
 export function DiarySummary({
@@ -60,7 +60,12 @@ export function DiarySummary({
 	const total = totals.energy;
 	const eaten = total?.amount ?? 0;
 	const target = energy?.max ?? energy?.min;
-	const kcal = (value: number) => formatNutrientAmount("energy", value, locale);
+	const kcal = (value: number, approximate = false) =>
+		formatNutrientTotal(
+			"energy",
+			{ amount: value, incomplete: false, qualified: approximate },
+			locale,
+		);
 	const ring = ringState(
 		energy,
 		total,
@@ -79,9 +84,9 @@ export function DiarySummary({
 				: ring.kind === "incomplete"
 					? t.nutrition.goals.incomplete
 					: ring.kind === "over"
-						? fmt(copy.over, { amount: kcal(ring.amount) })
+						? fmt(copy.over, { amount: kcal(ring.amount, ring.approximate) })
 						: ring.kind === "left"
-							? fmt(copy.left, { amount: kcal(ring.amount) })
+							? fmt(copy.left, { amount: kcal(ring.amount, ring.approximate) })
 							: ring.label;
 	const ringLabel =
 		ring.kind === "noGoal" || target === undefined
@@ -95,7 +100,9 @@ export function DiarySummary({
 					goal: kcal(target),
 					status:
 						ring.kind === "over"
-							? fmt(copy.overSpoken, { amount: kcal(ring.amount) })
+							? fmt(copy.overSpoken, {
+									amount: kcal(ring.amount, ring.approximate),
+								})
 							: ring.kind === "empty"
 								? copy.nothingYetSpoken
 								: ringText,
@@ -289,13 +296,23 @@ function ringState(
 	if (evaluation.status === "noGoal") return { kind: "noGoal" };
 	if (evaluation.status === "empty") return { kind: "empty" };
 	if (evaluation.status === "exceeded")
-		return { kind: "over", amount: evaluation.over ?? 0 };
+		return {
+			kind: "over",
+			amount: evaluation.over ?? 0,
+			approximate: evaluation.approximate,
+		};
 	if (evaluation.status === "incomplete") return { kind: "incomplete" };
 	// What is left counts toward the goal the ring shows (max, else min), so
-	// "1,000 / 2,200" with a 1,800–2,200 range reads "1,200 kcal left".
-	if (!evaluation.approximate && target !== undefined) {
+	// "1,000 / 2,200" with a 1,800–2,200 range reads "1,200 kcal left", and
+	// "~ 1,200 kcal left" when the total includes estimates (APP-1219).
+	if (target !== undefined) {
 		const left = target - (total?.amount ?? 0);
-		if (left > 0) return { kind: "left", amount: left };
+		if (left > 0)
+			return {
+				kind: "left",
+				amount: left,
+				approximate: evaluation.approximate,
+			};
 	}
 	return { kind: "status", label: statusLabel ?? "" };
 }

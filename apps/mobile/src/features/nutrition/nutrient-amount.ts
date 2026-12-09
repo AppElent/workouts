@@ -31,3 +31,21 @@ export function formatNutrientTotal(
 	if (total?.qualified) return `~ ${amount}`;
 	return amount;
 }
+
+/**
+ * An average per day, marked "~" when one of the days it averages includes an
+ * estimate. Incomplete days are left out of an average, so it is never "≥".
+ */
+export function formatNutrientAverage(
+	key: NutrientKey,
+	average: { readonly value: number; readonly qualified: boolean },
+	locale: Locale,
+	options?: FormatOptions,
+): string {
+	return formatNutrientTotal(
+		key,
+		{ amount: average.value, incomplete: false, qualified: average.qualified },
+		locale,
+		options,
+	);
+}
