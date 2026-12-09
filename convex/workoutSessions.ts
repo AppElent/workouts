@@ -1,11 +1,14 @@
-import { paginationOptsValidator } from "convex/server";
+import {
+	paginationOptsValidator,
+	paginationResultValidator,
+} from "convex/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getOwned, requireOwned, requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
-import { sessionSummary } from "./lib/sessionHistory";
+import { sessionSummary, sessionSummaryValidator } from "./lib/sessionHistory";
 import { recalcStrengthReferences } from "./lib/strengthReferences";
 import {
 	ensureSessionExercise,
@@ -40,6 +43,7 @@ export const listRecent = query({
  */
 export const listRecentFinished = query({
 	args: { limit: v.optional(v.number()) },
+	returns: v.array(sessionSummaryValidator),
 	handler: async (ctx, { limit = 5 }) => {
 		const userId = await requireUserId(ctx);
 		const sessions = await ctx.db
@@ -59,6 +63,7 @@ export const listRecentFinished = query({
 /** History (APP-1227): finished Strength Sessions, newest first, a page at a time. */
 export const listHistory = query({
 	args: { paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(sessionSummaryValidator),
 	handler: async (ctx, { paginationOpts }) => {
 		const userId = await requireUserId(ctx);
 		const page = await ctx.db

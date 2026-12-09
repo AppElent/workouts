@@ -1,7 +1,18 @@
 import { isTimedExercise, workingVolume } from "@foundry/core";
+import { type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { resolveExercise } from "./exerciseCatalog";
+
+/** The shape {@link sessionSummary} returns, for the queries' `returns`. */
+export const sessionSummaryValidator = v.object({
+	_id: v.id("workoutSessions"),
+	date: v.number(),
+	name: v.optional(v.string()),
+	durationSeconds: v.number(),
+	setCount: v.number(),
+	volumeKg: v.number(),
+});
 
 /**
  * A finished Strength Session as Home and History list it (APP-1227): its
@@ -12,7 +23,7 @@ export async function sessionSummary(
 	userId: string,
 	session: Doc<"workoutSessions">,
 	timed: Map<string, boolean>,
-) {
+): Promise<Infer<typeof sessionSummaryValidator>> {
 	const sets = await ctx.db
 		.query("sets")
 		.withIndex("by_session", (q) => q.eq("sessionId", session._id))
