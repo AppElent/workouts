@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing what a paired Apple Watch may call, its key, pairing, or the /watch/v1 routes.
-version: 1.0.0
+version: 1.1.0
 status: current
 ---
 
@@ -59,17 +59,23 @@ local day; default the day at `utcOffsetMinutes`) and `utcOffsetMinutes` (minute
   "session": { "id": "…", "name": "Push A", "startedAt": 1765100000000, "setsLogged": 6 } | null,
   "nutrition": {
     "date": "2026-12-07",
-    "energy": { "goal": 2300, "direction": "max", "eaten": 460, "left": 1840 } | null,
-    "protein": { "goal": 160, "direction": "min", "eaten": 48, "left": 112 } | null
+    "energy": { "goal": 2300, "direction": "max", "eaten": 460, "left": 1840, "approximate": false, "incomplete": false } | null,
+    "protein": { "goal": 160, "direction": "min", "eaten": 48, "left": 112, "approximate": false, "incomplete": false } | null
   },
   "week": { "from": "2026-12-07", "sessions": 2, "volumeKg": 18240, "runs": 1, "runMeters": 8200, "rides": 0, "rideMeters": 0 },
-  "nextRoutine": { "id": "…", "name": "Push A", "exerciseCount": 4, "lastDoneAt": 1764900000000 | null, "doneToday": false } | null
+  "nextRoutine": { "id": "…", "name": "Push A", "exerciseCount": 4, "lastDoneAt": 1764900000000 | null, "doneToday": false } | null,
+  "doneRoutine": { "id": "…", "name": "Benen", "minutes": 52 | null } | null
 }
 ```
 
-`energy` is kcal, `protein` grams; `null` without that goal. `left` may be
-negative (over goal). `nextRoutine` is the routine not done longest (never
-done first); `null` without routines.
+`energy` is kcal, `protein` grams; `null` without that goal. With both a
+minimum and a maximum, `goal` is the maximum, as in the phone's diary.
+`direction` is `min` only without a maximum. `left` may be
+negative (over goal). `approximate`: estimates are in the total (the phone's
+`~`); `incomplete`: a logged food lacks the figure (the phone's `≥`). `nextRoutine` is the routine not done longest (never
+done first); `null` without routines. `doneRoutine` is the routine of the last
+session finished on `date`, with its length; the watch shows it instead of the
+start row. `null` when none was.
 
 ### `GET /watch/v1/session`
 
