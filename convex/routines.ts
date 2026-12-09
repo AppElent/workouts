@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
+import { routineDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
 import { requireExercise, resolveExercise } from "./lib/exerciseCatalog";
 import { withCreateReceipt } from "./lib/operationReceipt";
@@ -76,6 +77,15 @@ async function checkedRoutine(
 
 export const list = query({
 	args: {},
+	returns: v.array(
+		routineDocument.extend({
+			exercises: v.array(
+				routineDocument.fields.exercises.element.extend({
+					exerciseName: v.string(),
+				}),
+			),
+		}),
+	),
 	handler: async (ctx) => {
 		const userId = await requireUserId(ctx);
 		const routines = await ctx.db
@@ -122,6 +132,7 @@ export const create = mutation({
 
 export const remove = mutation({
 	args: { id: v.id("routines") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		await requireOwned(ctx, await requireUserId(ctx), id);
 		await ctx.db.delete(id);
@@ -150,6 +161,7 @@ export const startSession = mutation({
 		/** For a session logged afterwards; defaults to now. */
 		startTime: v.optional(v.number()),
 	},
+	returns: v.id("workoutSessions"),
 	handler: async (ctx, { routineId, startTime }) =>
 		startRoutineSession(ctx, await requireUserId(ctx), routineId, startTime),
 });

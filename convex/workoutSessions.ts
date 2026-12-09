@@ -6,6 +6,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getOwned, requireOwned, requireUserId } from "./lib/auth";
+import { workoutSessionDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
 import { sessionSummary, sessionSummaryValidator } from "./lib/sessionHistory";
@@ -22,11 +23,13 @@ import { exerciseReference, loadUnit, plannedSet } from "./lib/validators";
 
 export const getActive = query({
 	args: {},
+	returns: v.union(workoutSessionDocument, v.null()),
 	handler: async (ctx) => getActiveSession(ctx, await requireUserId(ctx)),
 });
 
 export const listRecent = query({
 	args: { limit: v.optional(v.number()) },
+	returns: v.array(workoutSessionDocument),
 	handler: async (ctx, { limit = 5 }) => {
 		const userId = await requireUserId(ctx);
 		return ctx.db
@@ -96,6 +99,13 @@ export const TRAIN_HUB_SCAN_LIMIT = 2000;
  */
 export const trainHubSummary = query({
 	args: {},
+	returns: v.object({
+		finishedCount: v.number(),
+		capped: v.boolean(),
+		routines: v.array(
+			v.object({ routineId: v.id("routines"), lastFinishedAt: v.number() }),
+		),
+	}),
 	handler: async (ctx) => {
 		const userId = await requireUserId(ctx);
 		const sessions = await ctx.db
@@ -124,6 +134,7 @@ export const trainHubSummary = query({
 
 export const getById = query({
 	args: { id: v.id("workoutSessions") },
+	returns: v.union(workoutSessionDocument, v.null()),
 	handler: async (ctx, { id }) => getOwned(ctx, await requireUserId(ctx), id),
 });
 
@@ -138,6 +149,7 @@ export const create = mutation({
 		 */
 		exerciseId: v.optional(exerciseReference),
 	},
+	returns: v.id("workoutSessions"),
 	handler: async (ctx, { name, startTime, exerciseId }) => {
 		const userId = await requireUserId(ctx);
 		if (exerciseId !== undefined) {
@@ -150,6 +162,7 @@ export const create = mutation({
 
 export const addExercise = mutation({
 	args: { sessionId: v.id("workoutSessions"), exerciseId: exerciseReference },
+	returns: exerciseReference,
 	handler: async (ctx, { sessionId, exerciseId }) =>
 		ensureSessionExercise(ctx, await requireUserId(ctx), sessionId, exerciseId),
 });
@@ -201,6 +214,7 @@ export const finish = mutation({
 		/** For a session logged afterwards; defaults to now. */
 		endTime: v.optional(v.number()),
 	},
+	returns: v.null(),
 	handler: async (ctx, { id, endTime }) => {
 		await finishSession(ctx, await requireUserId(ctx), id, endTime);
 	},
@@ -208,6 +222,7 @@ export const finish = mutation({
 
 export const cancel = mutation({
 	args: { id: v.id("workoutSessions") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const session = await requireOwned(ctx, await requireUserId(ctx), id);
 		if (session.status === "cancelled") return;
@@ -218,6 +233,7 @@ export const cancel = mutation({
 
 export const remove = mutation({
 	args: { id: v.id("workoutSessions") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		await requireOwned(ctx, userId, id);

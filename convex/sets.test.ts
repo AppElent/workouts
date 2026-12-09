@@ -184,3 +184,79 @@ it("refuses a note over 500 characters on log and update", async () => {
 	).rejects.toThrow("tooLong");
 	expect((await read(id))?.notes).toBe(full);
 });
+
+it("returns sets and log results in their stored shape, with and without optional fields", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	const sessionId = await alice.mutation(api.workoutSessions.create, {});
+	const base = {
+		sessionId,
+		exerciseId,
+		setNumber: 1,
+		reps: 5,
+		weight: 60,
+		unit: "kg" as const,
+		setType: "working" as const,
+	};
+	const full = { rpe: 8.5, notes: "Paused" };
+	const id = await alice.mutation(api.sets.add, {
+		...base,
+		...full,
+		operationId: "full",
+	});
+	// A set from before references and verification were stored.
+	const legacyId = await t.run((ctx) =>
+		ctx.db.insert("sets", {
+			...base,
+			userId: "alice",
+			setNumber: 2,
+			loggedAt: 1,
+		}),
+	);
+	const sets = await alice.query(api.sets.listForSession, { sessionId });
+	expect(sets).toEqual([
+		{
+			...base,
+			...full,
+			_id: id,
+			_creationTime: expect.any(Number),
+			userId: "alice",
+			loggedAt: expect.any(Number),
+			performanceVerified: true,
+			referenceKind: "calculated",
+			referenceValueKg: expect.any(Number),
+		},
+		{
+			...base,
+			_id: legacyId,
+			_creationTime: expect.any(Number),
+			userId: "alice",
+			setNumber: 2,
+			loggedAt: 1,
+		},
+	]);
+	expect(
+		await alice.query(api.sets.getLastForExercise, { exerciseId }),
+	).toEqual(sets[0]);
+
+	const result = (operationId: string) =>
+		alice.query(api.sets.getLogResult, { operationId });
+	expect(await result("unknown")).toBeNull();
+	expect(await result("full")).toEqual({ setId: id, status: "saved" });
+	expect(await alice.mutation(api.sets.update, { id, reps: 6 })).toBeNull();
+	expect(await alice.mutation(api.sets.remove, { id })).toBeNull();
+	expect(await result("full")).toEqual({ setId: id, status: "removed" });
+
+	for (const call of [
+		() => t.query(api.sets.listForSession, { sessionId }),
+		() => t.query(api.sets.getLastForExercise, { exerciseId }),
+		() => t.query(api.sets.getLogResult, { operationId: "full" }),
+		() => t.mutation(api.sets.add, { ...base, operationId: "signed-out" }),
+		() => t.mutation(api.sets.update, { id: legacyId, reps: 6 }),
+		() => t.mutation(api.sets.remove, { id: legacyId }),
+	])
+		await expect(call()).rejects.toMatchObject({
+			data: { code: "unauthenticated" },
+		});
+});

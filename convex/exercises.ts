@@ -7,6 +7,7 @@ import { v } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { getOptionalUserId, requireOwned, requireUserId } from "./lib/auth";
+import { setDocument } from "./lib/documents";
 import { appError, checked } from "./lib/errors";
 import {
 	exerciseDocument,
@@ -43,6 +44,12 @@ export const getById = query({
 
 export const getHistory = query({
 	args: { exerciseId: exerciseReference },
+	returns: v.array(
+		setDocument.extend({
+			sessionDate: v.number(),
+			sessionName: v.union(v.string(), v.null()),
+		}),
+	),
 	handler: async (ctx, { exerciseId }) => {
 		const userId = await requireUserId(ctx);
 		const userSets = await exerciseSets(ctx, userId, exerciseId);
@@ -146,6 +153,7 @@ export const update = mutation({
 
 export const remove = mutation({
 	args: { id: exerciseReference },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		const { _id: documentId } = await requirePersonalExercise(ctx, userId, id);
