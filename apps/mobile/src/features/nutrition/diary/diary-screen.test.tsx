@@ -10,7 +10,12 @@
 import { shiftIsoDate as diaryShift, shiftIsoDate } from "@foundry/core";
 import { useMutation, useQuery, useQuery_experimental } from "convex/react";
 import { getFunctionName } from "convex/server";
-import { fireEvent, screen, waitFor } from "expo-router/testing-library";
+import {
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from "expo-router/testing-library";
 import * as ReactNative from "react-native";
 import {
 	formatLongDate as diaryDateLabel,
@@ -633,5 +638,29 @@ describe("the nutrition day", () => {
 		expect(
 			screen.getByLabelText("Energy: 76 of 2,000 kcal, 1,924 kcal left"),
 		).toBeTruthy();
+	});
+});
+
+describe("the week strip at the largest text size (APP-1342)", () => {
+	it("keeps each day's weekday and date on one line, at a capped scale", async () => {
+		jest
+			.spyOn(ReactNative, "useWindowDimensions")
+			.mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 3 });
+		await renderApp();
+		await screen.findByText("Today");
+
+		const today = new Date();
+		// The label can go on with markers (", trained"), so match its start.
+		const day = screen.getByLabelText(
+			new RegExp(`^${diaryDateLabel(todayIsoDate(), "en")}`),
+		);
+		const weekday = within(day).getByText(
+			today.toLocaleDateString("en", { weekday: "short" }).slice(0, 2),
+		);
+		const date = within(day).getByText(String(today.getDate()));
+		for (const text of [weekday, date]) {
+			expect(text.props.numberOfLines).toBe(1);
+			expect(text.props.maxFontSizeMultiplier).toBe(1.5);
+		}
 	});
 });
