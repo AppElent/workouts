@@ -15,7 +15,14 @@ import {
 	type Tokens,
 	useThemedStyles,
 } from "../theme";
-import { AppText } from "./text";
+import { AppText, TextScaleCap } from "./text";
+
+/**
+ * A day column is a seventh of the screen, so at the largest text sizes its
+ * weekday and day number would wrap per character (APP-1349, as APP-1342).
+ * Past this scale the grid's text stops growing; each text stays on one line.
+ */
+const GRID_MAX_TEXT_SCALE = 1.5;
 
 export type MonthCalendarLabels = {
 	previousMonth: string;
@@ -138,51 +145,61 @@ export function MonthCalendar({
 					</AppText>
 				</Pressable>
 			</View>
-			<View style={styles.weekdays}>
-				{weekdays(dateLocale(locale)).map((weekday) => (
-					<AppText key={weekday} variant="caption" style={styles.weekday}>
-						{weekday}
-					</AppText>
-				))}
-			</View>
-			<View style={styles.grid}>
-				{cells.map((cell) => {
-					if (cell.day === null) {
-						return <View key={cell.key} style={styles.cell} />;
-					}
-					const date = cell.key;
-					const isSelected = date === selectedDate;
-					const isToday = date === today;
-					return (
-						<Pressable
-							key={date}
-							accessibilityRole="button"
-							accessibilityLabel={`${formatLongDate(date, locale)}, ${date}${isSelected ? `, ${copy.selected}` : ""}`}
-							accessibilityState={{ selected: isSelected }}
-							onPress={() => onSelect(date)}
-							style={({ pressed }) => [
-								styles.cell,
-								highlightedDates?.has(date) && styles.highlighted,
-								isSelected && styles.selected,
-								isToday && !isSelected && styles.today,
-								pressed && styles.pressed,
-							]}
+			<TextScaleCap.Provider value={GRID_MAX_TEXT_SCALE}>
+				<View style={styles.weekdays}>
+					{weekdays(dateLocale(locale)).map((weekday) => (
+						<AppText
+							key={weekday}
+							variant="caption"
+							numberOfLines={1}
+							style={styles.weekday}
 						>
-							<AppText style={isSelected ? styles.selectedText : undefined}>
-								{cell.day}
-							</AppText>
-							{markedDates?.has(date) ? (
-								<View
-									style={[
-										{ width: 4, height: 4, borderRadius: 2 },
-										isSelected ? styles.selectedDot : styles.dot,
-									]}
-								/>
-							) : null}
-						</Pressable>
-					);
-				})}
-			</View>
+							{weekday}
+						</AppText>
+					))}
+				</View>
+				<View style={styles.grid}>
+					{cells.map((cell) => {
+						if (cell.day === null) {
+							return <View key={cell.key} style={styles.cell} />;
+						}
+						const date = cell.key;
+						const isSelected = date === selectedDate;
+						const isToday = date === today;
+						return (
+							<Pressable
+								key={date}
+								accessibilityRole="button"
+								accessibilityLabel={`${formatLongDate(date, locale)}, ${date}${isSelected ? `, ${copy.selected}` : ""}`}
+								accessibilityState={{ selected: isSelected }}
+								onPress={() => onSelect(date)}
+								style={({ pressed }) => [
+									styles.cell,
+									highlightedDates?.has(date) && styles.highlighted,
+									isSelected && styles.selected,
+									isToday && !isSelected && styles.today,
+									pressed && styles.pressed,
+								]}
+							>
+								<AppText
+									numberOfLines={1}
+									style={isSelected ? styles.selectedText : undefined}
+								>
+									{cell.day}
+								</AppText>
+								{markedDates?.has(date) ? (
+									<View
+										style={[
+											{ width: 4, height: 4, borderRadius: 2 },
+											isSelected ? styles.selectedDot : styles.dot,
+										]}
+									/>
+								) : null}
+							</Pressable>
+						);
+					})}
+				</View>
+			</TextScaleCap.Provider>
 			<Pressable
 				accessibilityRole="button"
 				accessibilityLabel={copy.today}
