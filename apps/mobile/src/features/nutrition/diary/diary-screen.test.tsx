@@ -559,11 +559,45 @@ describe("the nutrition day", () => {
 
 		expect(await screen.findByText("Apple")).toBeTruthy();
 		expect(screen.getByText("Piece × 1")).toBeTruthy();
-		expect(screen.getByText("Approximate")).toBeTruthy();
-		expect(screen.queryByText("1,924 kcal left")).toBeNull();
+		// The estimated total keeps what is left, marked "~" (APP-1341).
+		expect(screen.getByText("~ 1,924 kcal left")).toBeTruthy();
+		expect(screen.queryByText("Approximate")).toBeNull();
 		await fireEvent.press(screen.getByText("All goals"));
 		expect((await screen.findAllByText(/~ 0 g/)).length).toBeGreaterThan(0);
 		expect(screen.getByText(/≥ 0 g/)).toBeTruthy();
+	});
+
+	it("shows the met label on the ring when an estimated total meets a minimum", async () => {
+		mockUseQuery.mockImplementation((reference, _args?) => {
+			if (getFunctionName(reference) === "nutritionGoals:forDate") {
+				return {
+					goals: [{ nutrient: "energy", direction: "min", target: 2000 }],
+					basis: "reference",
+					effectiveFrom: null,
+				};
+			}
+			return {
+				entries: [],
+				totals: {
+					energy: {
+						amount: 2100,
+						entryCount: 1,
+						valueCount: 1,
+						traceCount: 0,
+						absentCount: 0,
+						incomplete: false,
+						qualified: true,
+					},
+				},
+			};
+		});
+		await renderApp();
+
+		// APP-1350: the status label stays, no "Approximate".
+		expect((await screen.findAllByText("Minimum met")).length).toBeGreaterThan(
+			0,
+		);
+		expect(screen.queryByText("Approximate")).toBeNull();
 	});
 
 	it("marks no day as trained without a completed Activity", async () => {

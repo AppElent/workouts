@@ -34,6 +34,7 @@ export const train = {
 		noRoutines: "No routines yet.",
 		createRoutine: "Create a routine",
 		pages: "Train pages",
+		lastTrained: "last {date}",
 	},
 	history: {
 		title: "History",

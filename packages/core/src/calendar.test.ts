@@ -5,6 +5,7 @@ import {
 	isoDayOffset,
 	isoWeek,
 	isoWeekKey,
+	isoWeekKeyMonday,
 	isRealIsoDate,
 	shiftIsoDate,
 	weekStartMonday,
@@ -54,5 +55,19 @@ describe("ISO weeks", () => {
 		expect(isoWeek("2026-01-01")).toEqual({ year: 2026, week: 1 });
 		expect(isoWeekKey("2026-03-02")).toBe("2026-W10");
 		expect(isoWeekKey("2026-12-31")).toBe("2026-W53");
+	});
+});
+
+describe("isoWeekKeyMonday", () => {
+	it("finds the Monday that starts an ISO week", () => {
+		expect(isoWeekKeyMonday("2026-W49")).toBe("2026-11-30");
+		expect(isoWeekKeyMonday("2026-W01")).toBe("2025-12-29");
+		expect(isoWeekKeyMonday("2020-W53")).toBe("2020-12-28");
+		expect(isoWeekKeyMonday(isoWeekKey("2026-03-04"))).toBe("2026-03-02");
+	});
+	it("rejects malformed keys and weeks the year does not have", () => {
+		expect(isoWeekKeyMonday("2026-49")).toBeNull();
+		expect(isoWeekKeyMonday("2026-W00")).toBeNull();
+		expect(isoWeekKeyMonday("2025-W53")).toBeNull();
 	});
 });

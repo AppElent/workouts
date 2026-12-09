@@ -65,7 +65,7 @@ export function WodResultHistory({ type, results }: Props) {
 					<span className="text-lg font-bold text-text tabular-nums">
 						{formatScore(type, best)}
 						<span className="text-micro uppercase text-text-muted ml-1.5">
-							{best.rxScaled}
+							{messages.wods.rxScaled[best.rxScaled]}
 						</span>
 					</span>
 				</div>
@@ -109,7 +109,7 @@ export function WodResultHistory({ type, results }: Props) {
 										{formatScore(type, r)}
 									</span>
 									<span className="text-micro uppercase text-text-muted">
-										{r.rxScaled}
+										{messages.wods.rxScaled[r.rxScaled]}
 									</span>
 									{best && r._id === best._id && (
 										<Trophy size={13} className="text-accent-ink" />

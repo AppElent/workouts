@@ -36,7 +36,12 @@ import {
 	totalsOf,
 	usePreviousSession,
 } from "../data/previous-session";
-import { formatNumber, formatScore, formatSetFull } from "../session-format";
+import {
+	formatDurationGap,
+	formatNumber,
+	formatScore,
+	formatSetFull,
+} from "../session-format";
 import {
 	allRows,
 	type PlanFacts,
@@ -83,7 +88,7 @@ function statDeltas(
 	let duration: Delta = null;
 	if (today.durationSeconds !== null && before.durationSeconds !== null) {
 		const diff = today.durationSeconds - before.durationSeconds;
-		const time = formatDuration(Math.abs(diff), units, "second");
+		const time = formatDurationGap(Math.abs(diff), units);
 		duration =
 			Math.abs(diff) < SAME_SECONDS
 				? { text: copy.sameAsLast, short: "=", tone: "flat" }
@@ -440,14 +445,8 @@ export function SessionRecap({
 										</AppText>
 									</View>
 									{delta ? (
-										<View
-											style={[
-												styles.chip,
-												delta.tone === "up"
-													? { backgroundColor: colors.accentDim }
-													: { backgroundColor: colors.surface2 },
-											]}
-										>
+										// A delta is neutral (APP-1219): accent is for records.
+										<View style={styles.chip}>
 											<AppText
 												variant="label"
 												style={[
@@ -455,7 +454,7 @@ export function SessionRecap({
 													{
 														color:
 															delta.tone === "up"
-																? colors.accentInk
+																? colors.text
 																: colors.textMuted,
 													},
 												]}
@@ -670,6 +669,7 @@ const createStyles = (colors: Tokens) =>
 			paddingHorizontal: 10,
 			borderRadius: radius.pill,
 			justifyContent: "center",
+			backgroundColor: colors.surface2,
 		},
 		footer: {
 			paddingHorizontal: spacing.md,

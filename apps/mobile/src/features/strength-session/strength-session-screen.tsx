@@ -34,6 +34,7 @@ import { usePreviousSession } from "./data/previous-session";
 import { useSessionActions } from "./data/session-actions";
 import { useSessionWorkspace } from "./data/session-workspace";
 import { useStrengthSessions } from "./data/strength-session-context";
+import { formatRest } from "./session-format";
 import {
 	allRows,
 	closeOpenClocks,
@@ -343,10 +344,12 @@ export function StrengthSessionScreen() {
 			],
 		},
 		{
-			title: fmt(copy.defaultRest, { time: formatClock(restDefault) }),
+			title: fmt(copy.defaultRest, {
+				time: formatRest(restDefault, t.common.duration),
+			}),
 			options: REST_OPTIONS.map((seconds) => ({
 				id: `rest:${seconds}`,
-				label: formatClock(seconds),
+				label: formatRest(seconds, t.common.duration),
 				selected: seconds === restDefault,
 			})),
 		},
@@ -493,7 +496,9 @@ export function StrengthSessionScreen() {
 							{copy.addExercise}
 						</Stack.Toolbar.MenuAction>
 						<Stack.Toolbar.Menu
-							title={fmt(copy.defaultRest, { time: formatClock(restDefault) })}
+							title={fmt(copy.defaultRest, {
+								time: formatRest(restDefault, t.common.duration),
+							})}
 							icon="timer"
 						>
 							{REST_OPTIONS.map((seconds) => (
@@ -502,7 +507,7 @@ export function StrengthSessionScreen() {
 									isOn={seconds === restDefault}
 									onPress={() => actions.setRestDefault(seconds)}
 								>
-									{formatClock(seconds)}
+									{formatRest(seconds, t.common.duration)}
 								</Stack.Toolbar.MenuAction>
 							))}
 						</Stack.Toolbar.Menu>

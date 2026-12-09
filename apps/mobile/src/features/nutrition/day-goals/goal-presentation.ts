@@ -7,7 +7,7 @@ import {
 } from "@foundry/core";
 import { fmt, type Messages } from "../../../i18n";
 import type { Tokens } from "../../../theme";
-import { formatNutrientAmount } from "../nutrient-amount";
+import { formatNutrientAmount, formatNutrientTotal } from "../nutrient-amount";
 
 /** "60–80 g", "≥120 g" or "≤2,5 g". */
 export function targetLabel(group: GoalBounds, locale: Locale): string {
@@ -28,8 +28,14 @@ export function outcome(
 ): { label: string; color: string } {
 	const evaluation = evaluateGoal(group, total);
 	const unit = NUTRIENT_UNITS[group.nutrient];
+	// An estimated total keeps its label; each amount carries the "~" marker
+	// (APP-1219 rule), as the day ring's "~ 300 kcal left" does.
 	const amount = (value = 0) =>
-		formatNutrientAmount(group.nutrient, value, locale);
+		formatNutrientTotal(
+			group.nutrient,
+			{ amount: value, incomplete: false, qualified: evaluation.approximate },
+			locale,
+		);
 	switch (evaluation.status) {
 		case "noGoal":
 		case "empty":
@@ -48,8 +54,6 @@ export function outcome(
 		case "incomplete":
 			return { label: t.nutrition.goals.incomplete, color: colors.textMuted };
 	}
-	if (evaluation.approximate)
-		return { label: t.nutrition.goals.approximate, color: colors.textMuted };
 	switch (evaluation.status) {
 		case "below":
 			return {

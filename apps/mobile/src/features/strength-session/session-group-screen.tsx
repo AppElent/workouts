@@ -1,4 +1,3 @@
-import { formatClock } from "@foundry/core";
 /** How a set group repeats, its order, its exercises, and how to undo it. */
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -21,6 +20,7 @@ import { oneRmMenuGroups } from "./components/session-exercise-block";
 import { SessionExercisePicker } from "./components/session-exercise-picker";
 import { useSessionActions } from "./data/session-actions";
 import { useSessionWorkspace } from "./data/session-workspace";
+import { formatRest } from "./session-format";
 import {
 	clearManual,
 	dissolveGroup,
@@ -272,7 +272,7 @@ export function SessionGroupScreen() {
 							{copy.rest}
 						</AppText>
 						<Stepper
-							value={formatClock(group.restSeconds)}
+							value={formatRest(group.restSeconds, t.common.duration)}
 							label=""
 							lessLabel={fmt(copy.restLess, { seconds: REST_STEP_SECONDS })}
 							moreLabel={fmt(copy.restMore, { seconds: REST_STEP_SECONDS })}

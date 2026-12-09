@@ -123,3 +123,79 @@ describe("signed-out callers", () => {
 		).rejects.toThrow();
 	});
 });
+
+describe("trainHubSummary", () => {
+	it("counts finished sessions and keeps each routine's latest finish", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const bob = t.withIdentity({ subject: "bob" });
+		const routine = (athlete: Athlete, name: string) =>
+			athlete.mutation(api.routines.create, {
+				name,
+				exercises: [{ exerciseId: bench, defaultSets: 3, defaultReps: 5 }],
+			});
+		const fromRoutine = async (
+			athlete: Athlete,
+			routineId: Id<"routines">,
+			day: number,
+			end: "finish" | "cancel" | "keep",
+		) => {
+			const startTime = start + day * DAY;
+			const id = await athlete.mutation(api.routines.startSession, {
+				routineId,
+				startTime,
+			});
+			await athlete.mutation(api.sets.add, {
+				operationId: crypto.randomUUID(),
+				sessionId: id,
+				exerciseId: bench,
+				setNumber: 1,
+				reps: 5,
+				weight: 60,
+				unit: "kg",
+				setType: "working",
+				loggedAt: startTime + 60_000,
+			});
+			if (end === "finish")
+				await athlete.mutation(api.workoutSessions.finish, {
+					id,
+					endTime: startTime + 45 * 60_000,
+				});
+			if (end === "cancel")
+				await athlete.mutation(api.workoutSessions.cancel, { id });
+		};
+
+		const push = await routine(alice, "Push");
+		const pull = await routine(alice, "Pull");
+		const legs = await routine(alice, "Legs");
+		await fromRoutine(alice, push, 0, "finish");
+		await fromRoutine(alice, push, 3, "finish");
+		await fromRoutine(alice, push, 5, "cancel");
+		await fromRoutine(alice, pull, 1, "finish");
+		await fromRoutine(alice, legs, 2, "cancel");
+		await session(alice, 4);
+		await session(alice, 6, { end: "keep" });
+
+		const bobRoutine = await routine(bob, "Bob");
+		await fromRoutine(bob, bobRoutine, 7, "finish");
+		await session(bob, 8);
+
+		const summary = await alice.query(api.workoutSessions.trainHubSummary, {});
+		expect(summary.finishedCount).toBe(4);
+		expect(summary.capped).toBe(false);
+		expect(summary.routines).toHaveLength(2);
+		expect(summary.routines).toEqual(
+			expect.arrayContaining([
+				{ routineId: push, lastFinishedAt: start + 3 * DAY + 45 * 60_000 },
+				{ routineId: pull, lastFinishedAt: start + DAY + 45 * 60_000 },
+			]),
+		);
+	});
+
+	it("requires a signed-in user", async () => {
+		const t = convexTest(schema, modules);
+		await expect(
+			t.query(api.workoutSessions.trainHubSummary, {}),
+		).rejects.toThrow();
+	});
+});
