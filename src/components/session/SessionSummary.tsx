@@ -196,7 +196,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 			</div>
 
 			{wodResults.length > 0 && (
-				<div className="mt-4 flex flex-col gap-2">
+				<div className="mt-4 mb-8 flex flex-col gap-2">
 					<h3 className="text-sm font-semibold text-text">{copy.wods}</h3>
 					{wodResults.map((r) => {
 						const wod = wodMap.get(r.wodId as string);
