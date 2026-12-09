@@ -7,6 +7,10 @@ export const wods: typeof wodsEn = {
 		emom: "EMOM",
 		load: "Gewicht",
 	},
+	rxScaled: {
+		rx: "RX",
+		scaled: "Scaled",
+	},
 	timing: {
 		timeCapSeconds: "Tijdslimiet",
 		durationSeconds: "Duur",
