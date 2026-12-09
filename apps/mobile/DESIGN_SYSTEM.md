@@ -113,7 +113,9 @@ the [session](src/features/strength-session/strength-session-screen.tsx) and
   title moves into the body, the progress line stacks the set count over the volume,
   percent chips go to two columns, and dock pills become rounded cards. Sheet titles
   cap their scale at 1.3, and the recap title and the session dock (`TextScaleCap`)
-  at 1.5, so the dock never covers the set list.
+  at 1.5, so the dock never covers the set list. The Nutrition day strip caps at
+  1.5 too, with its weekday and date on one line each, so a seventh-width day
+  never wraps per character.
 
 Native chrome owns material. The study's CSS glass values (dark chrome
 `rgba(40,44,38,.5)`, strong `rgba(48,52,45,.78)`, hairline .16, blur 22px saturate
