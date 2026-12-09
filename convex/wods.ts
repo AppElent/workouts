@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { getOptionalUserId, requireOwned, requireUserId } from "./lib/auth";
+import { wodDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
 import { wodDefinitionFields } from "./lib/validators";
 import schema from "./schema";
@@ -20,6 +21,7 @@ async function requireOwnWod(ctx: MutationCtx, userId: string, id: Id<"wods">) {
 /** The benchmark catalog, plus the caller's own WODs when signed in. */
 export const list = query({
 	args: {},
+	returns: v.array(wodDocument),
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		const catalog = await ctx.db
@@ -42,6 +44,7 @@ export const list = query({
 
 export const getById = query({
 	args: { id: v.id("wods") },
+	returns: v.union(wodDocument, v.null()),
 	handler: async (ctx, { id }) => {
 		const wod = await ctx.db.get(id);
 		if (wod?.isDefault) return wod;
@@ -52,6 +55,7 @@ export const getById = query({
 
 export const create = mutation({
 	args: wodFields,
+	returns: v.id("wods"),
 	handler: async (ctx, args) => {
 		const userId = await requireUserId(ctx);
 		return ctx.db.insert("wods", { ...args, isDefault: false, userId });
@@ -60,6 +64,7 @@ export const create = mutation({
 
 export const update = mutation({
 	args: { id: v.id("wods"), ...wodFields },
+	returns: v.null(),
 	handler: async (ctx, { id, ...fields }) => {
 		await requireOwnWod(ctx, await requireUserId(ctx), id);
 		await ctx.db.patch(id, fields);
@@ -68,6 +73,7 @@ export const update = mutation({
 
 export const remove = mutation({
 	args: { id: v.id("wods") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		await requireOwnWod(ctx, userId, id);

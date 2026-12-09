@@ -7,6 +7,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
+import { oneRepMaxDocument } from "./lib/documents";
 import { checked } from "./lib/errors";
 import {
 	exerciseOneRepMaxes,
@@ -19,6 +20,7 @@ import { exerciseReference, loadUnit } from "./lib/validators";
 
 export const getCurrentForExercise = query({
 	args: { exerciseId: exerciseReference },
+	returns: v.union(oneRepMaxDocument, v.null()),
 	handler: async (ctx, { exerciseId }) => {
 		const userId = await requireUserId(ctx);
 		return (
@@ -30,6 +32,7 @@ export const getCurrentForExercise = query({
 
 export const listCurrentForUser = query({
 	args: {},
+	returns: v.array(oneRepMaxDocument),
 	handler: async (ctx) => {
 		const userId = await requireUserId(ctx);
 		const all = await ctx.db
@@ -56,6 +59,7 @@ export const listCurrentForUser = query({
 
 export const listForExercise = query({
 	args: { exerciseId: exerciseReference },
+	returns: v.array(oneRepMaxDocument),
 	handler: async (ctx, { exerciseId }) => {
 		const userId = await requireUserId(ctx);
 		return (await exerciseOneRepMaxes(ctx, userId, exerciseId)).sort(
@@ -73,6 +77,7 @@ export const addManual = mutation({
 		// Connected apps back-date a 1RM they were told about.
 		date: v.optional(v.number()),
 	},
+	returns: v.id("oneRepMaxes"),
 	handler: async (ctx, { operationId, ...input }) => {
 		const userId = await requireUserId(ctx);
 		checked(validateManualOneRepMax(input.value));

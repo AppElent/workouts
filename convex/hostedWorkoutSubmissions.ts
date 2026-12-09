@@ -68,6 +68,7 @@ export const submitForSession = mutation({
 		wodBlockId: v.string(),
 		...scoreFields,
 	},
+	returns: v.id("hostedWorkoutSubmissions"),
 	handler: async (ctx, { sessionId, wodBlockId, ...score }) => {
 		const userId = await requireUserId(ctx);
 		const participant = await ctx.db
@@ -155,6 +156,7 @@ export const submitGuest = mutation({
 		wodBlockId: v.string(),
 		...scoreFields,
 	},
+	returns: v.id("hostedWorkoutSubmissions"),
 	handler: async (
 		ctx,
 		{ token, guestName, guestKey, wodBlockId, ...score },
@@ -194,6 +196,7 @@ export const submitGuest = mutation({
  */
 export const listGuestScores = query({
 	args: { token: v.string(), guestKey: v.string() },
+	returns: v.array(v.object({ guestName: v.string(), count: v.number() })),
 	handler: async (ctx, { token, guestKey }) => {
 		if (!GUEST_KEY.test(guestKey)) return [];
 		const hosted = await ctx.db
@@ -219,6 +222,11 @@ export const listGuestScores = query({
  */
 export const claimGuestSubmissions = mutation({
 	args: { token: v.string(), guestKey: v.string(), guestName: v.string() },
+	returns: v.object({
+		sessionId: v.id("workoutSessions"),
+		claimed: v.number(),
+		skipped: v.number(),
+	}),
 	handler: async (ctx, { token, guestKey, guestName }) => {
 		const userId = await requireUserId(ctx);
 		const key = checkedGuestKey(guestKey);
@@ -303,6 +311,7 @@ export const claimGuestSubmissions = mutation({
  */
 export const remove = mutation({
 	args: { id: v.id("hostedWorkoutSubmissions") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const hostUserId = await requireUserId(ctx);
 		const submission = await ctx.db.get(id);

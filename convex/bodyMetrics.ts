@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
+import { bodyMetricDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
 import { withCreateReceipt } from "./lib/operationReceipt";
 import { loadUnit } from "./lib/validators";
@@ -34,6 +35,7 @@ const measurementsValidator = v.optional(
 
 export const list = query({
 	args: {},
+	returns: v.array(bodyMetricDocument),
 	handler: async (ctx) => {
 		const userId = await requireUserId(ctx);
 		return ctx.db
@@ -46,6 +48,7 @@ export const list = query({
 
 export const latest = query({
 	args: {},
+	returns: v.union(bodyMetricDocument, v.null()),
 	handler: async (ctx) => {
 		const userId = await requireUserId(ctx);
 		return ctx.db
@@ -67,6 +70,7 @@ export const add = mutation({
 		measurements: measurementsValidator,
 		notes: v.optional(v.string()),
 	},
+	returns: v.id("bodyMetrics"),
 	handler: async (ctx, { operationId, ...args }) => {
 		const userId = await requireUserId(ctx);
 		checkLimits({
@@ -100,6 +104,7 @@ export const add = mutation({
 
 export const remove = mutation({
 	args: { id: v.id("bodyMetrics") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		await requireOwned(ctx, userId, id);
