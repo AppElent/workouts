@@ -225,6 +225,7 @@ final class WatchStore: ObservableObject {
     }
     #if DEBUG
       debugLogSets()
+      debugStart()
     #endif
   }
 
@@ -321,6 +322,7 @@ final class WatchStore: ObservableObject {
 
   #if DEBUG
     private var debugLogged = false
+    private var debugStarted = false
     /// Simulator only: `-FoundryWatchFakeLog N` logs N planned sets after the
     /// first answer, `-FoundryWatchFakeRestOver S` moves the rest S seconds past its end.
     private func debugLogSets() {
@@ -336,6 +338,15 @@ final class WatchStore: ObservableObject {
         rest = Rest(startedAt: Date().addingTimeInterval(-TimeInterval(current.seconds + over)), seconds: current.seconds)
       }
       if let chosen = UserDefaults.standard.string(forKey: "FoundryWatchFakeChoose") { chosenExercise = chosen }
+    }
+
+    /// Simulator only: `-FoundryWatchFakeStart YES` taps Vandaag's "Start" after the
+    /// first answer, `-FoundryWatchFakeToday YES` opens Vandaag during a session.
+    private func debugStart() {
+      if FakeServer.enabled, UserDefaults.standard.bool(forKey: "FoundryWatchFakeToday") { path = [.today] }
+      guard FakeServer.enabled, !debugStarted, UserDefaults.standard.bool(forKey: "FoundryWatchFakeStart") else { return }
+      debugStarted = true
+      startFromToday(routineId: home?.nextRoutine?.id)
     }
   #endif
 
@@ -370,6 +381,22 @@ final class WatchStore: ObservableObject {
     chosenExercise = nil
     rest = nil
     await refresh()
+  }
+
+  /// "Start" in Vandaag: opens Training, which shows the start and its refusal.
+  func startFromToday(routineId: String?) {
+    finishedElsewhere = nil
+    path = [.training]
+    Task { await start(routineId: routineId) }
+  }
+
+  /// "Bezig · 24:10 · rust 0:48".
+  func runningLine(_ session: WatchSession, now: Date) -> String {
+    let elapsed = Rest.clock(max(0, Int(now.timeIntervalSince1970 - session.startedAt / 1000)))
+    if let rest, !rest.isOver(at: now) {
+      return String(localized: "Running · \(elapsed) · rest \(Rest.clock(rest.remaining(at: now)))")
+    }
+    return String(localized: "Running · \(elapsed)")
   }
 
   func addExercise(_ id: String) async {

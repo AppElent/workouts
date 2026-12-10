@@ -8,7 +8,13 @@ import {
 } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { router } from "expo-router";
-import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from "expo-router/testing-library";
 import { ActionSheetIOS, Dimensions, StyleSheet } from "react-native";
 import * as SessionRoute from "../../../app/(app)/session";
 import * as GroupRoute from "../../../app/(app)/session-group";
@@ -22,6 +28,7 @@ import {
 	writeLocal,
 } from "../../local-store/local-store";
 import { renderApp } from "../../test-support/render-app";
+import { ActiveSessionBar } from "./components/active-session-bar";
 import { workspaceKey, workspaceStore } from "./data/session-workspace";
 import {
 	addToGroup,
@@ -159,7 +166,8 @@ beforeEach(() => {
 	);
 	jest.mocked(useQuery).mockImplementation((...args) => {
 		const name = getFunctionName(args[0]);
-		if (name === "workoutSessions:getActive") return currentSession;
+		if (name === "workoutSessions:getActive")
+			return currentSession?.status === "active" ? currentSession : null;
 		if (name === "sets:getLogResult") return receipt;
 		return null;
 	});
@@ -183,8 +191,9 @@ beforeEach(() => {
 	});
 });
 
-async function mount() {
-	return await renderApp("/session?id=session-1", {
+async function mount(initialUrl = "/session?id=session-1") {
+	return await renderApp(initialUrl, {
+		train: { default: ActiveSessionBar },
 		session: SessionRoute,
 		"session-group": GroupRoute,
 		"session-manual": ManualRoute,
@@ -270,6 +279,116 @@ it("says the session ended when it was finished elsewhere and the plan is gone",
 	expect(await screen.findByText(/This session has ended/)).toBeTruthy();
 	expect(screen.queryByText(/Checking/)).toBeNull();
 });
+
+it("says there is no active session when opened without an id and none is running", async () => {
+	currentSession = { ...currentSession, status: "completed" };
+	await mount("/session");
+	expect(await screen.findByText(/No active session/)).toBeTruthy();
+	expect(screen.queryByText(/session has ended/)).toBeNull();
+});
+
+describe.each([
+	["the header", 1],
+	["the page at large text (APP-1472)", 1.35],
+])(
+	"the title of a session finished elsewhere (APP-1453), in %s",
+	(_place, fontScale) => {
+		const startTime = 1_000_000;
+		const warmup = { ...serverSet("warmup", 8, 1), setType: "warmup" };
+		const completed = () => ({
+			...currentSession,
+			startTime,
+			status: "completed",
+			endTime: startTime + 80_000,
+		});
+		let dimensions: jest.SpyInstance;
+
+		beforeEach(() => {
+			// Jest's React Native reports fontScale 2, so each place pins its own.
+			dimensions = jest
+				.spyOn(Dimensions, "get")
+				.mockReturnValue({ width: 375, height: 812, scale: 3, fontScale });
+		});
+		afterEach(() => {
+			dimensions.mockRestore();
+			writeLocal(PREFERENCE_KEYS.locale, "en");
+		});
+
+		/** The line shows once: in the header cut to one line, in the page wrapped. */
+		const expectTitle = (line: string) => {
+			const inPage = fontScale >= 1.35;
+			const page = within(screen.getByTestId("session-ended"));
+			expect(page.queryAllByText("Lower A")).toHaveLength(inPage ? 1 : 0);
+			expect(page.queryAllByText(line)).toHaveLength(inPage ? 1 : 0);
+			expect(screen.getByText(line).props.numberOfLines).toBe(
+				inPage ? undefined : 1,
+			);
+			if (inPage)
+				expect(page.getByText("Lower A").props.numberOfLines).toBeUndefined();
+		};
+
+		it.each([
+			["en", "a working set", "1:20 · 1 set", /session has ended/],
+			["nl", "a working set", "1:20 · 1 set", /sessie is beëindigd/],
+			[
+				"en",
+				"only a warm-up",
+				"1:20 · nothing logged yet",
+				/session has ended/,
+			],
+			[
+				"nl",
+				"only a warm-up",
+				"1:20 · nog niets gelogd",
+				/sessie is beëindigd/,
+			],
+		])(
+			"in %s, with %s logged, reads %s",
+			async (locale, sets, title, ended) => {
+				writeLocal(PREFERENCE_KEYS.locale, locale);
+				loggedSets =
+					sets === "a working set"
+						? [warmup, serverSet("set-1", 8, 2)]
+						: [warmup];
+				await mount();
+				await screen.findByTestId("session-progress-labels");
+				await act(async () => {
+					currentSession = completed();
+					// Renders the open screen again, as a live query result would.
+					workspaceStore.update(planKey(), (plan) => ({ ...plan }));
+				});
+				expect(await screen.findByText(ended)).toBeTruthy();
+				// Noticing the end also drops the device's plan.
+				expect(workspaceStore.plan(planKey())).toBeNull();
+				expectTitle(title);
+			},
+		);
+
+		it("reads the same when it was opened from the session bar (APP-1482)", async () => {
+			loggedSets = [warmup, serverSet("set-1", 8, 2)];
+			await mount("/train");
+			await fireEvent.press(
+				await screen.findByRole("button", { name: /Lower A/ }),
+			);
+			await screen.findByTestId("session-progress-labels");
+			await act(async () => {
+				currentSession = completed();
+				workspaceStore.update(planKey(), (plan) => ({ ...plan }));
+			});
+			expect(await screen.findByText(/session has ended/)).toBeTruthy();
+			expect(screen.queryByText(/No active session/)).toBeNull();
+			expectTitle("1:20 · 1 set");
+		});
+
+		it("shows only the duration while the sets are loading", async () => {
+			currentSession = completed();
+			loggedSets = undefined as never;
+			await mount();
+			expect(await screen.findByText(/session has ended/)).toBeTruthy();
+			expectTitle("1:20");
+		});
+	},
+);
 
 it("logs a planned set from its check, says what it was worth, and starts rest", async () => {
 	await mount();

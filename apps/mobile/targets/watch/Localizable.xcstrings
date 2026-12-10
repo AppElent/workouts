@@ -215,10 +215,40 @@
       "comment": "Training row: the next routine and its exercise count.",
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ · %2$lld exercise"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ · %2$lld exercises"
+                }
+              }
+            }
+          }
+        },
         "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$lld oefeningen"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ · %2$lld oefening"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ · %2$lld oefeningen"
+                }
+              }
+            }
           }
         }
       }
@@ -251,10 +281,16 @@
       "comment": "Today row: energy and protein left.",
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ kcal · %2$@ g protein left"
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nog %1$@ kcal · %2$@ g eiwit"
+            "value": "Nog %1$@ kcal · %2$@ g eiwit"
           }
         }
       }
@@ -851,10 +887,60 @@
       "comment": "Finished elsewhere: sets and minutes.",
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your iPhone. %#@sets@ · %2$lld min."
+          },
+          "substitutions": {
+            "sets": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg set"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg sets"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Op je iPhone. %1$lld sets · %2$lld min."
+            "value": "Op je iPhone. %#@sets@ · %2$lld min."
+          },
+          "substitutions": {
+            "sets": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg set"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg sets"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -879,6 +965,288 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toevoegen kan alleen online"
+          }
+        }
+      }
+    },
+    "As of %@": {
+      "comment": "The offline copy is from another day: \"As of yesterday\".",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stand van %@"
+          }
+        }
+      }
+    },
+    "This week %@": {
+      "comment": "Vandaag, footer: \"This week 2 sessions · 1 run\".",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze week %@"
+          }
+        }
+      }
+    },
+    "%lld sessions": {
+      "comment": "Vandaag, footer: Strength Sessions this week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld session"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessions"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessie"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessies"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld runs": {
+      "comment": "Vandaag, footer: Runs this week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld rides": {
+      "comment": "Vandaag, footer: Rides this week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ride"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rides"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rit"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ritten"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "**%@ g** protein left": {
+      "comment": "Vandaag, beside the ring; ** marks the bold number.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%@ g** eiwit over"
+          }
+        }
+      }
+    },
+    "%@ of %@ kcal": {
+      "comment": "Vandaag: eaten of the goal.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ van %2$@ kcal"
+          }
+        }
+      }
+    },
+    "kcal left": {
+      "comment": "Vandaag, in the ring under the number that is left.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kcal over"
+          }
+        }
+      }
+    },
+    "kcal over": {
+      "comment": "Vandaag, in the ring under the number over the goal.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kcal te veel"
+          }
+        }
+      }
+    },
+    "Goal reached": {
+      "comment": "Vandaag: a minimum kcal goal is reached.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doel gehaald"
+          }
+        }
+      }
+    },
+    "Start": {
+      "comment": "Vandaag: starts the routine in the row.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "Last %@": {
+      "comment": "Vandaag, start row: the day the routine was last done, \"Last Mon\".",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatst %@"
+          }
+        }
+      }
+    },
+    "Done today": {
+      "comment": "Vandaag: the routine was done today.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vandaag gedaan"
+          }
+        }
+      }
+    },
+    "%lld min": {
+      "comment": "Vandaag: how long the session took.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        }
+      }
+    },
+    "%@ kcal left today": {
+      "comment": "Module list: kcal only.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog %@ kcal"
+          }
+        }
+      }
+    },
+    "%@ kcal left · protein reached": {
+      "comment": "Module list: kcal left, protein goal reached.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog %@ kcal · eiwit gehaald"
           }
         }
       }
