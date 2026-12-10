@@ -7,7 +7,8 @@ import XCTest
 /// Skipped unless `FOUNDRY_WATCH_E2E_KEY`, `FOUNDRY_WATCH_E2E_SITE` and
 /// `FOUNDRY_WATCH_E2E_EXERCISE` are set: a key from `watch.pair` for a
 /// throwaway user on a dev or worktree deployment, never production. Run with
-/// `scripts/watch-e2e.sh`. It finishes any session the user has running.
+/// `scripts/watch-e2e.sh`, which first cancels a session an earlier run left
+/// active: the user must have none.
 final class LiveTests: XCTestCase {
   private var env: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -19,18 +20,11 @@ final class LiveTests: XCTestCase {
     return WatchClient(pairing: pairing, transport: URLSession.shared)
   }
 
-  private func finishAny(_ client: WatchClient) async throws {
-    guard let running = try await client.session().session else { return }
-    let results = try await client.send([
-      Change(kind: "session.finish", fields: ["sessionId": .string(running.id)])
-    ])
-    XCTAssertEqual(results.first?.ok, true, "\(results)")
-  }
-
   func testPairStartLogFinish() async throws {
     let client = try client()
     guard let exerciseId = env["FOUNDRY_WATCH_E2E_EXERCISE"] else { throw XCTSkip("no exercise") }
-    try await finishAny(client)
+    let leftover = try await client.session().session
+    XCTAssertNil(leftover, "the user still has an active session")
 
     // Start an empty session and add the exercise.
     let started = try await client.send([Change(kind: "session.start", fields: [:])])
@@ -69,6 +63,7 @@ final class LiveTests: XCTestCase {
     let home = try await client.home().home
     XCTAssertEqual(home.session?.id, read.id)
     XCTAssertEqual(home.session?.setsLogged, 1)
+    XCTAssertNotNil(home.week)
 
     // Finish on the watch.
     let finished = try await client.send([

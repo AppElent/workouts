@@ -2,7 +2,9 @@
 # The watch app's client and outbox against a real dev deployment (APP-1180):
 # pair a throwaway user with `watch.pair`, start a session, add an exercise,
 # log a set through the outbox (and again, to prove it counts once), finish,
-# and check that an unknown key is refused; then revoke the key.
+# and check that an unknown key is refused; then revoke the key. A session that
+# an interrupted run left active is cancelled first: the watch API cannot finish
+# an empty one, and it would refuse the next start.
 #
 #   apps/mobile/scripts/watch-e2e.sh [dev:<deployment>]
 #
@@ -29,6 +31,18 @@ convex_run() {
     node_modules/.bin/convex run --identity "$IDENTITY" "$@")
 }
 
+# Cancels the throwaway user's active session, if any. Prints nothing without one.
+cancel_active() {
+  local active id
+  active="$(convex_run workoutSessions:getActive)"
+  id="$(node -e 'console.log(JSON.parse(process.argv[1] || "null")?._id ?? "")' "$active")"
+  [ -z "$id" ] && return 0
+  convex_run workoutSessions:cancel "{\"id\":\"$id\"}" >/dev/null
+  echo "cancelled leftover session $id"
+}
+
+cancel_active
+
 ANSWER="$(convex_run watch:pair "{\"installId\":\"$INSTALL\",\"sessionId\":\"sess_watche2e1180\"}")"
 DEVICE="$(node -e 'console.log(JSON.parse(process.argv[1]).deviceId)' "$ANSWER")"
 SITE="$(node -e 'console.log(JSON.parse(process.argv[1]).siteUrl)' "$ANSWER")"
@@ -38,6 +52,7 @@ echo "paired device $DEVICE on $SITE (key present)"
 
 cleanup() {
   convex_run watch:revoke "{\"deviceId\":\"$DEVICE\"}" >/dev/null && echo "revoked $DEVICE"
+  cancel_active
 }
 trap cleanup EXIT
 
