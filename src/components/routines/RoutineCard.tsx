@@ -1,5 +1,5 @@
 import { api } from "@convex/_generated/api";
-import type { TimedLookup } from "@foundry/core";
+import { plural, type TimedLookup } from "@foundry/core";
 import { useMutation } from "convex/react";
 import { Pencil, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import type {
 import { useStartRoutine } from "#/components/routines/useStartRoutine";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
+import { fmt, useI18n } from "#/lib/i18n";
 
 interface Props {
 	routine: RoutineWithNames;
@@ -21,6 +22,8 @@ export function RoutineCard({ routine, isTimed }: Props) {
 	const { start, starting } = useStartRoutine();
 	const toast = useToast();
 	const errorMessage = useConvexErrorMessage();
+	const { locale, messages } = useI18n();
+	const t = messages.routines;
 	const removeRoutine = useMutation(api.routines.remove);
 	const updateRoutine = useMutation(api.routines.update);
 	const [editing, setEditing] = useState(false);
@@ -34,10 +37,7 @@ export function RoutineCard({ routine, isTimed }: Props) {
 		try {
 			await removeRoutine({ id: routine._id });
 		} catch (error) {
-			toast.error(
-				"Couldn't delete routine",
-				errorMessage(error, "Please try again."),
-			);
+			toast.error(t.deleteFailed, errorMessage(error, t.tryAgain));
 		}
 	}
 
@@ -47,8 +47,7 @@ export function RoutineCard({ routine, isTimed }: Props) {
 				<div>
 					<h3 className="text-base font-semibold text-text">{routine.name}</h3>
 					<p className="text-xs text-text-muted mt-1">
-						{routine.exercises.length} exercise
-						{routine.exercises.length !== 1 ? "s" : ""}
+						{plural(locale, routine.exercises.length, t.exerciseCount)}
 					</p>
 				</div>
 				<div className="flex items-center gap-1">
@@ -56,7 +55,7 @@ export function RoutineCard({ routine, isTimed }: Props) {
 						type="button"
 						onClick={() => setEditing(true)}
 						className="p-1.5 text-text-muted hover:text-text transition-colors"
-						aria-label="Edit routine"
+						aria-label={t.edit}
 					>
 						<Pencil size={14} />
 					</button>
@@ -64,7 +63,7 @@ export function RoutineCard({ routine, isTimed }: Props) {
 						type="button"
 						onClick={() => void handleRemove()}
 						className="p-1.5 text-text-muted hover:text-danger transition-colors"
-						aria-label="Delete routine"
+						aria-label={t.delete}
 					>
 						<Trash2 size={14} />
 					</button>
@@ -83,7 +82,7 @@ export function RoutineCard({ routine, isTimed }: Props) {
 				))}
 				{routine.exercises.length > 4 && (
 					<span className="text-micro text-text-muted">
-						+{routine.exercises.length - 4} more
+						{fmt(t.more, { count: routine.exercises.length - 4 })}
 					</span>
 				)}
 			</div>
@@ -92,10 +91,10 @@ export function RoutineCard({ routine, isTimed }: Props) {
 				type="button"
 				onClick={() => void start(routine._id)}
 				disabled={starting}
-				className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg bg-accent-fill text-on-accent text-sm font-bold hover:bg-accent-pressed transition-colors disabled:opacity-50"
+				className="flex items-center justify-center gap-2 w-full py-2.5 rounded-lg bg-accent-fill text-on-accent text-sm font-bold hover:bg-accent-pressed transition-colors disabled:bg-disabled-fill disabled:text-on-disabled"
 			>
 				<Play size={14} />
-				{starting ? "Starting…" : "Start Workout"}
+				{starting ? t.starting : t.start}
 			</button>
 
 			<EditRoutineModal

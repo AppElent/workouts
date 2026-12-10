@@ -15,7 +15,7 @@ export function AppShell() {
 			<div className="flex min-h-0 flex-1">
 				<Sidebar />
 				<main
-					className={`flex-1 overflow-y-auto ${hasSession ? "pb-32 sm:pb-14" : "pb-16 sm:pb-0"}`}
+					className={`flex-1 overflow-y-auto ${hasSession ? "pb-32 md:pb-14" : "pb-16 md:pb-0"}`}
 				>
 					<Outlet />
 				</main>

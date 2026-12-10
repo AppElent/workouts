@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { LogWodResultForm } from "#/components/wods/LogWodResultForm";
+import { useMessages } from "#/lib/i18n";
 
 export function SessionWods({
 	sessionId,
@@ -13,6 +14,7 @@ export function SessionWods({
 }) {
 	const wods = useQuery(api.wods.list) ?? [];
 	const results = useQuery(api.wodResults.listForSession, { sessionId }) ?? [];
+	const copy = useMessages().session.wods;
 	const [picking, setPicking] = useState(false);
 	const [selectedId, setSelectedId] = useState<Id<"wods"> | null>(null);
 
@@ -43,7 +45,7 @@ export function SessionWods({
 						type="button"
 						onClick={() => setSelectedId(null)}
 						className="absolute right-3 top-3 z-10 p-1 text-text-muted hover:text-text"
-						aria-label="Close WOD form"
+						aria-label={copy.close}
 					>
 						<X size={16} />
 					</button>
@@ -74,10 +76,10 @@ export function SessionWods({
 				<button
 					type="button"
 					onClick={() => setPicking(true)}
-					className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-border text-text-muted text-sm hover:border-accent-ink/40 hover:text-accent-ink transition-colors"
+					className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-border text-text-muted text-sm hover:border-accent-ink/40 hover:text-accent-ink transition-colors"
 				>
 					<Plus size={16} />
-					Add WOD
+					{copy.add}
 				</button>
 			)}
 		</div>

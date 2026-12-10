@@ -14,7 +14,7 @@ export function WodCard({ wod }: { wod: Doc<"wods"> }) {
 				<span className="text-sm font-semibold text-text truncate">
 					{wod.name}
 				</span>
-				<span className="shrink-0 text-micro font-medium uppercase tracking-wide px-2 py-0.5 rounded-full bg-accent-dim text-accent-ink">
+				<span className="shrink-0 text-micro font-medium uppercase tracking-wide px-2 py-0.5 rounded-full bg-surface-2 text-text-muted">
 					{wodTypes[wod.type]}
 				</span>
 			</div>

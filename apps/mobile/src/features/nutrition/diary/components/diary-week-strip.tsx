@@ -15,9 +15,16 @@ import {
 } from "../../../../dates/calendar-day";
 import { dateLocale, plural, useI18n } from "../../../../i18n";
 import { radius, useTokens } from "../../../../theme";
-import { AppText } from "../../../../ui/text";
+import { AppText, TextScaleCap } from "../../../../ui/text";
 import { useLoggedDiaryDates } from "../use-logged-diary-dates";
 import { useTrainedDates } from "../use-trained-dates";
+
+/**
+ * A day column is a seventh of the screen, so at the largest text sizes its
+ * weekday and date would wrap per character (APP-1342). Past this scale the
+ * strip stops growing; each text also stays on one line.
+ */
+const STRIP_MAX_TEXT_SCALE = 1.5;
 
 export function DiaryWeekStrip({
 	date,
@@ -54,122 +61,128 @@ export function DiaryWeekStrip({
 	}, [width, monday]);
 	return (
 		<View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-			<ScrollView
-				ref={scroll}
-				horizontal
-				pagingEnabled
-				showsHorizontalScrollIndicator={false}
-				onMomentumScrollEnd={(e) => {
-					if (!width) return;
-					const page = Math.round(e.nativeEvent.contentOffset.x / width);
-					if (page !== 1) onChange(shiftIsoDate(date, (page - 1) * 7));
-				}}
-			>
-				{[-1, 0, 1].map((week) => (
-					<View
-						key={week}
-						style={{ width, flexDirection: "row", paddingVertical: 8 }}
-					>
-						{Array.from({ length: 7 }, (_, i) => {
-							const day = shiftIsoDate(monday, week * 7 + i);
-							const selected = day === date;
-							const noteCount = drafts.listForDate(day).length;
-							const noteLabel = plural(
-								locale,
-								noteCount,
-								t.nutrition.diary.unresolvedNotes,
-							);
-							const trained = trainedDates.has(day);
-							const local = isoDateToLocalDate(day);
-							return (
-								<Pressable
-									key={day}
-									accessibilityRole="button"
-									accessibilityLabel={[
-										formatLongDate(day, locale),
-										trained ? t.nutrition.trainingMarker.label : "",
-										noteCount ? noteLabel : "",
-									]
-										.filter(Boolean)
-										.join(", ")}
-									accessibilityState={{ selected }}
-									onPress={() => onChange(day)}
-									style={{
-										flex: 1,
-										minHeight: 56,
-										marginHorizontal: 3,
-										alignItems: "center",
-										justifyContent: "center",
-										borderRadius: radius.lg,
-										backgroundColor: selected ? colors.accentFill : undefined,
-										gap: 2,
-									}}
-								>
-									<AppText
-										variant="caption"
+			<TextScaleCap.Provider value={STRIP_MAX_TEXT_SCALE}>
+				<ScrollView
+					ref={scroll}
+					horizontal
+					pagingEnabled
+					showsHorizontalScrollIndicator={false}
+					onMomentumScrollEnd={(e) => {
+						if (!width) return;
+						const page = Math.round(e.nativeEvent.contentOffset.x / width);
+						if (page !== 1) onChange(shiftIsoDate(date, (page - 1) * 7));
+					}}
+				>
+					{[-1, 0, 1].map((week) => (
+						<View
+							key={week}
+							style={{ width, flexDirection: "row", paddingVertical: 8 }}
+						>
+							{Array.from({ length: 7 }, (_, i) => {
+								const day = shiftIsoDate(monday, week * 7 + i);
+								const selected = day === date;
+								const noteCount = drafts.listForDate(day).length;
+								const noteLabel = plural(
+									locale,
+									noteCount,
+									t.nutrition.diary.unresolvedNotes,
+								);
+								const trained = trainedDates.has(day);
+								const local = isoDateToLocalDate(day);
+								return (
+									<Pressable
+										key={day}
+										accessibilityRole="button"
+										accessibilityLabel={[
+											formatLongDate(day, locale),
+											trained ? t.nutrition.trainingMarker.label : "",
+											noteCount ? noteLabel : "",
+										]
+											.filter(Boolean)
+											.join(", ")}
+										accessibilityState={{ selected }}
+										onPress={() => onChange(day)}
 										style={{
-											color: selected ? colors.onAccent : colors.textMuted,
-											textTransform: "uppercase",
-										}}
-									>
-										{local
-											.toLocaleDateString(dateLocale(locale), {
-												weekday: "short",
-											})
-											.slice(0, 2)}
-									</AppText>
-									<AppText
-										variant="row"
-										style={{ color: selected ? colors.onAccent : colors.text }}
-									>
-										{local.getDate()}
-									</AppText>
-									<View
-										style={{
-											height: 12,
-											flexDirection: "row",
+											flex: 1,
+											minHeight: 56,
+											marginHorizontal: 3,
 											alignItems: "center",
 											justifyContent: "center",
-											gap: 4,
+											borderRadius: radius.lg,
+											backgroundColor: selected ? colors.accentFill : undefined,
+											gap: 2,
 										}}
 									>
-										{loggedDates.has(day) ? (
-											<View
-												style={{
-													width: 4,
-													height: 4,
-													borderRadius: 2,
-													backgroundColor: selected
-														? colors.onAccent
-														: colors.accent,
-												}}
-											/>
-										) : null}
-										{trained ? (
-											<SymbolView
-												name={{
-													ios: "bolt.fill",
-													android: "bolt",
-													web: "bolt",
-												}}
-												size={11}
-												tintColor={selected ? colors.onAccent : colors.accent}
-											/>
-										) : null}
-										{noteCount ? (
-											<SymbolView
-												name="note.text"
-												size={11}
-												tintColor={selected ? colors.onAccent : colors.accent}
-											/>
-										) : null}
-									</View>
-								</Pressable>
-							);
-						})}
-					</View>
-				))}
-			</ScrollView>
+										<AppText
+											variant="caption"
+											numberOfLines={1}
+											style={{
+												color: selected ? colors.onAccent : colors.textMuted,
+												textTransform: "uppercase",
+											}}
+										>
+											{local
+												.toLocaleDateString(dateLocale(locale), {
+													weekday: "short",
+												})
+												.slice(0, 2)}
+										</AppText>
+										<AppText
+											variant="row"
+											numberOfLines={1}
+											style={{
+												color: selected ? colors.onAccent : colors.text,
+											}}
+										>
+											{local.getDate()}
+										</AppText>
+										<View
+											style={{
+												height: 12,
+												flexDirection: "row",
+												alignItems: "center",
+												justifyContent: "center",
+												gap: 4,
+											}}
+										>
+											{loggedDates.has(day) ? (
+												<View
+													style={{
+														width: 4,
+														height: 4,
+														borderRadius: 2,
+														backgroundColor: selected
+															? colors.onAccent
+															: colors.accent,
+													}}
+												/>
+											) : null}
+											{trained ? (
+												<SymbolView
+													name={{
+														ios: "bolt.fill",
+														android: "bolt",
+														web: "bolt",
+													}}
+													size={11}
+													tintColor={selected ? colors.onAccent : colors.accent}
+												/>
+											) : null}
+											{noteCount ? (
+												<SymbolView
+													name="note.text"
+													size={11}
+													tintColor={selected ? colors.onAccent : colors.accent}
+												/>
+											) : null}
+										</View>
+									</Pressable>
+								);
+							})}
+						</View>
+					))}
+				</ScrollView>
+			</TextScaleCap.Provider>
 		</View>
 	);
 }

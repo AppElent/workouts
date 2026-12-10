@@ -5,7 +5,6 @@ import {
 	prImprovement,
 	scoreRank,
 } from "@foundry/core";
-import { format } from "date-fns";
 import { Trophy } from "lucide-react";
 import {
 	Line,
@@ -15,6 +14,8 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import { useI18n } from "#/lib/i18n";
+import { formatShortDate } from "#/lib/i18n/format";
 
 interface Props {
 	type: Doc<"wods">["type"];
@@ -22,17 +23,15 @@ interface Props {
 }
 
 export function WodResultHistory({ type, results }: Props) {
+	const { locale, messages } = useI18n();
+	const t = messages.wods.history;
 	if (results.length === 0) {
-		return (
-			<p className="text-sm text-text-muted">
-				No results yet. Log your first result above.
-			</p>
-		);
+		return <p className="text-sm text-text-muted">{t.empty}</p>;
 	}
 
 	const best = bestScore(type, results);
 	const chartData = results.map((r) => ({
-		date: format(new Date(r.date), "MMM d"),
+		date: formatShortDate(locale, r.date),
 		rank: scoreRank(type, r),
 	}));
 
@@ -60,13 +59,13 @@ export function WodResultHistory({ type, results }: Props) {
 					<div className="flex items-center gap-2">
 						<Trophy size={16} className="text-accent-ink" />
 						<span className="text-xs font-semibold text-accent-ink uppercase tracking-wide">
-							Personal best
+							{t.personalBest}
 						</span>
 					</div>
 					<span className="text-lg font-bold text-text tabular-nums">
 						{formatScore(type, best)}
 						<span className="text-micro uppercase text-text-muted ml-1.5">
-							{best.rxScaled}
+							{messages.wods.rxScaled[best.rxScaled]}
 						</span>
 					</span>
 				</div>
@@ -110,19 +109,24 @@ export function WodResultHistory({ type, results }: Props) {
 										{formatScore(type, r)}
 									</span>
 									<span className="text-micro uppercase text-text-muted">
-										{r.rxScaled}
+										{messages.wods.rxScaled[r.rxScaled]}
 									</span>
 									{best && r._id === best._id && (
 										<Trophy size={13} className="text-accent-ink" />
 									)}
 									{pr && (
 										<span className="inline-flex items-center gap-1 text-micro font-bold uppercase tracking-wide text-accent-ink bg-accent-dim border border-accent-ink/30 rounded px-1.5 py-0.5">
-											PR{pr.improvement ? ` ${pr.improvement}` : ""}
+											{t.pr}
+											{pr.improvement ? ` ${pr.improvement}` : ""}
 										</span>
 									)}
 								</div>
 								<span className="text-xs text-text-muted">
-									{format(new Date(r.date), "MMM d, yyyy")}
+									{new Intl.DateTimeFormat(locale, {
+										day: "numeric",
+										month: "short",
+										year: "numeric",
+									}).format(new Date(r.date))}
 								</span>
 							</div>
 						);

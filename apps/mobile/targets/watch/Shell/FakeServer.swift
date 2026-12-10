@@ -6,6 +6,8 @@
   /// `simctl launch … -FoundryWatchFake YES` turns it on; add
   /// `-FoundryWatchFakeOffline YES` for no network, `-FoundryWatchFakeRevoked YES`
   /// for a 401, and `-FoundryWatchFakeSession none` to start without a session.
+  /// `-FoundryWatchFakeHome over|done|reached|nogoals|noroutines|yesterday`
+  /// picks Vandaag's state; `-lastModule today` opens on it.
   /// Compiled out of Release.
   actor FakeServer: HTTPTransport {
     static let shared = FakeServer()
@@ -54,7 +56,7 @@
       switch url.lastPathComponent {
       case "session": return answer(url, 200, SessionBody(session: session))
       case "routines": return answer(url, 200, routines)
-      case "home": return answer(url, 200, HomeBody(session: session))
+      case "home": return answer(url, 200, home)
       case "changes":
         let body = try JSONDecoder().decode([String: [Change]].self, from: request.httpBody ?? Data())
         return answer(url, 200, ["results": (body["changes"] ?? []).map(apply)])
@@ -116,10 +118,21 @@
       let session: WatchSession?
     }
 
-    private struct HomeBody: Encodable {
-      let session: WatchSession?
-      var nutrition = ["energy": ["goal": 2300.0, "eaten": 460, "left": 1840], "protein": ["goal": 160, "eaten": 48, "left": 112]]
-      var nextRoutine = RoutineList.Routine(id: "r1", name: "Push A", exerciseCount: 4)
+    private var home: WatchHome {
+      let scenario = UserDefaults.standard.string(forKey: "FoundryWatchFakeHome")
+      let over = scenario == "over"
+      let day = Date().addingTimeInterval(scenario == "yesterday" ? -86400 : 0)
+      let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
+      let goals = scenario != "nogoals"
+      let protein: Double = over || scenario == "reached" ? 168 : 48
+      return WatchHome(
+        nutrition: .init(
+          date: String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!),
+          energy: goals ? .init(goal: 2300, eaten: over ? 2510 : 460, left: over ? -210 : 1840) : nil,
+          protein: goals ? .init(goal: 160, direction: "min", eaten: protein, left: 160 - protein) : nil),
+        week: .init(sessions: 2, runs: 1),
+        nextRoutine: scenario == "noroutines" ? nil : routines.routines[0],
+        doneRoutine: over || scenario == "done" ? .init(id: "r3", name: "Benen", minutes: 52) : nil)
     }
   }
 #endif

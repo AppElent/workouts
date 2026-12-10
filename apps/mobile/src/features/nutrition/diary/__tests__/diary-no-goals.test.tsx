@@ -27,16 +27,16 @@ describe("a day with no goals", () => {
 	it("offers a way to set them instead of showing an empty box", async () => {
 		await renderApp();
 
-		expect(await screen.findByText("No nutrition goals")).toBeTruthy();
+		expect(await screen.findByText("No calorie goal")).toBeTruthy();
 
-		await fireEvent.press(screen.getByText("Set up goals"));
+		await fireEvent.press(screen.getByLabelText("Set a goal"));
 
 		expect(await screen.findByText("Choose a starting point")).toBeTruthy();
 	});
 
 	it("still shows every nutrient, since none of them is targeted", async () => {
 		await renderApp();
-		await fireEvent.press(await screen.findByLabelText("All nutrients"));
+		await fireEvent.press(await screen.findByText("All nutrients"));
 
 		expect(await screen.findByText("Energy")).toBeTruthy();
 		expect(screen.getAllByText("Protein").length).toBeGreaterThan(0);

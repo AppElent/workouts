@@ -5,25 +5,48 @@ import { LanguageToggle } from "#/components/LanguageToggle";
 import { HeaderUser } from "#/lib/auth/HeaderUser";
 import { AUTH_PATHS } from "#/lib/auth/paths";
 import { useMessages } from "#/lib/i18n";
-import { useNavItems } from "./navItems";
+import {
+	activeTrainPage,
+	inSection,
+	useNavItems,
+	useTrainPages,
+} from "./navItems";
 
+const ITEM =
+	"flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors";
+
+function itemTone(active: boolean, locked: boolean) {
+	return active
+		? "bg-accent-dim text-accent-ink"
+		: locked
+			? "text-text-faint hover:text-text hover:bg-text/5"
+			: "text-text-muted hover:text-text hover:bg-text/5";
+}
+
+/** From 768 px: the five main items, with Train's pages as a group (APP-1227). */
 export function Sidebar() {
 	const [collapsed, setCollapsed] = useState(false);
 	const { location } = useRouterState();
 	const { nav } = useMessages();
 	const navItems = useNavItems();
+	const trainPages = useTrainPages();
+	const trainPage = activeTrainPage(location.pathname);
 
 	return (
 		<aside
 			className={[
-				"hidden sm:flex flex-col h-screen sticky top-0 border-r border-border bg-surface transition-all duration-200",
+				"hidden md:flex flex-col h-screen sticky top-0 border-r border-border bg-surface transition-all duration-200",
 				collapsed ? "w-16" : "w-56",
 			].join(" ")}
 		>
 			<div className="flex items-center gap-2 px-4 py-5 border-b border-border">
-				<div className="shrink-0 w-7 h-7 rounded-md flex items-center justify-center font-black bg-accent-fill text-on-accent text-sm">
-					W
-				</div>
+				<img
+					src="/logo192.png"
+					alt=""
+					width={28}
+					height={28}
+					className="shrink-0 w-7 h-7 rounded-md"
+				/>
 				{!collapsed && (
 					<span className="font-bold text-sm text-text truncate">
 						{nav.appName}
@@ -31,22 +54,63 @@ export function Sidebar() {
 				)}
 			</div>
 
-			<nav className="flex-1 py-4 flex flex-col gap-1 px-2">
-				{navItems.map(({ to, label, Icon, locked }) => {
-					const active = !locked && location.pathname.startsWith(to);
+			<nav
+				aria-label={nav.main}
+				className="flex-1 overflow-y-auto py-4 flex flex-col gap-1 px-2"
+			>
+				{navItems.map(({ to, key, sections, label, Icon, locked }) => {
+					if (key === "train" && !collapsed)
+						return (
+							<div key={to}>
+								<p
+									id="nav-train"
+									className={[
+										ITEM,
+										"pointer-events-none",
+										trainPage ? "text-text" : "text-text-muted",
+									].join(" ")}
+								>
+									<Icon size={18} strokeWidth={1.75} className="shrink-0" />
+									<span className="flex-1">{label}</span>
+								</p>
+								<ul
+									aria-labelledby="nav-train"
+									className="flex flex-col gap-0.5 pl-7"
+								>
+									{trainPages.map((page) => {
+										const active = !page.locked && trainPage === page.to;
+										return (
+											<li key={page.to}>
+												<Link
+													to={page.locked ? AUTH_PATHS.signIn : page.to}
+													className={[
+														ITEM,
+														"py-1.5",
+														itemTone(active, page.locked),
+													].join(" ")}
+													aria-current={active ? "page" : undefined}
+												>
+													<span className="flex-1">{page.label}</span>
+													{page.locked && (
+														<Lock size={13} className="shrink-0 opacity-70" />
+													)}
+												</Link>
+											</li>
+										);
+									})}
+								</ul>
+							</div>
+						);
+					const active =
+						!locked &&
+						sections.some((prefix) => inSection(location.pathname, prefix));
 					return (
 						<Link
 							key={to}
 							to={locked ? AUTH_PATHS.signIn : to}
 							title={collapsed ? label : undefined}
-							className={[
-								"flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-								active
-									? "bg-accent-dim text-accent-ink"
-									: locked
-										? "text-text-faint hover:text-text hover:bg-text/5"
-										: "text-text-muted hover:text-text hover:bg-text/5",
-							].join(" ")}
+							aria-label={collapsed ? label : undefined}
+							className={[ITEM, itemTone(active, locked)].join(" ")}
 							aria-current={active ? "page" : undefined}
 						>
 							<Icon

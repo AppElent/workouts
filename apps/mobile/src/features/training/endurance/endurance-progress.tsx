@@ -1,5 +1,5 @@
 import type { EnduranceSport } from "@foundry/core";
-import { enduranceTotals, formatClock, shiftIsoDate } from "@foundry/core";
+import { enduranceTotals, formatDuration, shiftIsoDate } from "@foundry/core";
 import { useState } from "react";
 import { View } from "react-native";
 import { isoDateToLocalDate } from "../../../dates/calendar-day";
@@ -90,7 +90,7 @@ export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 					label={copy.distance}
 				/>
 				<StatBox
-					value={formatClock(totals.durationSeconds)}
+					value={formatDuration(totals.durationSeconds, t.common.duration)}
 					label={copy.duration}
 				/>
 			</View>

@@ -5,6 +5,7 @@
  */
 import {
 	calculateOneRepMax,
+	changeFrom,
 	convertLoad,
 	type LoadUnit,
 	longestHold,
@@ -196,9 +197,12 @@ export function exerciseInsight(
 	return {
 		best,
 		volume: Math.round(volume),
+		// The delta rule (APP-1219): the change in kg against the four weeks
+		// before, never a percentage. Nothing to compare with before the first
+		// session that falls in that earlier window.
 		volumeChange:
-			volumeBefore > 0
-				? Math.round(((volume - volumeBefore) / volumeBefore) * 100)
+			firstDate !== null && firstDate < now - VOLUME_DAYS * DAY && !timed
+				? changeFrom(Math.round(volume), Math.round(volumeBefore))
 				: null,
 		sessionCount: sessionIds.size,
 		firstDate,

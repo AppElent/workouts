@@ -1,8 +1,14 @@
+import {
+	paginationOptsValidator,
+	paginationResultValidator,
+} from "convex/server";
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getOwned, requireOwned, requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
+import { sessionSummary, sessionSummaryValidator } from "./lib/sessionHistory";
 import { recalcStrengthReferences } from "./lib/strengthReferences";
 import {
 	ensureSessionExercise,
@@ -28,6 +34,91 @@ export const listRecent = query({
 			.withIndex("by_user_date", (q) => q.eq("userId", userId))
 			.order("desc")
 			.take(Math.min(limit, 50));
+	},
+});
+
+/**
+ * Home's recent sessions (APP-1227): the latest finished ones, newest first,
+ * never active or cancelled, with sets and volume.
+ */
+export const listRecentFinished = query({
+	args: { limit: v.optional(v.number()) },
+	returns: v.array(sessionSummaryValidator),
+	handler: async (ctx, { limit = 5 }) => {
+		const userId = await requireUserId(ctx);
+		const sessions = await ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_status_date", (q) =>
+				q.eq("userId", userId).eq("status", "completed"),
+			)
+			.order("desc")
+			.take(Math.max(1, Math.min(limit, 50)));
+		const timed = new Map<string, boolean>();
+		return Promise.all(
+			sessions.map((session) => sessionSummary(ctx, userId, session, timed)),
+		);
+	},
+});
+
+/** History (APP-1227): finished Strength Sessions, newest first, a page at a time. */
+export const listHistory = query({
+	args: { paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(sessionSummaryValidator),
+	handler: async (ctx, { paginationOpts }) => {
+		const userId = await requireUserId(ctx);
+		const page = await ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_status_date", (q) =>
+				q.eq("userId", userId).eq("status", "completed"),
+			)
+			.order("desc")
+			.paginate({
+				...paginationOpts,
+				numItems: Math.max(1, Math.min(paginationOpts.numItems, 50)),
+			});
+		const timed = new Map<string, boolean>();
+		return {
+			...page,
+			page: await Promise.all(
+				page.page.map((session) => sessionSummary(ctx, userId, session, timed)),
+			),
+		};
+	},
+});
+
+/** How many finished sessions the Train hub scans at most (APP-1343). */
+export const TRAIN_HUB_SCAN_LIMIT = 2000;
+
+/**
+ * The Train hub's History count and each routine's last finished session
+ * (APP-1343). One pass over the user's finished sessions, newest first, capped
+ * at {@link TRAIN_HUB_SCAN_LIMIT}; `capped` says the count stopped there.
+ */
+export const trainHubSummary = query({
+	args: {},
+	handler: async (ctx) => {
+		const userId = await requireUserId(ctx);
+		const sessions = await ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_status_date", (q) =>
+				q.eq("userId", userId).eq("status", "completed"),
+			)
+			.order("desc")
+			.take(TRAIN_HUB_SCAN_LIMIT + 1);
+		const capped = sessions.length > TRAIN_HUB_SCAN_LIMIT;
+		const lastFinished = new Map<Id<"routines">, number>();
+		for (const session of sessions.slice(0, TRAIN_HUB_SCAN_LIMIT)) {
+			if (session.routineId && !lastFinished.has(session.routineId))
+				lastFinished.set(session.routineId, session.endTime ?? session.date);
+		}
+		return {
+			finishedCount: Math.min(sessions.length, TRAIN_HUB_SCAN_LIMIT),
+			capped,
+			routines: [...lastFinished].map(([routineId, lastFinishedAt]) => ({
+				routineId,
+				lastFinishedAt,
+			})),
+		};
 	},
 });
 

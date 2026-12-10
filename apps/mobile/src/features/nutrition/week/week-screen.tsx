@@ -1,8 +1,8 @@
 import {
 	type IsoDate,
 	isoWeek,
-	NUTRIENT_UNITS,
 	weekAverage,
+	weekStartMonday,
 } from "@foundry/core";
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -17,10 +17,14 @@ import { InsetList, InsetRow } from "../../../ui/inset-list";
 import { SkeletonBlock, SkeletonGroup } from "../../../ui/skeleton";
 import { AppText } from "../../../ui/text";
 import { requestDiaryDate } from "../diary/use-diary-date-request";
-import { formatNutrientAmount } from "../nutrient-amount";
+import {
+	formatNutrientAmount,
+	formatNutrientAverage,
+} from "../nutrient-amount";
 import { MACRO_NUTRIENTS } from "../use-nutrient-fields";
 import { WeekBars } from "./components/week-bars";
 import { WeekDatePicker } from "./components/week-date-picker";
+import { WeekEmptyCard } from "./components/week-empty-card";
 import { WeekMenu } from "./components/week-menu";
 import { WeekStatusGrid } from "./components/week-status-grid";
 import { WeekStatusMark } from "./components/week-status-mark";
@@ -36,7 +40,7 @@ import {
 	weekTitleKind,
 	worstGoal,
 } from "./week-summary";
-import { weekEndDate } from "./weekly-review";
+import { previousWeekSummary, weekEndDate } from "./weekly-review";
 
 export function WeekScreen({ startDate }: { startDate?: string }) {
 	const { t, locale } = useI18n();
@@ -151,13 +155,21 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 						</SkeletonGroup>
 					)
 				) : days.every((day) => day.entryCount === 0) ? (
-					<Card inset>
-						<EmptyState
-							title={copy.emptyTitle}
-							body={copy.emptyBody}
-							action={{ label: copy.emptyAction, onPress: () => openDay(week) }}
-						/>
-					</Card>
+					<WeekEmptyCard
+						current={week === weekStartMonday(today)}
+						previous={
+							review.previousDays &&
+							previousWeekSummary(review.previousDays, today)
+						}
+						previousOffline={review.previousStalledOffline}
+						onLogToday={() =>
+							router.push({
+								pathname: "/nutrition-food",
+								params: { date: today },
+							})
+						}
+						onOpenFirstDay={() => openDay(week)}
+					/>
 				) : (
 					<WeekContent
 						days={days}
@@ -210,7 +222,7 @@ function WeekContent({
 	const averageText = (nutrient: (typeof WEEK_NUTRIENTS)[number]) => {
 		const average = weekAverage(days, nutrient, today);
 		return average
-			? `${copy.averageLabel} ${formatNutrientAmount(nutrient, average.value, locale)} ${NUTRIENT_UNITS[nutrient]}`
+			? `${copy.averageLabel} ${formatNutrientAverage(nutrient, average, locale, { unit: true })}`
 			: undefined;
 	};
 	return (
@@ -228,9 +240,9 @@ function WeekContent({
 							<AppText variant="secondary" style={{ color: colors.text }}>
 								<AppText style={{ fontWeight: "800" }}>
 									{fmt(copy.average, {
-										value: formatNutrientAmount(
+										value: formatNutrientAverage(
 											"energy",
-											energyAverage.value,
+											energyAverage,
 											locale,
 										),
 									})}
@@ -371,7 +383,7 @@ function WeekContent({
 							values: MACRO_NUTRIENTS.map((nutrient) => {
 								const average = weekAverage(days, nutrient, today);
 								return average
-									? `${t.nutrition.nutrients[nutrient].toLowerCase()} ${formatNutrientAmount(nutrient, average.value, locale, { unit: true })}`
+									? `${t.nutrition.nutrients[nutrient].toLowerCase()} ${formatNutrientAverage(nutrient, average, locale, { unit: true })}`
 									: undefined;
 							})
 								.filter(Boolean)

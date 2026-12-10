@@ -13,6 +13,7 @@
  * your 1RM estimate is stale.
  */
 import {
+	type Change,
 	convertLoad,
 	exerciseRecords,
 	isLoadedEquipment,
@@ -73,6 +74,22 @@ const CURVE_REPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const CAN_LIFT_REPS = [1, 3, 5, 8, 10];
 const formatKg = (value: number, locale: string, digits = 1) =>
 	value.toLocaleString(locale, { maximumFractionDigits: digits });
+/** "▲ 320 kg vs prev. 4 wk", "▼ 1.2 t vs prev. 4 wk" or "= prev. 4 wk": the delta rule (APP-1219). */
+function volumeChangeText(
+	change: Change | null,
+	copy: ReturnType<typeof useI18n>["t"]["exercises"]["detail"],
+	locale: string,
+): string | undefined {
+	if (!change) return undefined;
+	if (change.direction === "same") return copy.volumeSame;
+	const value =
+		change.amount >= 1000
+			? `${formatKg(change.amount / 1000, locale)} t`
+			: `${formatKg(change.amount, locale, 0)} kg`;
+	return fmt(change.direction === "up" ? copy.volumeUp : copy.volumeDown, {
+		value,
+	});
+}
 const shortDate = (time: number, locale: Locale) =>
 	new Date(time).toLocaleDateString(dateLocale(locale), {
 		day: "numeric",
@@ -503,11 +520,14 @@ function Tile({
 	value,
 	unit,
 	caption,
+	captionTone,
 }: {
 	label: string;
 	value: string;
 	unit?: string;
 	caption?: string;
+	/** A delta reads in `text`, a plain caption in `textMuted` (APP-1219). */
+	captionTone?: "delta";
 }) {
 	const colors = useTokens();
 	const styles = useThemedStyles(createStyles);
@@ -540,7 +560,11 @@ function Tile({
 				<AppText
 					variant="caption"
 					numberOfLines={1}
-					style={{ color: colors.textMuted }}
+					adjustsFontSizeToFit
+					minimumFontScale={0.8}
+					style={{
+						color: captionTone === "delta" ? colors.text : colors.textMuted,
+					}}
 				>
 					{caption}
 				</AppText>
@@ -695,11 +719,8 @@ function OverviewInsight({
 									: formatKg(volume, locale, 0)
 							}
 							unit={volume >= 1000 ? "t" : "kg"}
-							caption={
-								insight.volumeChange === null
-									? undefined
-									: `${insight.volumeChange >= 0 ? "▲" : "▼"} ${Math.abs(insight.volumeChange)}%`
-							}
+							caption={volumeChangeText(insight.volumeChange, copy, locale)}
+							captionTone="delta"
 						/>
 					)}
 					<Tile

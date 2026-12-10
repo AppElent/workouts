@@ -53,11 +53,18 @@ describe("exerciseInsight", () => {
 		const insight = exerciseInsight(history, records, NOW);
 		expect(insight.best).toEqual({ kg: 85, reps: 5, date: NOW - 7 * DAY });
 		expect(insight.volume).toBe(85 * 5 + 80 * 8 * 2);
-		expect(insight.volumeChange).toBe(
-			Math.round(((85 * 5 + 1280 - 600) / 600) * 100),
-		);
+		// The absolute change in kg, never the percentage (184%).
+		expect(insight.volumeChange).toEqual({
+			direction: "up",
+			amount: 85 * 5 + 1280 - 600,
+		});
 		expect(insight.sessionCount).toBe(3);
 		expect(insight.trend).toEqual({ kg: 6, weeks: 6 });
+	});
+
+	it("has no volume change before there is an earlier window to compare", () => {
+		const recent = history.filter((s) => s.sessionId !== "s1");
+		expect(exerciseInsight(recent, records, NOW).volumeChange).toBeNull();
 	});
 
 	it("groups sets per session, newest first, with records marked", () => {

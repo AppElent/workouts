@@ -5,6 +5,8 @@ export const commonEn = {
 	keep: "Keep",
 	decrease: "Decrease {label}",
 	increase: "Increase {label}",
+	/** Unit words for `formatDuration` from `@foundry/core`. */
+	duration: { hour: "h", minute: "min", second: "s" },
 	calendar: {
 		previousMonth: "Previous month",
 		nextMonth: "Next month",
@@ -20,6 +22,7 @@ export const commonNl: typeof commonEn = {
 	keep: "Behouden",
 	decrease: "Verlaag {label}",
 	increase: "Verhoog {label}",
+	duration: { hour: "u", minute: "min", second: "s" },
 	calendar: {
 		previousMonth: "Vorige maand",
 		nextMonth: "Volgende maand",

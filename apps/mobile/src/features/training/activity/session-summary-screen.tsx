@@ -3,7 +3,7 @@
  * numbers shown are the ones actually stored.
  */
 import {
-	formatDurationMinutes,
+	formatDuration,
 	formatScore,
 	timedLookup,
 	toKg,
@@ -120,7 +120,10 @@ export function SessionSummaryScreen() {
 
 	const cancelled = session.status === "cancelled";
 	const duration = session.endTime
-		? formatDurationMinutes(session.endTime - session.startTime)
+		? formatDuration(
+				(session.endTime - session.startTime) / 1000,
+				t.common.duration,
+			)
 		: null;
 	const volume = workingVolume(sets, isTimed);
 
@@ -147,7 +150,7 @@ export function SessionSummaryScreen() {
 				<StatBox value={duration ?? "—"} label={copy.duration} />
 				<StatBox value={String(sets.length)} label={copy.sets} />
 				<StatBox
-					value={volume > 0 ? String(Math.round(volume)) : "—"}
+					value={volume > 0 ? Math.round(volume).toLocaleString(locale) : "—"}
 					unit={volume > 0 ? "kg" : undefined}
 					label={copy.volume}
 					color={colors.accent}

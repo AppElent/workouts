@@ -106,7 +106,7 @@ struct ModuleListView: View {
       }
       if store.modules.contains(.today) {
         NavigationLink(value: WatchModule.today) {
-          ModuleRow(icon: "fork.knife", title: "Today", summary: todaySummary)
+          ModuleRow(icon: "flame.fill", title: "Today", summary: todaySummary, tile: Theme.energy)
         }
         .listRowBackground(RoundedRectangle(cornerRadius: 12).fill(Theme.row))
       }
@@ -123,19 +123,11 @@ struct ModuleListView: View {
       TimelineView(.periodic(from: .now, by: 1)) { context in
         ModuleRow(
           icon: "dumbbell.fill", title: LocalizedStringKey(session.name),
-          summary: Text(runningLine(session, now: context.date)), summaryTint: Theme.lime)
+          summary: Text(store.runningLine(session, now: context.date)), summaryTint: Theme.lime)
       }
     } else {
       ModuleRow(icon: "dumbbell.fill", title: "Training", summary: trainingSummary)
     }
-  }
-
-  private func runningLine(_ session: WatchSession, now: Date) -> String {
-    let elapsed = Rest.clock(max(0, Int(now.timeIntervalSince1970 - session.startedAt / 1000)))
-    if let rest = store.rest, !rest.isOver(at: now) {
-      return String(localized: "Running · \(elapsed) · rest \(Rest.clock(rest.remaining(at: now)))")
-    }
-    return String(localized: "Running · \(elapsed)")
   }
 
   private var trainingSummary: Text {
@@ -145,14 +137,24 @@ struct ModuleListView: View {
     return Text("Empty session")
   }
 
+  /// "Nog 1.840 kcal · 112 g eiwit"; large text keeps to the kcal.
   private var todaySummary: Text {
     let locale = Locale.current
-    guard let energy = store.home?.nutrition?.energy else { return Text("Set goals on your iPhone") }
-    let kcal = LoadFormat.volume(kg: energy.left, locale: locale).replacingOccurrences(of: " kg", with: "")
-    if let protein = store.home?.nutrition?.protein {
-      return Text("\(kcal) kcal · \(LoadFormat.number(max(0, protein.left).rounded(), locale: locale)) g protein left")
+    // A copy from another day says so instead of passing for today.
+    if let stale = Today.staleDay(store.home, now: Date(), calendar: .current) {
+      return Text("As of \(DayLabel.short(stale))")
     }
-    return Text("\(kcal) kcal left")
+    let protein = store.home?.nutrition?.protein
+    guard let energy = store.home?.nutrition?.energy else {
+      guard let protein else { return Text("Set goals on your iPhone") }
+      guard case let .left(grams) = Today.protein(protein) else { return Text("Protein reached") }
+      return Text("\(protein.leftMark + LoadFormat.whole(grams, locale: locale)) g protein left")
+    }
+    guard case let .left(left) = Today.progress(energy) else { return EnergyText.full(energy) }
+    let kcal = energy.leftMark + LoadFormat.whole(left, locale: locale)
+    guard let protein, !typeSize.isAccessibilitySize else { return Text("\(kcal) kcal left today") }
+    guard case let .left(grams) = Today.protein(protein) else { return Text("\(kcal) kcal left · protein reached") }
+    return Text("\(kcal) kcal · \(protein.leftMark + LoadFormat.whole(grams, locale: locale)) g protein left")
   }
 }
 
@@ -161,6 +163,7 @@ struct ModuleRow: View {
   let title: LocalizedStringKey
   let summary: Text
   var summaryTint: Color = Theme.muted
+  var tile: Color = Theme.lime
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -171,7 +174,7 @@ struct ModuleRow: View {
           .font(.system(size: 16, weight: .semibold))
           .foregroundStyle(Theme.onLime)
           .frame(width: 32, height: 32)
-          .background(Theme.lime, in: RoundedRectangle(cornerRadius: 9))
+          .background(tile, in: RoundedRectangle(cornerRadius: 9))
       }
       VStack(alignment: .leading, spacing: 2) {
         Text(title).font(.system(.headline, design: .rounded))
@@ -179,36 +182,5 @@ struct ModuleRow: View {
       }
     }
     .frame(minHeight: Theme.minTarget)
-  }
-}
-
-/// Vandaag, read only, from `GET /watch/v1/home` (the full module is APP-1182).
-struct TodayView: View {
-  @EnvironmentObject private var store: WatchStore
-
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 8) {
-        if let energy = store.home?.nutrition?.energy {
-          let locale = Locale.current
-          let left = LoadFormat.volume(kg: abs(energy.left), locale: locale).replacingOccurrences(of: " kg", with: "")
-          Text(energy.left >= 0 ? "\(left) kcal left" : "+\(left) kcal over")
-            .font(.system(.title3, design: .rounded).weight(.bold))
-            .foregroundStyle(energy.left >= 0 ? Theme.ink : Theme.danger)
-          if let protein = store.home?.nutrition?.protein {
-            Text(
-              protein.left > 0
-                ? "\(LoadFormat.number(protein.left.rounded(), locale: locale)) g protein left" : "Protein reached"
-            )
-            .foregroundStyle(Theme.muted)
-          }
-        } else {
-          MessageView(title: "No nutrition goal yet", detail: "Set your goals on your iPhone, under Nutrition › Goals.")
-        }
-        OfflineFooter()
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .navigationTitle("Today")
   }
 }

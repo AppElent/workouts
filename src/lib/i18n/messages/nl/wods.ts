@@ -7,6 +7,10 @@ export const wods: typeof wodsEn = {
 		emom: "EMOM",
 		load: "Gewicht",
 	},
+	rxScaled: {
+		rx: "RX",
+		scaled: "Scaled",
+	},
 	timing: {
 		timeCapSeconds: "Tijdslimiet",
 		durationSeconds: "Duur",
@@ -48,5 +52,36 @@ export const wods: typeof wodsEn = {
 		submit: "Resultaat vastleggen",
 		notes: "Notities (optioneel)",
 		failed: "Resultaat vastleggen is niet gelukt.",
+	},
+	page: {
+		title: "WODs",
+		mine: "Mijn WODs",
+		benchmarks: "Benchmarks",
+		noBenchmarks: "Nog geen benchmark-WODs.",
+	},
+	detail: {
+		back: "WODs",
+		loading: "Laden…",
+		notFound: "WOD niet gevonden.",
+		history: "Geschiedenis",
+	},
+	history: {
+		empty: "Nog geen resultaten. Leg hierboven je eerste resultaat vast.",
+		personalBest: "Persoonlijk record",
+		pr: "PR",
+	},
+	create: {
+		title: "Nieuwe WOD",
+		name: "Naam (bijv. Maandag-metcon)",
+		repScheme: "Herhalingsschema (bijv. 21-15-9)",
+		description: "Beschrijving of notities (optioneel)",
+		movement: "Beweging",
+		reps: "Herh.",
+		weight: "kg",
+		removeMovement: "Beweging verwijderen",
+		addMovement: "Beweging toevoegen",
+		submit: "WOD opslaan",
+		failed: "WOD opslaan is mislukt",
+		failedHint: "Je invoer is bewaard. Probeer het opnieuw.",
 	},
 };

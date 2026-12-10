@@ -1,5 +1,7 @@
+import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import schema from "../schema";
 import { hostedPrescriptions, startSession } from "./strengthSession";
 
 export function toPublicHostedTemplate(
@@ -17,7 +19,23 @@ export function toPublicHostedTemplate(
 	};
 }
 
-export function toHostedSessionDto(hosted: Doc<"hostedWorkouts">) {
+const stored = schema.tables.hostedWorkouts.validator.fields;
+
+/** What {@link toHostedSessionDto} returns: no join token, no WOD ids. */
+export const hostedSessionDto = v.object({
+	title: stored.title,
+	notes: stored.notes,
+	scheduledAt: stored.scheduledAt,
+	status: stored.status,
+	template: v.object({
+		strengthBlocks: stored.template.fields.strengthBlocks,
+		wodBlocks: v.array(stored.template.fields.wodBlocks.element.omit("wodId")),
+	}),
+});
+
+export function toHostedSessionDto(
+	hosted: Doc<"hostedWorkouts">,
+): Infer<typeof hostedSessionDto> {
 	return {
 		title: hosted.title,
 		notes: hosted.notes,
