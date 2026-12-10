@@ -56,6 +56,7 @@ const ConfirmContext = createContext<ConfirmFn | null>(null);
 export function ConfirmProvider({ children }: { children: ReactNode }) {
 	const colors = useTokens();
 	const { t } = useI18n();
+	const keepLabel = t.common.keep;
 	const styles = useThemedStyles(createStyles);
 	const [options, setOptions] = useState<ConfirmOptions | null>(null);
 	const reduceMotion = useReduceMotion();
@@ -63,43 +64,46 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 	// by the buttons. State would re-create it and strand the caller.
 	const resolveRef = useRef<((answer: boolean) => void) | null>(null);
 
-	const confirm = useCallback<ConfirmFn>((next) => {
-		// The one place a destructive warning is played. Putting it here rather
-		// than at each delete button is what keeps the vocabulary restrained:
-		// every destructive confirmation warns exactly once, and no ordinary
-		// confirmation can acquire a buzz by being copied from a destructive one.
-		if (resolveRef.current) return Promise.resolve(false);
-		if (next.destructive) haptics.destructiveWarning();
-		return new Promise<boolean>((resolve) => {
-			resolveRef.current = resolve;
-			if (Platform.OS === "ios") {
-				const finish = (answer: boolean) => {
-					if (resolveRef.current !== resolve) return;
-					resolveRef.current = null;
-					resolve(answer);
-				};
-				showAlert(
-					next.title,
-					next.message,
-					[
-						{
-							text: next.cancelLabel ?? "Keep",
-							style: "cancel",
-							onPress: () => finish(false),
-						},
-						{
-							text: next.confirmLabel,
-							style: next.destructive ? "destructive" : "default",
-							onPress: () => finish(true),
-						},
-					],
-					{ cancelable: true, onDismiss: () => finish(false) },
-				);
-			} else {
-				setOptions(next);
-			}
-		});
-	}, []);
+	const confirm = useCallback<ConfirmFn>(
+		(next) => {
+			// The one place a destructive warning is played. Putting it here rather
+			// than at each delete button is what keeps the vocabulary restrained:
+			// every destructive confirmation warns exactly once, and no ordinary
+			// confirmation can acquire a buzz by being copied from a destructive one.
+			if (resolveRef.current) return Promise.resolve(false);
+			if (next.destructive) haptics.destructiveWarning();
+			return new Promise<boolean>((resolve) => {
+				resolveRef.current = resolve;
+				if (Platform.OS === "ios") {
+					const finish = (answer: boolean) => {
+						if (resolveRef.current !== resolve) return;
+						resolveRef.current = null;
+						resolve(answer);
+					};
+					showAlert(
+						next.title,
+						next.message,
+						[
+							{
+								text: next.cancelLabel ?? keepLabel,
+								style: "cancel",
+								onPress: () => finish(false),
+							},
+							{
+								text: next.confirmLabel,
+								style: next.destructive ? "destructive" : "default",
+								onPress: () => finish(true),
+							},
+						],
+						{ cancelable: true, onDismiss: () => finish(false) },
+					);
+				} else {
+					setOptions(next);
+				}
+			});
+		},
+		[keepLabel],
+	);
 
 	useEffect(
 		() => () => {
@@ -145,7 +149,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 								]}
 							>
 								<AppText variant="body">
-									{options?.cancelLabel ?? t.common.keep}
+									{options?.cancelLabel ?? keepLabel}
 								</AppText>
 							</Pressable>
 
