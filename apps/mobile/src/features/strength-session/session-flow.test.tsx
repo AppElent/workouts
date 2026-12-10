@@ -271,6 +271,59 @@ it("says the session ended when it was finished elsewhere and the plan is gone",
 	expect(screen.queryByText(/Checking/)).toBeNull();
 });
 
+describe("the header of a session finished elsewhere (APP-1453)", () => {
+	const startTime = 1_000_000;
+	const warmup = { ...serverSet("warmup", 8, 1), setType: "warmup" };
+	const completed = () => ({
+		...currentSession,
+		startTime,
+		status: "completed",
+		endTime: startTime + 80_000,
+	});
+	let dimensions: jest.SpyInstance;
+
+	beforeEach(() => {
+		// Jest's React Native reports fontScale 2, which moves the title to the body.
+		dimensions = jest
+			.spyOn(Dimensions, "get")
+			.mockReturnValue({ width: 375, height: 812, scale: 3, fontScale: 1 });
+	});
+	afterEach(() => {
+		dimensions.mockRestore();
+		writeLocal(PREFERENCE_KEYS.locale, "en");
+	});
+
+	it.each([
+		["en", "a working set", "1:20 · 1 set", /session has ended/],
+		["nl", "a working set", "1:20 · 1 set", /sessie is beëindigd/],
+		["en", "only a warm-up", "1:20 · nothing logged yet", /session has ended/],
+		["nl", "only a warm-up", "1:20 · nog niets gelogd", /sessie is beëindigd/],
+	])("in %s, with %s logged, reads %s", async (locale, sets, header, ended) => {
+		writeLocal(PREFERENCE_KEYS.locale, locale);
+		loggedSets =
+			sets === "a working set" ? [warmup, serverSet("set-1", 8, 2)] : [warmup];
+		await mount();
+		await screen.findByTestId("session-progress-labels");
+		await act(async () => {
+			currentSession = completed();
+			// Renders the open screen again, as a live query result would.
+			workspaceStore.update(planKey(), (plan) => ({ ...plan }));
+		});
+		expect(await screen.findByText(ended)).toBeTruthy();
+		// Noticing the end also drops the device's plan.
+		expect(workspaceStore.plan(planKey())).toBeNull();
+		expect(screen.getByText(header)).toBeTruthy();
+	});
+
+	it("shows only the duration while the sets are loading", async () => {
+		currentSession = completed();
+		loggedSets = undefined as never;
+		await mount();
+		expect(await screen.findByText(/session has ended/)).toBeTruthy();
+		expect(screen.getByText("1:20")).toBeTruthy();
+	});
+});
+
 it("logs a planned set from its check, says what it was worth, and starts rest", async () => {
 	await mount();
 	await fireEvent.press(await firstCheck());

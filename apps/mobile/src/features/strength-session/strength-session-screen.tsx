@@ -70,7 +70,8 @@ function SessionTitle({
 	startTime: number;
 	/** An ended session shows how long it ran; its clock stops (APP-624). */
 	endTime?: number;
-	logged: number;
+	/** Working sets logged; undefined while an ended session's sets load. */
+	logged: number | undefined;
 	online: boolean;
 	/** In the body at large text there is room to wrap; the header has none. */
 	wrap?: boolean;
@@ -89,6 +90,7 @@ function SessionTitle({
 		0,
 		Math.floor(((endTime ?? now) - startTime) / 1000),
 	);
+	const time = formatClock(elapsed);
 	const { width } = useWindowDimensions();
 	return (
 		<View
@@ -110,11 +112,11 @@ function SessionTitle({
 			>
 				{!online
 					? copy.noConnection
-					: logged === 0
-						? fmt(copy.headerNothing, { time: formatClock(elapsed) })
-						: fmt(plural(locale, logged, copy.headerProgress), {
-								time: formatClock(elapsed),
-							})}
+					: logged === undefined
+						? time
+						: logged === 0
+							? fmt(copy.headerNothing, { time })
+							: fmt(plural(locale, logged, copy.headerProgress), { time })}
 			</AppText>
 		</View>
 	);
@@ -257,9 +259,15 @@ export function StrengthSessionScreen() {
 	}, [router]);
 	const wods = workspace.wods?.length ?? 0;
 	const logged = plan ? loggedCount(plan) : 0;
-	// The header, the Finish prompt and the recap count what the progress strip
+	// An active header, the Finish prompt and the recap count what the progress strip
 	// counts: working sets (APP-619, APP-624).
 	const worked = plan ? workedCount(plan) : 0;
+	// Ending a session clears the device's plan, so an ended one counts the
+	// server's sets (APP-1453).
+	const ended = Boolean(session && own && !workspace.active);
+	const headerCount = ended
+		? workspace.sets?.filter((set) => set.setType !== "warmup").length
+		: worked;
 	const open = plan ? openCount(plan) : 0;
 	const name = session?.name ?? strength.freeSession;
 	async function finish() {
@@ -331,11 +339,11 @@ export function StrengthSessionScreen() {
 					name={name}
 					startTime={startTime}
 					endTime={endTime}
-					logged={worked}
+					logged={headerCount}
 					online={online}
 				/>
 			),
-		[large, worked, name, online, recapOpen, startTime, endTime],
+		[large, headerCount, name, online, recapOpen, startTime, endTime],
 	);
 	const menuGroups = [
 		{
@@ -531,7 +539,7 @@ export function StrengthSessionScreen() {
 				</Stack.Toolbar>
 			) : null}
 			<View style={[styles.screen, { backgroundColor: colors.bg }]}>
-				{session && own && !workspace.active ? (
+				{ended ? (
 					// Before the plan check: finishing elsewhere also clears the
 					// device's plan, which would otherwise read as "checking" forever.
 					<View style={[styles.message, { paddingTop: insets.top + 64 }]}>
