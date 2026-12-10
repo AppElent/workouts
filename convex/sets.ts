@@ -196,6 +196,23 @@ const SUGGESTION_SESSIONS = 2;
  */
 export const suggestionHistory = query({
 	args: { exerciseId: exerciseReference, sessionId: v.id("workoutSessions") },
+	returns: v.object({
+		enabled: v.boolean(),
+		sessions: v.array(
+			v.object({
+				sets: v.array(
+					v.object({
+						weight: v.number(),
+						unit: loadUnit,
+						reps: v.number(),
+						rpe: v.union(v.number(), v.null()),
+						setType,
+					}),
+				),
+				targetReps: v.union(v.array(v.number()), v.null()),
+			}),
+		),
+	}),
 	handler: async (ctx, { exerciseId, sessionId }) => {
 		const userId = await requireUserId(ctx);
 		const session = await requireOwned(ctx, userId, sessionId);
