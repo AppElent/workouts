@@ -542,9 +542,28 @@ export function StrengthSessionScreen() {
 				{ended ? (
 					// Before the plan check: finishing elsewhere also clears the
 					// device's plan, which would otherwise read as "checking" forever.
-					<View style={[styles.message, { paddingTop: insets.top + 64 }]}>
+					// It scrolls: a long name at the largest text can outgrow the screen.
+					<ScrollView
+						testID="session-ended"
+						alwaysBounceVertical={false}
+						contentContainerStyle={[
+							styles.message,
+							styles.ended,
+							{ paddingTop: insets.top + 64 },
+						]}
+					>
+						{large && startTime !== undefined ? (
+							<SessionTitle
+								name={name}
+								startTime={startTime}
+								endTime={endTime}
+								logged={headerCount}
+								online={online}
+								wrap
+							/>
+						) : null}
 						<AppText>{strength.ended}</AppText>
-					</View>
+					</ScrollView>
 				) : !sessionId || !session || !own || !plan ? (
 					<View style={[styles.message, { paddingTop: insets.top + 64 }]}>
 						<AppText>
@@ -690,6 +709,7 @@ const styles = StyleSheet.create({
 	screen: { flex: 1 },
 	title: { minWidth: 0 },
 	message: { padding: spacing.md },
+	ended: { gap: 10 },
 	content: { paddingHorizontal: spacing.md, gap: 10 },
 	androidHeaderButton: {
 		minWidth: 44,
