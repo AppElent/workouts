@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
+import { TRAIN_HUB_SCAN_LIMIT } from "./workoutSessions";
 
 const modules = import.meta.glob("./**/*.*s");
 const bench = "shipped:exercise:barbell-bench-press";
@@ -190,6 +191,30 @@ describe("trainHubSummary", () => {
 				{ routineId: pull, lastFinishedAt: start + DAY + 45 * 60_000 },
 			]),
 		);
+	});
+
+	it("stops counting at the limit and dates a session without an end by its date", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const routineId = await alice.mutation(api.routines.create, {
+			name: "Push",
+			exercises: [{ exerciseId: bench, defaultSets: 3, defaultReps: 5 }],
+		});
+		await t.run(async (ctx) => {
+			for (let i = 0; i <= TRAIN_HUB_SCAN_LIMIT; i++)
+				await ctx.db.insert("workoutSessions", {
+					userId: "alice",
+					date: start + i,
+					startTime: start + i,
+					status: "completed",
+					routineId,
+				});
+		});
+		expect(await alice.query(api.workoutSessions.trainHubSummary, {})).toEqual({
+			finishedCount: TRAIN_HUB_SCAN_LIMIT,
+			capped: true,
+			routines: [{ routineId, lastFinishedAt: start + TRAIN_HUB_SCAN_LIMIT }],
+		});
 	});
 
 	it("requires a signed-in user", async () => {
