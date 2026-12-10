@@ -1,11 +1,13 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
+import { hostedWorkoutParticipantDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
-import { joinHosted, toHostedSessionDto } from "./lib/hosted";
+import { hostedSessionDto, joinHosted, toHostedSessionDto } from "./lib/hosted";
 
 export const join = mutation({
 	args: { token: v.string(), displayName: v.optional(v.string()) },
+	returns: v.id("workoutSessions"),
 	handler: async (ctx, { token, displayName }) => {
 		const userId = await requireUserId(ctx);
 		const hosted = await ctx.db
@@ -30,6 +32,7 @@ export const join = mutation({
 
 export const getMyParticipant = query({
 	args: { hostedWorkoutId: v.id("hostedWorkouts") },
+	returns: v.union(hostedWorkoutParticipantDocument, v.null()),
 	handler: async (ctx, { hostedWorkoutId }) => {
 		const userId = await requireUserId(ctx);
 		return ctx.db
@@ -43,6 +46,7 @@ export const getMyParticipant = query({
 
 export const getBySession = query({
 	args: { sessionId: v.id("workoutSessions") },
+	returns: v.union(v.object({ hosted: hostedSessionDto }), v.null()),
 	handler: async (ctx, { sessionId }) => {
 		const userId = await requireUserId(ctx);
 		const participant = await ctx.db

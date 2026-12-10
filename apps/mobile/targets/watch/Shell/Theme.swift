@@ -14,6 +14,8 @@ enum Theme {
   static let sessionTint = Color(red: 0x28 / 255, green: 0x31 / 255, blue: 0x16 / 255)
   static let danger = Color(red: 0xFF / 255, green: 0x6B / 255, blue: 0x6B / 255)
   static let warn = Color(red: 0xFB / 255, green: 0xBF / 255, blue: 0x24 / 255)
+  /// Vandaag: its tile and the kcal ring.
+  static let energy = Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
   /// Touch targets are at least this tall.
   static let minTarget: CGFloat = 44
 

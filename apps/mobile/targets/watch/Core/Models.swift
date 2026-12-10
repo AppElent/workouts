@@ -143,11 +143,27 @@ public struct RoutineList: Codable, Equatable, Sendable {
   }
 }
 
-/// `GET /watch/v1/home`: the module list's summaries.
+/// `GET /watch/v1/home`: the module list's summaries and the Vandaag module.
+/// What an older server or copy leaves out is nil.
 public struct WatchHome: Codable, Equatable, Sendable {
   public let session: SessionSummary?
   public let nutrition: Nutrition?
+  public let week: Week?
+  /// The routine not done longest.
   public let nextRoutine: RoutineList.Routine?
+  /// The routine of the last session finished today.
+  public let doneRoutine: DoneRoutine?
+
+  public init(
+    session: SessionSummary? = nil, nutrition: Nutrition? = nil, week: Week? = nil,
+    nextRoutine: RoutineList.Routine? = nil, doneRoutine: DoneRoutine? = nil
+  ) {
+    self.session = session
+    self.nutrition = nutrition
+    self.week = week
+    self.nextRoutine = nextRoutine
+    self.doneRoutine = doneRoutine
+  }
 
   public struct SessionSummary: Codable, Equatable, Sendable {
     public let id: String
@@ -157,13 +173,70 @@ public struct WatchHome: Codable, Equatable, Sendable {
   }
 
   public struct Nutrition: Codable, Equatable, Sendable {
+    /// The day these numbers are about, `YYYY-MM-DD`.
+    public let date: String?
     public let energy: Goal?
     public let protein: Goal?
+
+    public init(date: String? = nil, energy: Goal? = nil, protein: Goal? = nil) {
+      self.date = date
+      self.energy = energy
+      self.protein = protein
+    }
   }
 
   public struct Goal: Codable, Equatable, Sendable {
     public let goal: Double
+    public let direction: String?
     public let eaten: Double
+    /// Negative over the goal.
     public let left: Double
+    /// Estimates are in the total: the phone's "~".
+    public let approximate: Bool?
+    /// A logged food lacks the figure: the phone's "≥".
+    public let incomplete: Bool?
+
+    public init(
+      goal: Double, direction: String? = "max", eaten: Double, left: Double, approximate: Bool? = false,
+      incomplete: Bool? = false
+    ) {
+      self.goal = goal
+      self.direction = direction
+      self.eaten = eaten
+      self.left = left
+      self.approximate = approximate
+      self.incomplete = incomplete
+    }
+
+    public var isMinimum: Bool { direction == "min" }
+    /// Before what was eaten.
+    public var eatenMark: String { incomplete == true ? "≥ " : approximate == true ? "~ " : "" }
+    /// Before what is left or over, which is only as exact as what was eaten.
+    public var leftMark: String { incomplete == true || approximate == true ? "~ " : "" }
+  }
+
+  /// This week from Monday, as on the phone.
+  public struct Week: Codable, Equatable, Sendable {
+    public let sessions: Int
+    public let runs: Int
+    public let rides: Int
+
+    public init(sessions: Int, runs: Int = 0, rides: Int = 0) {
+      self.sessions = sessions
+      self.runs = runs
+      self.rides = rides
+    }
+  }
+
+  public struct DoneRoutine: Codable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let minutes: Int?
+
+    public init(id: String, name: String, minutes: Int? = nil) {
+      self.id = id
+      self.name = name
+      self.minutes = minutes
+    }
   }
 }

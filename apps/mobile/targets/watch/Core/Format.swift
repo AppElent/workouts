@@ -35,14 +35,19 @@ public enum LoadFormat {
     }
   }
 
-  /// "5.320 kg": a session's volume, grouped.
-  public static func volume(kg: Double, locale: Locale) -> String {
+  /// "1.840": a whole number, grouped.
+  public static func whole(_ value: Double, locale: Locale) -> String {
     let formatter = NumberFormatter()
     formatter.locale = locale
     formatter.numberStyle = .decimal
     formatter.usesGroupingSeparator = true
     formatter.maximumFractionDigits = 0
-    return "\(formatter.string(from: NSNumber(value: kg.rounded())) ?? String(Int(kg))) kg"
+    return formatter.string(from: NSNumber(value: value.rounded())) ?? String(Int(value))
+  }
+
+  /// "5.320 kg": a session's volume, grouped.
+  public static func volume(kg: Double, locale: Locale) -> String {
+    "\(whole(kg, locale: locale)) kg"
   }
 
   /// "8 · 7 · 6": last time's reps.

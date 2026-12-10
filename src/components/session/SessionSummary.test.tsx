@@ -1,13 +1,17 @@
+import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import type { Exercise } from "@foundry/core/exercises";
 import { cleanup, render, screen } from "@testing-library/react";
+import { type FunctionReference, getFunctionName } from "convex/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { SessionSummary } from "./SessionSummary";
 
+const queryResults = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("convex/react", () => ({
 	useMutation: () => vi.fn(),
-	useQuery: () => [],
+	useQuery: (ref: FunctionReference<"query">) =>
+		queryResults.get(getFunctionName(ref)) ?? [],
 }));
 vi.mock("@tanstack/react-router", () => ({
 	useNavigate: () => vi.fn(),
@@ -22,7 +26,10 @@ vi.mock("#/components/ui/toast", () => ({
 	useToast: () => ({ error: vi.fn() }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	queryResults.clear();
+});
 
 const exerciseId = "shipped:exercise:barbell-bench-press";
 const session = {
@@ -61,4 +68,36 @@ it("labels each set chip with the set's own unit", () => {
 	expect(screen.getByText(/2\. 135lbs ×/)).toBeTruthy();
 	expect(screen.getByText(/3\. BW ×/)).toBeTruthy();
 	expect(screen.queryByText(/135kg/)).toBeNull();
+});
+
+function renderSummary() {
+	return render(
+		<LocaleProvider initialLocale="en">
+			<SessionSummary
+				session={session}
+				sets={[set("a", 60, "kg")]}
+				exerciseMap={exerciseMap}
+			/>
+		</LocaleProvider>,
+	);
+}
+
+it("keeps the WODs block 32 px clear of the action buttons", () => {
+	queryResults.set(getFunctionName(api.wods.list), [
+		{ _id: "wod-1", name: "Fran", type: "forTime" },
+	]);
+	queryResults.set(getFunctionName(api.wodResults.listForSession), [
+		{ _id: "result-1", wodId: "wod-1", timeSeconds: 300, rxScaled: "rx" },
+	]);
+	renderSummary();
+	const wodBlock = screen.getByText("Fran").closest(".flex-col");
+	expect(wodBlock?.className).toContain("mb-8");
+	expect(wodBlock?.nextElementSibling?.textContent).toMatch(/Home/);
+});
+
+it("leaves the exercise block as the last spacer without a WOD result", () => {
+	renderSummary();
+	expect(screen.queryByText("Fran")).toBeNull();
+	const exerciseBlock = screen.getByText("Bench Press").closest(".mb-8");
+	expect(exerciseBlock?.nextElementSibling?.textContent).toMatch(/Home/);
 });
