@@ -11,6 +11,25 @@ it("labels For Time ranks as clock times", () => {
 	expect(format(scoreRank("forTime", { timeSeconds: 480 }))).toBe("8:00");
 });
 
+it("labels capped For Time ranks as capped reps, never as a time", () => {
+	const format = wodRankTickFormatter("forTime");
+	const capped = (reps: number) =>
+		scoreRank("forTime", { timeCapped: true, reps });
+	expect(format(capped(0))).toBe("CAP+0");
+	expect(format(capped(12))).toBe("CAP+12");
+	// Ticks that stand for no score: between two reps, below zero reps, and in
+	// the gap between capped results and finished times.
+	for (const rank of [
+		capped(12) + 0.5,
+		capped(0) - 1,
+		-750_000_000,
+		-500_000_000,
+		-250_000_000,
+	]) {
+		expect(format(rank)).toBe("");
+	}
+});
+
 it.each(["load", "emom"] as const)("keeps raw %s tick values", (type) => {
 	expect(wodRankTickFormatter(type)(100)).toBe("100");
 });
