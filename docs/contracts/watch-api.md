@@ -47,10 +47,12 @@ precedent: Gather's watch API.
   ahead (`Glance.fetchEvery`). watchOS keeps one request, and a new one cancels
   it, so a wake from the phone or closing the app asks only when nothing is
   pending. A fetch that succeeded, or the background fetch itself, asks for the
-  next one. A request 20 minutes overdue counts as lost and is asked again
-  (`Glance.nextFetch`). watchOS wakes only an app with a complication on the
-  active face, and may delay or skip a wake, so an hour is the aim and not a
-  guarantee. Opening the watch app always fetches.
+  next one. watchOS drops a request that comes due while the app is open, so
+  closing the app asks again when the date has passed. After a wake, a request
+  20 minutes overdue counts as lost and is asked again (`Glance.nextFetch`).
+  watchOS wakes only an app with a complication on the active face, and may
+  delay or skip a wake, so an hour is the aim and not a guarantee. Opening the
+  watch app always fetches.
 - **What ends a key:** `watch.revoke`; `watch.forgetSession` on sign-out;
   Clerk's `session.ended`, `session.removed` and `session.revoked` webhook
   events for the session that paired it; account deletion (in the app, via

@@ -36,7 +36,7 @@ struct FoundryWatchApp: App {
         .preferredColorScheme(.dark)
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .background { HourlyRefresh.schedule(.woken) }
+      if phase == .background { HourlyRefresh.schedule(.left) }
     }
     // The phone says that something changed, or unpairs, while this app is
     // closed: fetch, so the complications follow (APP-1183).

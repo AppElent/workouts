@@ -172,6 +172,15 @@ final class GlanceTests: XCTestCase {
     XCTAssertEqual(asks([(0, .woken)], asked: at("2026-12-11T12:00:00Z")), [20])
   }
 
+  /// watchOS drops a request that comes due while the app is in the foreground.
+  func testLeavingTheAppReplacesADateThatPassedWhileItWasOpen() {
+    XCTAssertEqual(asks([(0, .fetched), (25, .left), (30, .woken)]), [20, 45, 45])
+    XCTAssertEqual(asks([(0, .fetched), (20, .left)]), [20, 40])
+    // Still ahead: closing the app without new numbers does not push it back.
+    XCTAssertEqual(asks([(0, .fetched), (10, .left), (19, .left)]), [20, 20, 20])
+    XCTAssertEqual(asks([(0, .left)]), [20])
+  }
+
   func testWhenThePhoneSentItsContext() {
     XCTAssertEqual(PhoneContext.sentAt(["sentAt": 1_765_100_000.5]), 1_765_100_000.5)
     XCTAssertNil(PhoneContext.sentAt([:]))

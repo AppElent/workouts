@@ -8,7 +8,8 @@
  * over anything in this module: copy and colours arrive formatted in props
  * (see `live-activity-props.ts`). Both clocks are system timer texts, so they
  * keep counting while the app is suspended. At the rest's end a timer mask
- * swaps the countdown for "Rest over" without an update (`atRestEnd`, iPhone only);
+ * swaps the countdown for "Rest over" without an update (`atRestEnd`; the watch
+ * has its own mask, `smallGate`);
  * `isStale` (the app passes the rest's end as the stale date) and `restOver`
  * (the app saw the rest run out) keep it there.
  */

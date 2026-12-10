@@ -51,8 +51,10 @@ public enum Glance {
 
   /// Why the watch app looks at its background fetch again.
   public enum FetchCause: Sendable {
-    /// The phone woke the app, or the app went to the background.
+    /// The phone woke the app.
     case woken
+    /// The wearer left the app.
+    case left
     /// A fetch succeeded: the complications are up to date.
     case fetched
     /// The background fetch asked for earlier runs now.
@@ -62,15 +64,18 @@ public enum Glance {
   /// When to ask watchOS for the next background fetch, or nil to leave the one
   /// asked for at `asked` alone. watchOS keeps one request, and a new one
   /// cancels it, so wakes that bring no new numbers must not push it back.
-  /// A request a whole `fetchEvery` late may be lost (a reboot, an update), and
-  /// one further ahead than this ever asks means the clock was set back: both
-  /// are asked again.
+  /// watchOS drops a request that comes due while the app is in the foreground,
+  /// so leaving the app asks again once the date has passed. After a wake, one a
+  /// whole `fetchEvery` late may be lost (a reboot, an update). One further ahead
+  /// than this ever asks means the clock was set back. Both are asked again.
   public static func nextFetch(asked: Date?, cause: FetchCause, now: Date) -> Date? {
-    if cause == .woken, let asked {
-      let ahead = asked.timeIntervalSince(now)
-      if ahead > -fetchEvery, ahead <= fetchEvery { return nil }
+    let next = now.addingTimeInterval(fetchEvery)
+    guard let asked, asked <= next else { return next }
+    switch cause {
+    case .woken: return asked > now.addingTimeInterval(-fetchEvery) ? nil : next
+    case .left: return asked > now ? nil : next
+    case .fetched, .ran: return next
     }
-    return now.addingTimeInterval(fetchEvery)
   }
 
   /// When WidgetKit asks again, even when nothing told it to.
