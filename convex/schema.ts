@@ -312,6 +312,9 @@ export default defineSchema({
 		rpe: v.optional(v.number()),
 		notes: v.optional(v.string()),
 		setType,
+		// The reps planned when a next-load suggestion had changed them (APP-1223);
+		// absent, the session's Planned Set says it.
+		plannedReps: v.optional(v.number()),
 		loggedAt: v.number(),
 		// Left by an earlier development schema; no new writes.
 		estimatedMax: v.optional(v.number()),

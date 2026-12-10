@@ -21,8 +21,9 @@ export interface NextLoadSet {
 export interface NextLoadSession {
 	sets: NextLoadSet[];
 	/**
-	 * The reps each working set was planned at, by position. Absent or short:
-	 * a set is judged against the session's first working set.
+	 * The reps each work set (anything but a warm-up) was planned at, by
+	 * position. Absent, short or 0: a set is judged against the session's first
+	 * working set.
 	 */
 	targetReps?: readonly number[] | null;
 }
@@ -43,7 +44,7 @@ export interface NextLoadSuggestion {
 	kind: NextLoadKind;
 	/** The unit `sets` are in: the unit last time was logged in. */
 	unit: LoadUnit;
-	/** The suggested target per working-set position. */
+	/** The suggested target per working-set position; drop and failure sets have none. */
 	sets: { weight: number; reps: number }[];
 }
 
@@ -65,12 +66,15 @@ function judged(session: NextLoadSession) {
 	const working = indexed.filter(({ set }) => set.setType === "working");
 	return working.length > 0 ? working : indexed;
 }
-function missed(session: NextLoadSession) {
-	const work = workSets(session);
-	const first = work[0]?.reps ?? 0;
-	return judged(session).some(({ set, index }) => {
-		const target = session.targetReps?.[index];
-		return set.reps < (target !== undefined && target > 0 ? target : first);
+/** The judged sets, each with the reps it was planned at and whether it missed them. */
+function results(session: NextLoadSession) {
+	const sets = judged(session);
+	const first = sets[0]?.set.reps ?? 0;
+	return sets.map(({ set, index }) => {
+		const planned = session.targetReps?.[index] ?? 0;
+		const target = planned > 0 ? planned : first;
+		// No reps at all is a miss, also when nothing says what was planned.
+		return { set, target, missed: set.reps < Math.max(target, 1) };
 	});
 }
 const hard = (session: NextLoadSession) =>
@@ -78,10 +82,11 @@ const hard = (session: NextLoadSession) =>
 		({ set }) =>
 			set.rpe !== undefined && set.rpe !== null && set.rpe > NEXT_LOAD_MAX_RPE,
 	);
-const topKg = (session: NextLoadSession) =>
-	Math.max(
-		...workSets(session).map((set) => convertLoad(set.weight, set.unit, "kg")),
-	);
+/** The loads a session missed at, in kg. */
+const missedKg = (session: NextLoadSession) =>
+	results(session)
+		.filter((result) => result.missed)
+		.map(({ set }) => convertLoad(set.weight, set.unit, "kg"));
 
 /**
  * The next target for an exercise from its previous session's sets:
@@ -93,31 +98,33 @@ const topKg = (session: NextLoadSession) =>
  * - **reset** after two sessions in a row that missed at the same load: 10%
  *   off, rounded to the increment (10% off the seconds, in fives, for a hold).
  *   Without added load there is nothing to take off, so it holds.
- * Null without a previous working set.
+ * After a miss the reps stay as planned, never what was reached instead.
+ * Null without a previous working set, or when a miss leaves no reps to plan.
  */
 export function suggestNextLoad(
 	input: NextLoadInput,
 ): NextLoadSuggestion | null {
 	const { last, before } = input;
 	if (!last) return null;
-	const work = workSets(last);
-	const first = work[0];
+	const outcome = results(last);
+	const first = outcome[0];
 	if (!first) return null;
-	const unit = first.unit;
-	const sets = work.map((set) => ({
+	const unit = first.set.unit;
+	const missedLast = missedKg(last);
+	const sets = outcome.map(({ set, target }) => ({
 		weight: convertLoad(set.weight, set.unit, unit),
-		reps: set.reps,
+		reps: missedLast.length > 0 ? target : set.reps,
 	}));
+	if (sets.some((set) => set.reps < 1)) return null;
 	const step = unit === "lbs" ? LB_STEP : input.stepKg;
 	const unloaded = sets.every((set) => set.weight <= 0);
 
 	let kind: NextLoadKind;
-	if (missed(last)) {
-		const twice =
-			before &&
-			workSets(before).length > 0 &&
-			missed(before) &&
-			Math.abs(topKg(before) - topKg(last)) < EPSILON_KG;
+	if (missedLast.length > 0) {
+		const missedBefore = before ? missedKg(before) : [];
+		const twice = missedLast.some((load) =>
+			missedBefore.some((other) => Math.abs(other - load) < EPSILON_KG),
+		);
 		kind = twice ? "reset" : "hold";
 	} else kind = hard(last) ? "hold" : "increase";
 

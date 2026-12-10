@@ -217,7 +217,8 @@ export default function AppLayout() {
 										name="routine-editor"
 										options={{
 											title: t.routes.routine,
-											presentation: "formSheet",
+											// Its keyboard-avoiding form renders blank in a formSheet on iOS (APP-1491).
+											presentation: "modal",
 										}}
 									/>
 									<Stack.Screen

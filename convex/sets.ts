@@ -1,6 +1,7 @@
 import {
 	type LoadUnit,
 	type SetType,
+	validatePlannedExercise,
 	validateRecordedTime,
 	validateSetInput,
 	validateSetNote,
@@ -45,6 +46,8 @@ export const add = mutation({
 		/** Stored trimmed; empty means no note. */
 		notes: v.optional(v.string()),
 		setType,
+		/** The reps an accepted next-load suggestion planned for this set. */
+		plannedReps: v.optional(v.number()),
 		/** When it was performed, for a session logged afterwards; defaults to now. */
 		loggedAt: v.optional(v.number()),
 	},
@@ -80,12 +83,14 @@ export async function logSet(
 		rpe?: number;
 		notes?: string;
 		setType: SetType;
+		plannedReps?: number;
 		loggedAt?: number;
 	},
 ) {
 	// A coded rejection tells the client this operation did not commit, so it
 	// may unlock the input; a transport failure keeps the operation id frozen.
 	checked(validateSetInput(input));
+	checked(validatePlannedExercise({ plannedReps: input.plannedReps }));
 	const note = checked(validateSetNote(notes));
 	// Left out without a note, so receipts from before notes still match.
 	const values = note === undefined ? input : { ...input, notes: note };
@@ -191,8 +196,10 @@ const SUGGESTION_SESSIONS = 2;
  * What a next-load suggestion for this exercise in this session is computed
  * from (APP-1223, `suggestNextLoad` in `@foundry/core`): whether the session's
  * routine allows suggestions, and the exercise's sets and planned reps in the
- * last two other sessions that logged it, newest first. A session without a
- * routine, or whose routine was deleted, suggests.
+ * last two other sessions that logged more than a warm-up for it, newest
+ * first. `targetReps` holds one count per set that is not a warm-up, 0 when it
+ * had no plan. A session without a routine, or whose routine was deleted,
+ * suggests.
  */
 export const suggestionHistory = query({
 	args: { exerciseId: exerciseReference, sessionId: v.id("workoutSessions") },
@@ -231,7 +238,12 @@ export const suggestionHistory = query({
 			.order("desc");
 		const ids: Id<"workoutSessions">[] = [];
 		for await (const set of history) {
-			if (set.sessionId === sessionId || ids.includes(set.sessionId)) continue;
+			if (
+				set.setType === "warmup" ||
+				set.sessionId === sessionId ||
+				ids.includes(set.sessionId)
+			)
+				continue;
 			ids.push(set.sessionId);
 			if (ids.length === SUGGESTION_SESSIONS) break;
 		}
@@ -247,20 +259,23 @@ export const suggestionHistory = query({
 				const planned = previous?.exercises?.find(
 					(item) => item.exerciseId === exerciseId,
 				)?.plannedSets;
+				const own = sets
+					.filter(
+						(set) => set.userId === userId && set.exerciseId === exerciseId,
+					)
+					.sort((a, b) => a.setNumber - b.setNumber);
+				const targetReps = own
+					.filter((set) => set.setType !== "warmup")
+					.map((set, index) => set.plannedReps ?? planned?.[index]?.reps ?? 0);
 				return {
-					sets: sets
-						.filter(
-							(set) => set.userId === userId && set.exerciseId === exerciseId,
-						)
-						.sort((a, b) => a.setNumber - b.setNumber)
-						.map(({ weight, unit, reps, rpe, setType }) => ({
-							weight,
-							unit,
-							reps,
-							rpe: rpe ?? null,
-							setType,
-						})),
-					targetReps: planned?.length ? planned.map((set) => set.reps) : null,
+					sets: own.map(({ weight, unit, reps, rpe, setType }) => ({
+						weight,
+						unit,
+						reps,
+						rpe: rpe ?? null,
+						setType,
+					})),
+					targetReps: targetReps.some((reps) => reps > 0) ? targetReps : null,
 				};
 			}),
 		);

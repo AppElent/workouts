@@ -1572,7 +1572,11 @@ describe("next-load suggestions (APP-1223)", () => {
 		await fireEvent.press(
 			(await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"))[0],
 		);
-		expect(add.mock.calls[0][0]).toMatchObject({ weight: 62.5, reps: 8 });
+		expect(add.mock.calls[0][0]).toMatchObject({
+			weight: 62.5,
+			reps: 8,
+			plannedReps: 8,
+		});
 	});
 
 	it("accepts one row from its own pill", async () => {
@@ -1663,6 +1667,22 @@ describe("the set editor's 1RM and explanation (APP-1223)", () => {
 		expect(screen.queryAllByText(/geschat/)).toHaveLength(1);
 		expect(screen.queryByText(/82/)).toBeNull();
 		await fireEvent.press(screen.getByTestId("session-editor-explain"));
+		expect(screen.queryAllByText(/geschat/)).toHaveLength(1);
+		expect(screen.queryByText(/82/)).toBeNull();
+	});
+
+	it("shows no second 1RM at XXXL text in Dutch when the set beats history", async () => {
+		writeLocal(PREFERENCE_KEYS.locale, "nl");
+		dimensions = jest
+			.spyOn(Dimensions, "get")
+			.mockReturnValue({ width: 375, height: 812, scale: 3, fontScale: 3.1 });
+		const oneRm = await openAdvanced();
+		await fireEvent.changeText(
+			screen.getByTestId("session-editor-load"),
+			"67,5",
+		);
+		expect(oneRm).toHaveTextContent("≈ 86 kg geschat 1RM · deze set");
+		expect(screen.getByText("Nieuw record als je dit haalt")).toBeTruthy();
 		expect(screen.queryAllByText(/geschat/)).toHaveLength(1);
 		expect(screen.queryByText(/82/)).toBeNull();
 	});

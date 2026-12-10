@@ -85,6 +85,8 @@ export const plannedSet = v.object({
 	reps: v.number(),
 	weight: v.number(),
 	unit: loadUnit,
+	// Planned as a share of the 1RM; `weight` is the load it resolved to.
+	percentOfOneRepMax: v.optional(v.number()),
 });
 
 export const wodMovement = v.object({

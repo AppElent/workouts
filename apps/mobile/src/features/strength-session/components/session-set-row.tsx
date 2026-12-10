@@ -281,7 +281,6 @@ export function SessionSetRow({
 		plan,
 		row,
 		workspace.suggestionOf(row.exerciseId),
-		facts,
 	);
 	const change = suggested
 		? formatSuggestionChange(suggested, facts, locale)
@@ -291,12 +290,7 @@ export function SessionSetRow({
 		const stored = findRow(current, row.id);
 		const next =
 			stored &&
-			suggestionFor(
-				current,
-				stored,
-				workspace.suggestionOf(row.exerciseId),
-				facts,
-			);
+			suggestionFor(current, stored, workspace.suggestionOf(row.exerciseId));
 		if (stored && next)
 			actions.set(updateRow(current, row.id, acceptSuggestion(stored, next)));
 	};

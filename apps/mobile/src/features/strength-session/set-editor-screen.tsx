@@ -517,7 +517,7 @@ export function SetEditorScreen() {
 			Math.round(estimate.value) > Math.round(others.estimated)
 		) {
 			highlight = true;
-			note = fmt(text.noteRecord, { value: Math.round(others.estimated) });
+			note = text.noteRecord;
 		}
 		if (check) {
 			highlight = false;
@@ -590,12 +590,7 @@ export function SetEditorScreen() {
 	// Next-load suggestion (APP-1223), merged into the plan line; one tap takes it.
 	const suggested =
 		!logged && stored
-			? suggestionFor(
-					plan,
-					stored,
-					workspace.suggestionOf(stored.exerciseId),
-					facts,
-				)
+			? suggestionFor(plan, stored, workspace.suggestionOf(stored.exerciseId))
 			: null;
 	const suggestedLoad = suggested
 		? formatSetShort(

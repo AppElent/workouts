@@ -297,6 +297,10 @@ describe("planned sets for an exercise", () => {
 			id: sessionId,
 		});
 		expect(session?.exercises?.[0]?.references?.manual?.value).toBe(141);
+		// The percentage stays on the Planned Set, so the app can tell it from a load.
+		expect(
+			session?.exercises?.[0]?.plannedSets.map((set) => set.percentOfOneRepMax),
+		).toEqual([75, 85, undefined]);
 	});
 
 	it("keeps the loads when the same plan is repeated after a newer 1RM", async () => {
@@ -348,7 +352,9 @@ describe("planned sets for an exercise", () => {
 			unit: "kg",
 			plannedSets: [{ reps: 5, percentOfOneRepMax: 80 }],
 		});
-		expect(result.plannedSets).toEqual([{ reps: 5, weight: 80, unit: "kg" }]);
+		expect(result.plannedSets).toEqual([
+			{ reps: 5, weight: 80, unit: "kg", percentOfOneRepMax: 80 },
+		]);
 		expect(result.oneRepMax).toMatchObject({ value: 100, kind: "manual" });
 	});
 

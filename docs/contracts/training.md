@@ -88,14 +88,18 @@ references. Studies: [training](../../designs/app/training_final.html),
   set writes.
 - Legacy history stays as recorded; never present prefilled targets as measured.
 - **Next-load suggestion** (APP-1223): from the exercise's last two other
-  sessions, `@foundry/core` `suggestNextLoad` suggests the next load. All
-  working sets at or above their planned reps (or the first work set's reps
-  without a plan) and none above RPE 8 adds the exercise's increment (+5 lb in
-  pounds); a missed set holds; a miss at the same top load two sessions running
-  resets 10% lower, snapped to the increment. Holds add 5 s; bodyweight without
-  added load adds a rep. It only ever fills Planned Sets that are open, untouched,
-  and not priced by a percentage chosen here; it never changes a logged Set or
-  a draft. The Now card offers it for all those sets of the exercise, each row
+  sessions with more than a warm-up, `@foundry/core` `suggestNextLoad` suggests
+  the next load. All working sets at or above their planned reps (or the first
+  working set's reps without a plan) and none above RPE 8 adds the exercise's
+  increment (+5 lb in pounds); a missed set holds; sets missed at the same load
+  two sessions running reset 10% lower, snapped to the increment. After a miss
+  the reps stay as planned, and 0 reps is always a miss. Holds add 5 s;
+  bodyweight without added load adds a rep. A held load is never rounded. It only
+  ever fills Planned Sets that are open, untouched, and not planned as a
+  percentage of the 1RM, here or through MCP
+  (`plannedSets[].percentOfOneRepMax`); it never changes a logged Set or a draft.
+  A Set logged from an accepted suggestion stores the reps it was planned at
+  (`sets.plannedReps`), so the next suggestion judges it against those. The Now card offers it for all those sets of the exercise, each row
   offers it for itself, and the set editor's plan line shows it ("On plan ·
   62.5 × 8 (+2.5)"). One tap makes it the plan. Train now and a session whose
   routine was deleted always suggest; a Routine can switch suggestions off

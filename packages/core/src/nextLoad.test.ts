@@ -122,16 +122,56 @@ describe("suggestNextLoad", () => {
 		).toBe("increase");
 	});
 
-	it("ignores drop and failure sets when judging, but keeps their positions", () => {
+	it("leaves drop and failure sets out, so no working set gets their target", () => {
 		const result = suggestNextLoad({
 			...barbell,
-			last: session([set(60, 5), set(40, 3, { setType: "failure" })], [5, 5]),
+			last: session(
+				[
+					set(60, 5),
+					set(40, 3, { setType: "failure" }),
+					set(60, 5),
+					set(40, 10, { setType: "drop" }),
+				],
+				[5, 5, 5],
+			),
 		});
 		expect(result?.kind).toBe("increase");
 		expect(result?.sets).toEqual([
 			{ weight: 62.5, reps: 5 },
-			{ weight: 42.5, reps: 3 },
+			{ weight: 62.5, reps: 5 },
 		]);
+	});
+
+	it("keeps the planned reps after a miss, also after a set without reps", () => {
+		const result = suggestNextLoad({
+			...barbell,
+			last: session([set(60, 7), set(60, 0)], [5, 5]),
+		});
+		expect(result).toEqual({
+			kind: "hold",
+			unit: "kg",
+			sets: [
+				{ weight: 60, reps: 5 },
+				{ weight: 60, reps: 5 },
+			],
+		});
+		// Without a plan: the session's first working set.
+		expect(
+			suggestNextLoad({ ...barbell, last: session([set(60, 8), set(60, 0)]) })
+				?.sets,
+		).toEqual([
+			{ weight: 60, reps: 8 },
+			{ weight: 60, reps: 8 },
+		]);
+	});
+
+	it("never takes a set without reps for a hit, nor plans zero reps", () => {
+		expect(
+			suggestNextLoad({ ...barbell, last: session([set(60, 0)]) }),
+		).toBeNull();
+		expect(
+			suggestNextLoad({ ...barbell, last: session([set(60, 0)], [5]) }),
+		).toEqual({ kind: "hold", unit: "kg", sets: [{ weight: 60, reps: 5 }] });
 	});
 
 	it("resets 10% after two sessions in a row that missed at the same load", () => {
@@ -146,7 +186,7 @@ describe("suggestNextLoad", () => {
 			unit: "kg",
 			sets: [
 				{ weight: 55, reps: 5 },
-				{ weight: 55, reps: 3 },
+				{ weight: 55, reps: 5 },
 			],
 		});
 	});
@@ -183,6 +223,19 @@ describe("suggestNextLoad", () => {
 			before: session([set(57.5, 3)], [5]),
 		});
 		expect(result?.kind).toBe("hold");
+	});
+
+	it("compares the loads that were missed, not the top loads", () => {
+		const backOff = (load: number) =>
+			session([set(100, 5), set(load, 3)], [5, 5]);
+		expect(
+			suggestNextLoad({ ...barbell, last: backOff(90), before: backOff(80) })
+				?.kind,
+		).toBe("hold");
+		expect(
+			suggestNextLoad({ ...barbell, last: backOff(80), before: backOff(80) })
+				?.kind,
+		).toBe("reset");
 	});
 
 	it("only holds when the session before did not miss", () => {
@@ -237,7 +290,7 @@ describe("suggestNextLoad", () => {
 				before: missed,
 			});
 			expect(result?.kind).toBe("hold");
-			expect(result?.sets).toEqual([{ weight: 0, reps: 6 }]);
+			expect(result?.sets).toEqual([{ weight: 0, reps: 8 }]);
 		});
 
 		it("resets added load after two misses", () => {
@@ -247,7 +300,7 @@ describe("suggestNextLoad", () => {
 			).toEqual({
 				kind: "reset",
 				unit: "kg",
-				sets: [{ weight: 17.5, reps: 4 }],
+				sets: [{ weight: 17.5, reps: 6 }],
 			});
 		});
 	});
@@ -286,15 +339,15 @@ describe("suggestNextLoad", () => {
 			expect(result).toEqual({
 				kind: "hold",
 				unit: "kg",
-				sets: [{ weight: 0, reps: 40 }],
+				sets: [{ weight: 0, reps: 45 }],
 			});
 		});
 
-		it("takes 10% off the seconds, in fives, after two short holds", () => {
+		it("takes 10% off the planned seconds, in fives, after two short holds", () => {
 			const missed = session([set(0, 50)], [60]);
 			expect(
 				suggestNextLoad({ ...hold, last: missed, before: missed })?.sets,
-			).toEqual([{ weight: 0, reps: 45 }]);
+			).toEqual([{ weight: 0, reps: 55 }]);
 		});
 	});
 });

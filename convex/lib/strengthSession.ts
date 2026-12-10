@@ -270,7 +270,12 @@ export async function planSessionExercise(
 		checked(
 			validatePlannedExercise({ plannedReps: reps, plannedWeight: load }),
 		);
-		return { reps, weight: load, unit };
+		return {
+			reps,
+			weight: load,
+			unit,
+			...(percentOfOneRepMax === undefined ? {} : { percentOfOneRepMax }),
+		};
 	});
 	await ctx.db.patch(sessionId, {
 		exercises: exercises.map((item) =>

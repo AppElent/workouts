@@ -312,3 +312,46 @@ it("gives a next-load suggestion the last two other sessions and the routine's s
 			.query(api.sets.suggestionHistory, { exerciseId, sessionId: current }),
 	).rejects.toThrow();
 });
+
+it("judges next time against the reps an accepted suggestion planned", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	const routineId = await alice.mutation(api.routines.create, {
+		name: "Push",
+		exercises: [{ exerciseId, defaultSets: 2, defaultReps: 5 }],
+	});
+	const start = () => alice.mutation(api.routines.startSession, { routineId });
+	const first = await start();
+	const log = (
+		sessionId: Id<"workoutSessions">,
+		setNumber: number,
+		extra: { plannedReps?: number; setType?: "warmup" } = {},
+	) =>
+		alice.mutation(api.sets.add, {
+			operationId: `${sessionId}-${setNumber}`,
+			sessionId,
+			exerciseId,
+			setNumber,
+			reps: 6,
+			weight: 60,
+			unit: "kg",
+			setType: "working",
+			...extra,
+		});
+	await log(first, 1, { plannedReps: 8 });
+	await log(first, 2);
+	await alice.mutation(api.workoutSessions.finish, { id: first });
+
+	// A session with only a warm-up says nothing about the load, so it is skipped.
+	const warmup = await start();
+	await log(warmup, 1, { setType: "warmup" });
+	await alice.mutation(api.workoutSessions.finish, { id: warmup });
+
+	const { sessions } = await alice.query(api.sets.suggestionHistory, {
+		exerciseId,
+		sessionId: await start(),
+	});
+	expect(sessions.map((session) => session.targetReps)).toEqual([[8, 5]]);
+	await expect(log(first, 3, { plannedReps: -1 })).rejects.toThrow();
+});
