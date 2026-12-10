@@ -35,6 +35,7 @@ import {
 	minimumScaleFactor,
 	monospacedDigit,
 	multilineTextAlignment,
+	offset,
 	padding,
 	scaleEffect,
 	tint,
@@ -133,15 +134,16 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 		during: ReactNode,
 		after: ReactNode,
 		alignment: "leading" | "center" | "trailing",
+		mask: (afterEnd: boolean) => ReactNode = gate,
 	) => (
 		<ZStack alignment={alignment}>
 			<Mask>
 				{during}
-				<Mask.Content>{gate(false)}</Mask.Content>
+				<Mask.Content>{mask(false)}</Mask.Content>
 			</Mask>
 			<Mask>
 				{after}
-				<Mask.Content>{gate(true)}</Mask.Content>
+				<Mask.Content>{mask(true)}</Mask.Content>
 			</Mask>
 		</ZStack>
 	);
@@ -247,9 +249,32 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 			{props.labels.restOver}
 		</Text>
 	);
-	// No `atRestEnd` here: watchOS ignores `luminanceToAlpha`, so it drew both
-	// texts on top of each other. The watch stays at 0:00 until the stale date
-	// or the app says the rest is over.
+	// watchOS ignores `luminanceToAlpha`, so `gate` hides nothing there, and a
+	// timer bar's track stays opaque: `colorInvert` turns it black, but the top
+	// text then blacks out the one below. So the mask is the last digit of a
+	// timer over the rest's last second, stretched until the slot sees only the
+	// digit's middle: open in a "0", solid in a "1". The offset puts the spot
+	// where the hole and the stem overlap in the slot's middle; it belongs to
+	// this font, size and width (APP-1183).
+	const smallGate = (afterEnd: boolean) =>
+		restEndsAt === null ? null : (
+			<Text
+				timerInterval={{
+					lower: new Date(restEndsAt - 1000),
+					upper: new Date(restEndsAt),
+				}}
+				countsDown={!afterEnd}
+				modifiers={[
+					font({ size: 24, weight: "bold" }),
+					monospacedDigit(),
+					multilineTextAlignment("trailing"),
+					lineLimit(1),
+					frame({ width: 70, alignment: "trailing" }),
+					offset({ x: -29 }),
+					scaleEffect({ x: 130, y: 5 }),
+				]}
+			/>
+		);
 	const smallCountdown = (
 		<HStack spacing={6} alignment="firstTextBaseline">
 			<Text modifiers={smallRest}>{props.labels.rest}</Text>
@@ -276,7 +301,11 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 					<Spacer />
 					{elapsed(scheme.muted, 14, 56)}
 				</HStack>
-				{resting ? smallCountdown : restOver ? smallRestOver : null}
+				{resting
+					? atRestEnd(smallCountdown, smallRestOver, "leading", smallGate)
+					: restOver
+						? smallRestOver
+						: null}
 				{smallExercise ? (
 					<Text modifiers={small(scheme.text, "regular")}>
 						{resting || restOver

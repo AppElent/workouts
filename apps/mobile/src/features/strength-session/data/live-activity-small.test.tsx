@@ -1,6 +1,6 @@
 /** The Smart Stack's `.small` layout (APP-1183), run as the extension does. */
 import * as ui from "@expo/ui/swift-ui";
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { sessionLiveActivityLayout } from "./live-activity-layout";
 import type { LiveActivityProps } from "./live-activity-props";
@@ -32,7 +32,7 @@ function smallOf(props: LiveActivityProps, isStale = false): ReactNode {
 	return layout(props, { isStale }).bannerSmall;
 }
 
-/** Every text in the tree; a timer reads as `<timer>` or `<countdown>`. */
+/** Every text in the tree, without the masks; a timer reads as `<timer>` or `<countdown>`. */
 function textsOf(node: ReactNode): string[] {
 	if (Array.isArray(node)) return node.flatMap(textsOf);
 	if (!isValidElement(node)) return [];
@@ -40,10 +40,36 @@ function textsOf(node: ReactNode): string[] {
 		type: unknown;
 		props: Record<string, ReactNode>;
 	};
+	if (type === ui.Mask.Content) return [];
 	if (type !== ui.Text) return textsOf(props.children);
 	if (props.date) return ["<timer>"];
 	if (props.timerInterval) return ["<countdown>"];
 	return [String(props.children)];
+}
+
+/** Each masked view's texts, with the timer that masks it. */
+function masksOf(node: ReactNode): { texts: string[]; mask: unknown }[] {
+	if (Array.isArray(node)) return node.flatMap(masksOf);
+	if (!isValidElement(node)) return [];
+	const children = (node.props as { children?: ReactNode }).children;
+	if (node.type !== ui.Mask) return masksOf(children);
+	const parts = [children].flat() as ReactElement<{ children: ReactElement }>[];
+	const content = parts.find((part) => part.type === ui.Mask.Content);
+	const mask = content?.props.children as ReactElement<{
+		timerInterval: { lower: Date; upper: Date };
+		countsDown: boolean;
+	}>;
+	return [
+		{
+			texts: textsOf(parts.filter((part) => part !== content)),
+			mask: {
+				isText: mask.type === ui.Text,
+				from: mask.props.timerInterval.lower.getTime(),
+				to: mask.props.timerInterval.upper.getTime(),
+				countsDown: mask.props.countsDown,
+			},
+		},
+	];
 }
 
 const T0 = 1_700_000_000_000;
@@ -62,14 +88,43 @@ const resting: LiveActivityProps = {
 const NEXT = "Hierna: Bankdrukken 80 kg × 8";
 
 describe("bannerSmall", () => {
-	it("counts the rest down, without the over text watchOS cannot mask", () => {
+	it("carries the countdown and the over text during a rest", () => {
 		expect(textsOf(smallOf(resting))).toEqual([
 			"Push A",
 			"<timer>",
 			"Rust",
 			"<countdown>",
+			"Rust voorbij",
 			NEXT,
 		]);
+	});
+
+	// The app may be suspended when the rest ends. watchOS ignores the phone's
+	// `luminanceToAlpha` gate, so a digit that flips at the end is the mask: an
+	// open "0" hides its text, a solid "1" shows it.
+	it("swaps them at the rest's end without an update", () => {
+		const to = resting.restEndsAt as number;
+		const from = to - 1000;
+		expect(masksOf(smallOf(resting))).toEqual([
+			{
+				texts: ["Rust", "<countdown>"],
+				mask: { isText: true, from, to, countsDown: true },
+			},
+			{
+				texts: ["Rust voorbij"],
+				mask: { isText: true, from, to, countsDown: false },
+			},
+		]);
+	});
+
+	it("needs no mask once the rest is over or when not resting", () => {
+		for (const node of [
+			smallOf(resting, true),
+			smallOf({ ...resting, restEndsAt: null, restOver: true }),
+			smallOf({ ...resting, restEndsAt: null }),
+		]) {
+			expect(masksOf(node)).toEqual([]);
+		}
 	});
 
 	it("says the rest is over, from the app or the stale date", () => {

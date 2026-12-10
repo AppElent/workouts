@@ -53,7 +53,8 @@ final class WatchStore: ObservableObject {
   private var finishedHere: String?
   private var retryTask: Task<Void, Never>?
   private var refreshAgain = false
-  /// What the last phone context set off, for a background wake to wait on.
+  /// What the last phone context set off, or the refresh that follows another,
+  /// for a background wake to wait on.
   private var received: Task<Void, Never>?
   /// A complication or the Live Activity opened the app: the link decides the
   /// screen, not the last used module.
@@ -137,9 +138,16 @@ final class WatchStore: ObservableObject {
   /// Waits until what the phone sent is fetched and kept, so a background wake
   /// does not end before the complications have the new numbers.
   func settle() async {
-    await received?.value
-    while loading || refreshAgain {
-      guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+    var waited: Task<Void, Never>?
+    while true {
+      if let received, received != waited {
+        await received.value
+        waited = received
+      } else if loading || refreshAgain {
+        guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+      } else {
+        return
+      }
     }
   }
 
@@ -226,7 +234,8 @@ final class WatchStore: ObservableObject {
       loading = false
       if refreshAgain {
         refreshAgain = false
-        Task { await refresh() }
+        // Kept, so `settle()` also waits before this one has started.
+        received = Task { await refresh() }
       }
     }
     await flush(client)
