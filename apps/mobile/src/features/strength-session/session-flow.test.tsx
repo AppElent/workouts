@@ -28,6 +28,7 @@ import {
 	writeLocal,
 } from "../../local-store/local-store";
 import { renderApp } from "../../test-support/render-app";
+import { ActiveSessionBar } from "./components/active-session-bar";
 import { workspaceKey, workspaceStore } from "./data/session-workspace";
 import {
 	addToGroup,
@@ -165,7 +166,8 @@ beforeEach(() => {
 	);
 	jest.mocked(useQuery).mockImplementation((...args) => {
 		const name = getFunctionName(args[0]);
-		if (name === "workoutSessions:getActive") return currentSession;
+		if (name === "workoutSessions:getActive")
+			return currentSession?.status === "active" ? currentSession : null;
 		if (name === "sets:getLogResult") return receipt;
 		return null;
 	});
@@ -189,8 +191,9 @@ beforeEach(() => {
 	});
 });
 
-async function mount() {
-	return await renderApp("/session?id=session-1", {
+async function mount(initialUrl = "/session?id=session-1") {
+	return await renderApp(initialUrl, {
+		train: { default: ActiveSessionBar },
 		session: SessionRoute,
 		"session-group": GroupRoute,
 		"session-manual": ManualRoute,
@@ -277,6 +280,13 @@ it("says the session ended when it was finished elsewhere and the plan is gone",
 	expect(screen.queryByText(/Checking/)).toBeNull();
 });
 
+it("says there is no active session when opened without an id and none is running", async () => {
+	currentSession = { ...currentSession, status: "completed" };
+	await mount("/session");
+	expect(await screen.findByText(/No active session/)).toBeTruthy();
+	expect(screen.queryByText(/session has ended/)).toBeNull();
+});
+
 describe.each([
 	["the header", 1],
 	["the page at large text (APP-1472)", 1.35],
@@ -353,6 +363,22 @@ describe.each([
 				expectTitle(title);
 			},
 		);
+
+		it("reads the same when it was opened from the session bar (APP-1482)", async () => {
+			loggedSets = [warmup, serverSet("set-1", 8, 2)];
+			await mount("/train");
+			await fireEvent.press(
+				await screen.findByRole("button", { name: /Lower A/ }),
+			);
+			await screen.findByTestId("session-progress-labels");
+			await act(async () => {
+				currentSession = completed();
+				workspaceStore.update(planKey(), (plan) => ({ ...plan }));
+			});
+			expect(await screen.findByText(/session has ended/)).toBeTruthy();
+			expect(screen.queryByText(/No active session/)).toBeNull();
+			expectTitle("1:20 · 1 set");
+		});
 
 		it("shows only the duration while the sets are loading", async () => {
 			currentSession = completed();
