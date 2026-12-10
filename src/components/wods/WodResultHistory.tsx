@@ -28,11 +28,13 @@ const FOR_TIME_TICK_SPAN = 1_000_000;
  * Y-axis tick label for a chart that plots `scoreRank`. For Time ranks are
  * negative seconds (faster sits higher), so they read back as a clock time.
  * Capped ranks read as `CAP+reps`, and ticks in the gap between the two stand
- * for no score, so they stay blank. Other types keep their raw value.
+ * for no score, so they stay blank, as do ranks above zero (faster than 0:00).
+ * Other types keep their raw value.
  */
 export function wodRankTickFormatter(type: WodType): (rank: number) => string {
 	if (type !== "forTime") return (rank) => String(rank);
 	return (rank) => {
+		if (rank > 0) return "";
 		if (rank > -FOR_TIME_TICK_SPAN) {
 			return formatScore("forTime", { timeSeconds: -rank });
 		}

@@ -99,6 +99,22 @@ it("gives every For Time tick its own time for a one-second range", () => {
 	expect(new Set(labels).size).toBe(labels.length);
 });
 
+// The chart pads a flat history with ranks above zero, faster than any finish.
+it.each([
+	["0 s", [0, 0], ["0:00"]],
+	["1 s", [1, 1], ["0:01", "0:00"]],
+	["a single 1 s", [1], ["0:01", "0:00"]],
+])("labels 0:00 once when every finish is %s", (_name, seconds, expected) => {
+	const labels = yAxisLabels(
+		renderHistory(
+			"forTime",
+			seconds.map((timeSeconds) => ({ timeSeconds })),
+		),
+	).filter(Boolean);
+	expect(labels).toEqual(expect.arrayContaining(expected));
+	expect(new Set(labels).size).toBe(labels.length);
+});
+
 it("shows the For Time hover value as a clock time", async () => {
 	const container = renderHistory("forTime", [
 		{ timeSeconds: 363 },
