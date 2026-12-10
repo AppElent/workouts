@@ -31,3 +31,24 @@ export const hostedWorkoutParticipantDocument =
 	schema.tables.hostedWorkoutParticipants.validator.extend(
 		systemFields("hostedWorkoutParticipants"),
 	);
+
+export const workoutSessionDocument =
+	schema.tables.workoutSessions.validator.extend(
+		systemFields("workoutSessions"),
+	);
+
+export const setDocument = schema.tables.sets.validator.extend(
+	systemFields("sets"),
+);
+
+export const routineDocument = schema.tables.routines.validator.extend(
+	systemFields("routines"),
+);
+
+export const hostedWorkoutDocument =
+	schema.tables.hostedWorkouts.validator.extend(systemFields("hostedWorkouts"));
+
+export const hostedWorkoutSubmissionDocument =
+	schema.tables.hostedWorkoutSubmissions.validator.extend(
+		systemFields("hostedWorkoutSubmissions"),
+	);

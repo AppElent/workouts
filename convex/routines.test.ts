@@ -277,4 +277,61 @@ describe("routines", () => {
 		const [saved] = await alice.query(api.routines.list, {});
 		expect(saved?.exercises).toHaveLength(MAX_ROUTINE_EXERCISES);
 	});
+
+	it("returns routines in their stored shape with exercise names, starts and removes one", async () => {
+		const { t, alice } = setup();
+		const personalId = await alice.mutation(api.exercises.create, {
+			name: "Paused bench",
+			muscleGroups: ["chest"],
+			category: "compound",
+			equipment: "barbell",
+		});
+		const id = await alice.mutation(api.routines.create, {
+			name: "Push",
+			exercises: [
+				{
+					exerciseId: bench,
+					defaultSets: 3,
+					defaultReps: 8,
+					defaultWeight: 60,
+				},
+				{ exerciseId: personalId, defaultSets: 2, defaultReps: 6 },
+			],
+		});
+		const sessionId = await alice.mutation(api.routines.startSession, {
+			routineId: id,
+		});
+		expect(
+			await alice.query(api.workoutSessions.getById, { id: sessionId }),
+		).toMatchObject({ routineId: id, name: "Push" });
+		await alice.mutation(api.exercises.remove, { id: personalId });
+		expect(await alice.query(api.routines.list, {})).toEqual([
+			{
+				_id: id,
+				_creationTime: expect.any(Number),
+				userId: "alice",
+				name: "Push",
+				exercises: [
+					{
+						exerciseId: bench,
+						exerciseName: SHIPPED_EXERCISES[0].name,
+						defaultSets: 3,
+						defaultReps: 8,
+						defaultWeight: 60,
+					},
+					{
+						exerciseId: personalId,
+						exerciseName: "Unknown",
+						defaultSets: 2,
+						defaultReps: 6,
+					},
+				],
+			},
+		]);
+		await expect(t.query(api.routines.list, {})).rejects.toMatchObject({
+			data: { code: "unauthenticated" },
+		});
+		expect(await alice.mutation(api.routines.remove, { id })).toBeNull();
+		expect(await alice.query(api.routines.list, {})).toEqual([]);
+	});
 });
