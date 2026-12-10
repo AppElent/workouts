@@ -286,10 +286,12 @@ final class WatchStore: ObservableObject {
     }
   }
 
+  /// Not while another session runs: that one is what the wearer came for.
   private func noteFinishedElsewhere(_ fresh: WatchSession?) {
+    if fresh != nil { finishedElsewhere = nil }
     guard let old = session, fresh?.id != old.id else { return }
     defer { finishedHere = nil }
-    guard finishedHere != old.id else { return }
+    guard fresh == nil, finishedHere != old.id else { return }
     let summary = Training.summary(old, local: local)
     let minutes = Int(Date().timeIntervalSince1970 - old.startedAt / 1000) / 60
     finishedElsewhere = Finished(name: old.name, sets: summary.sets, minutes: max(0, minutes))

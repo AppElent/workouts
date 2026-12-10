@@ -8,7 +8,7 @@
  * over anything in this module: copy and colours arrive formatted in props
  * (see `live-activity-props.ts`). Both clocks are system timer texts, so they
  * keep counting while the app is suspended. At the rest's end a timer mask
- * swaps the countdown for "Rest over" without an update (`atRestEnd`);
+ * swaps the countdown for "Rest over" without an update (`atRestEnd`, iPhone only);
  * `isStale` (the app passes the rest's end as the stale date) and `restOver`
  * (the app saw the rest run out) keep it there.
  */
@@ -237,17 +237,24 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 		lineLimit(1),
 		minimumScaleFactor(0.75),
 	];
+	const smallRest = [
+		font({ size: 24, weight: "bold", design: "rounded" }),
+		foregroundStyle(scheme.accent),
+		lineLimit(1),
+	];
 	const smallRestOver = (
-		<Text
-			modifiers={[
-				font({ size: 24, weight: "bold", design: "rounded" }),
-				foregroundStyle(scheme.accent),
-				lineLimit(1),
-				minimumScaleFactor(0.75),
-			]}
-		>
+		<Text modifiers={[...smallRest, minimumScaleFactor(0.75)]}>
 			{props.labels.restOver}
 		</Text>
+	);
+	// No `atRestEnd` here: watchOS ignores `luminanceToAlpha`, so it drew both
+	// texts on top of each other. The watch stays at 0:00 until the stale date
+	// or the app says the rest is over.
+	const smallCountdown = (
+		<HStack spacing={6} alignment="firstTextBaseline">
+			<Text modifiers={smallRest}>{props.labels.rest}</Text>
+			{countdown(scheme.accent, 24)}
+		</HStack>
 	);
 	const smallExercise = props.exercise
 		? [props.exercise, props.loadLine].filter(Boolean).join(" ")
@@ -269,25 +276,7 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 					<Spacer />
 					{elapsed(scheme.muted, 14, 56)}
 				</HStack>
-				{resting
-					? atRestEnd(
-							<HStack spacing={6} alignment="firstTextBaseline">
-								<Text
-									modifiers={[
-										font({ size: 24, weight: "bold", design: "rounded" }),
-										foregroundStyle(scheme.accent),
-									]}
-								>
-									{props.labels.rest}
-								</Text>
-								{countdown(scheme.accent, 24)}
-							</HStack>,
-							smallRestOver,
-							"leading",
-						)
-					: restOver
-						? smallRestOver
-						: null}
+				{resting ? smallCountdown : restOver ? smallRestOver : null}
 				{smallExercise ? (
 					<Text modifiers={small(scheme.text, "regular")}>
 						{resting || restOver

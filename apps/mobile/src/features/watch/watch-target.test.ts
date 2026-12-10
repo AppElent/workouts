@@ -4,7 +4,7 @@
  * runtime fingerprint hashes `targets/`, so a Swift-only change asks for a new
  * build instead of an OTA (APP-659).
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { ExpoConfig } from "expo/config";
 import appConfig from "../../../app.config";
@@ -90,6 +90,26 @@ describe("watch target", () => {
 		expect(target.entitlements).toEqual(watchTarget(config).entitlements);
 		// EAS looks credentials up by the sanitized name: letters and digits only.
 		expect(target.name).toMatch(/^[A-Za-z0-9]+$/);
+	});
+
+	it("opens the watch app from the session's Live Activity", () => {
+		// Renamed in expo-widgets, a tap would only offer "Open on iPhone".
+		const widgets = path.dirname(require.resolve("expo-widgets/package.json"));
+		const swift = readFileSync(
+			path.join(widgets, "ios/Widgets/WidgetLiveActivity.swift"),
+			"utf8",
+		);
+		const type = /struct (\w+): ActivityAttributes/.exec(swift)?.[1];
+		const plist = readFileSync(
+			path.join(projectRoot, "targets/watch/Info.plist"),
+			"utf8",
+		);
+		expect(type).toBeDefined();
+		expect(plist).toMatch(
+			new RegExp(
+				`<key>WKSupportsLiveActivityLaunchAttributeTypes</key>\\s*<array>\\s*<string>${type}</string>`,
+			),
+		);
 	});
 
 	it("registers the targets plugin and the build-number sync after expo-widgets", () => {

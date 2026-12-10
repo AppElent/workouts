@@ -62,13 +62,12 @@ const resting: LiveActivityProps = {
 const NEXT = "Hierna: Bankdrukken 80 kg × 8";
 
 describe("bannerSmall", () => {
-	it("counts the rest down, ready to say it is over by itself", () => {
+	it("counts the rest down, without the over text watchOS cannot mask", () => {
 		expect(textsOf(smallOf(resting))).toEqual([
 			"Push A",
 			"<timer>",
 			"Rust",
 			"<countdown>",
-			"Rust voorbij",
 			NEXT,
 		]);
 	});

@@ -10,8 +10,12 @@
 			<string>nl</string>
 		</array>
 		<!-- A tap on the session's Live Activity in the Smart Stack opens this
-		     app (APP-1183). Empty: for every Live Activity of the iPhone app. -->
+		     app (APP-1183). The name is the Swift type in expo-widgets. Apple says
+		     an empty list means every type, but on watchOS 27 that only
+		     offers "Open on iPhone". -->
 		<key>WKSupportsLiveActivityLaunchAttributeTypes</key>
-		<array/>
+		<array>
+			<string>LiveActivityAttributes</string>
+		</array>
 	</dict>
 </plist>

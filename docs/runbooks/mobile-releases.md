@@ -163,7 +163,9 @@ Its complications are a second target, `targets/watch-widgets/` (APP-1183,
 `<app id>.watchkitapp.widgets`, the same app group). Both compile the
 Foundation-only `targets/watch-core/`, which `plugins/with-watch-core.js` adds
 at prebuild. The rest timer in the Smart Stack is no watch code: it is the
-iPhone's Live Activity, whose `bannerSmall` slot expo-widgets draws there.
+iPhone's Live Activity, whose `bannerSmall` slot expo-widgets draws there. The
+watch app's `Info.plist` names that activity's Swift type, so a tap opens the
+watch app.
 
 - **A new build, never an OTA.** `targets/**` is in the runtime fingerprint
   (`fingerprint.config.js`), so a Swift change makes the next update a
