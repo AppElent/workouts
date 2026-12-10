@@ -262,7 +262,8 @@ final class WatchStore: ObservableObject {
       let (homeData, summary) = try await client.home()
       guard isCurrent(client) else { return }
       home = summary
-      try? homeCopy.write(homeData)
+      // Only a copy the complications can read counts as up to date.
+      if (try? homeCopy.write(homeData)) != nil { HourlyRefresh.schedule(.fetched) }
       WidgetCenter.shared.reloadAllTimelines()
     } catch let error as WatchAPIError {
       if isCurrent(client) { handle(error) }

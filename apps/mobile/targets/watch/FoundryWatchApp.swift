@@ -36,18 +36,18 @@ struct FoundryWatchApp: App {
         .preferredColorScheme(.dark)
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .background { HourlyRefresh.schedule() }
+      if phase == .background { HourlyRefresh.schedule(.woken) }
     }
     // The phone says that something changed, or unpairs, while this app is
     // closed: fetch, so the complications follow (APP-1183).
     .backgroundTask(.watchConnectivity) {
       // Also for a watch whose app was never opened: nothing else asked yet.
-      await HourlyRefresh.schedule()
+      await HourlyRefresh.schedule(.woken)
       await link.drain()
       await store.settle()
     }
     .backgroundTask(.appRefresh(HourlyRefresh.id)) {
-      await HourlyRefresh.schedule()
+      await HourlyRefresh.schedule(.ran)
       await store.refresh()
       await store.settle()
     }
@@ -61,12 +61,22 @@ struct FoundryWatchApp: App {
 @MainActor
 enum HourlyRefresh {
   nonisolated static let id = "hourly"
+  /// The date watchOS was last asked for, kept across launches. It is about this
+  /// app and not about the pairing, so it stays when the pairing goes.
+  private static let askedKey = "backgroundRefreshAskedFor"
 
-  static func schedule() {
-    WKApplication.shared().scheduleBackgroundRefresh(
-      withPreferredDate: Date().addingTimeInterval(Glance.fetchEvery), userInfo: id as NSString
-    ) { error in
-      if let error { NSLog("[watch] no background refresh: \(error.localizedDescription)") }
+  static func schedule(_ cause: Glance.FetchCause) {
+    let defaults = UserDefaults.standard
+    let asked = defaults.object(forKey: askedKey) as? Date
+    guard let next = Glance.nextFetch(asked: asked, cause: cause, now: Date()) else { return }
+    defaults.set(next, forKey: askedKey)
+    WKApplication.shared().scheduleBackgroundRefresh(withPreferredDate: next, userInfo: id as NSString) { error in
+      guard let error else { return }
+      NSLog("[watch] no background refresh: \(error.localizedDescription)")
+      // Nothing is pending: the next wake asks again, unless a later ask did.
+      Task { @MainActor in
+        if defaults.object(forKey: askedKey) as? Date == next { defaults.removeObject(forKey: askedKey) }
+      }
     }
   }
 }

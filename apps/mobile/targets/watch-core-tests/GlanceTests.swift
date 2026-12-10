@@ -142,6 +142,36 @@ final class GlanceTests: XCTestCase {
     XCTAssertGreaterThan(Glance.fetchEvery, 15 * 60)
   }
 
+  /// The date asked for after each wake, `minutes` after the first.
+  private func asks(_ causes: [(minutes: Double, cause: Glance.FetchCause)], asked: Date? = nil) -> [Double?] {
+    let start = at("2026-12-10T12:00:00Z")
+    var asked = asked
+    return causes.map { step in
+      let now = start.addingTimeInterval(step.minutes * 60)
+      if let next = Glance.nextFetch(asked: asked, cause: step.cause, now: now) { asked = next }
+      return asked.map { $0.timeIntervalSince(start) / 60 }
+    }
+  }
+
+  func testWakesWithoutAFetchKeepTheFirstDate() {
+    XCTAssertEqual(asks([(0, .woken), (10, .woken), (20, .woken), (30, .woken)]), [20, 20, 20, 20])
+  }
+
+  func testAFetchOrTheTaskItselfMovesTheDate() {
+    XCTAssertEqual(asks([(0, .woken), (10, .fetched), (15, .woken)]), [20, 30, 30])
+    XCTAssertEqual(asks([(0, .woken), (25, .ran), (30, .woken)]), [20, 45, 45])
+    XCTAssertEqual(asks([(0, .fetched)]), [20])
+  }
+
+  func testALostDateDoesNotBlockNewOnes() {
+    // Late, but it may still come.
+    XCTAssertEqual(asks([(0, .woken), (39, .woken)]), [20, 20])
+    // A reboot or an update may have dropped it: still inside the hour.
+    XCTAssertEqual(asks([(0, .woken), (40, .woken), (50, .woken)]), [20, 60, 60])
+    // The watch's clock was set back.
+    XCTAssertEqual(asks([(0, .woken)], asked: at("2026-12-11T12:00:00Z")), [20])
+  }
+
   func testWhenThePhoneSentItsContext() {
     XCTAssertEqual(PhoneContext.sentAt(["sentAt": 1_765_100_000.5]), 1_765_100_000.5)
     XCTAssertNil(PhoneContext.sentAt([:]))
