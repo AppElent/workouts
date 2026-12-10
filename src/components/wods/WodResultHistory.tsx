@@ -43,7 +43,7 @@ export function wodRankTickFormatter(type: WodType): (rank: number) => string {
 	};
 }
 
-/** Tooltip value for a chart point: the formatted score, not the raw rank. */
+/** Tooltip value for a For Time chart point: the formatted score, not the raw rank. */
 export function wodTooltipValue(item: { payload?: unknown }): string {
 	return (item.payload as { score: string }).score;
 }
@@ -114,6 +114,8 @@ export function WodResultHistory({ type, results }: Props) {
 							stroke="var(--text-muted)"
 							fontSize={11}
 							width={yAxisWidth}
+							// Labels are whole seconds, so a fractional tick would misstate its time.
+							allowDecimals={type !== "forTime"}
 							tickFormatter={wodRankTickFormatter(type)}
 						/>
 						<Tooltip
@@ -123,10 +125,11 @@ export function WodResultHistory({ type, results }: Props) {
 								borderRadius: 8,
 								fontSize: 12,
 							}}
-							formatter={(_value, _name, item) => [
-								wodTooltipValue(item),
-								t.result,
-							]}
+							formatter={
+								type === "forTime"
+									? (_value, _name, item) => [wodTooltipValue(item), t.result]
+									: undefined
+							}
 						/>
 						<Line
 							type="monotone"

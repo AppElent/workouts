@@ -1,6 +1,57 @@
+import type { Doc } from "@convex/_generated/dataModel";
 import { scoreRank } from "@foundry/core";
-import { expect, it } from "vitest";
-import { wodRankTickFormatter, wodTooltipValue } from "./WodResultHistory";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cloneElement, type ReactElement } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import { LocaleProvider } from "#/lib/i18n";
+import {
+	WodResultHistory,
+	wodRankTickFormatter,
+	wodTooltipValue,
+} from "./WodResultHistory";
+
+// jsdom has no layout, so give the chart a fixed size.
+vi.mock("recharts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("recharts")>()),
+	ResponsiveContainer: ({
+		children,
+	}: {
+		children: ReactElement<{ width: number; height: number }>;
+	}) => cloneElement(children, { width: 400, height: 192 }),
+}));
+
+afterEach(cleanup);
+
+function renderHistory(
+	type: Doc<"wods">["type"],
+	scores: Partial<Doc<"wodResults">>[],
+) {
+	const results = scores.map((score, i) => ({
+		_id: `result-${i}`,
+		date: Date.UTC(2026, 0, i + 1, 12),
+		rxScaled: "rx",
+		...score,
+	})) as Doc<"wodResults">[];
+	return render(
+		<LocaleProvider initialLocale="en">
+			<WodResultHistory type={type} results={results} />
+		</LocaleProvider>,
+	).container;
+}
+
+function yAxisLabels(container: HTMLElement) {
+	return [
+		...container.querySelectorAll(
+			".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value",
+		),
+	].map((tick) => tick.textContent);
+}
+
+function hoverLabel(container: HTMLElement) {
+	const chart = container.querySelector(".recharts-wrapper") as HTMLElement;
+	fireEvent.mouseMove(chart, { clientX: 390, clientY: 80 });
+	return container.querySelector(".recharts-tooltip-item")?.textContent;
+}
 
 // APP-1356: For Time ranks are negative seconds and read as "-363" on the axis.
 it("labels For Time ranks as clock times", () => {
@@ -38,4 +89,28 @@ it("shows the formatted score in the tooltip", () => {
 	expect(wodTooltipValue({ payload: { rank: -363, score: "6:03" } })).toBe(
 		"6:03",
 	);
+});
+
+it("gives every For Time tick its own time for a one-second range", () => {
+	const labels = yAxisLabels(
+		renderHistory("forTime", [{ timeSeconds: 363 }, { timeSeconds: 362 }]),
+	);
+	expect(labels).toEqual(expect.arrayContaining(["6:03", "6:02"]));
+	expect(new Set(labels).size).toBe(labels.length);
+});
+
+it("shows the For Time hover value as a clock time", async () => {
+	const container = renderHistory("forTime", [
+		{ timeSeconds: 363 },
+		{ timeSeconds: 362 },
+	]);
+	await vi.waitFor(() => expect(hoverLabel(container)).toBe("Result : 6:02"));
+});
+
+it.each([
+	["load", { load: 100, loadUnit: "kg" }, "rank : 100"],
+	["emom", { reps: 42 }, "rank : 42"],
+] as const)("keeps the raw %s hover value", async (type, score, label) => {
+	const container = renderHistory(type, [score, score]);
+	await vi.waitFor(() => expect(hoverLabel(container)).toBe(label));
 });
