@@ -41,6 +41,8 @@ struct FoundryWatchApp: App {
     // The phone says that something changed, or unpairs, while this app is
     // closed: fetch, so the complications follow (APP-1183).
     .backgroundTask(.watchConnectivity) {
+      // Also for a watch whose app was never opened: nothing else asked yet.
+      await HourlyRefresh.schedule()
       await link.drain()
       await store.settle()
     }
@@ -53,15 +55,16 @@ struct FoundryWatchApp: App {
 }
 
 /// "Complications refresh … hourly": the app fetches, the complications only
-/// read. watchOS decides when it really runs, and only wakes an app with a
-/// complication on the face this often.
+/// read. watchOS decides when it really runs, often later than asked, so this
+/// asks `Glance.fetchEvery` ahead instead of a whole hour. It wakes only an app
+/// with a complication on the active face.
 @MainActor
 enum HourlyRefresh {
   nonisolated static let id = "hourly"
 
   static func schedule() {
     WKApplication.shared().scheduleBackgroundRefresh(
-      withPreferredDate: Date().addingTimeInterval(3600), userInfo: id as NSString
+      withPreferredDate: Date().addingTimeInterval(Glance.fetchEvery), userInfo: id as NSString
     ) { error in
       if let error { NSLog("[watch] no background refresh: \(error.localizedDescription)") }
     }

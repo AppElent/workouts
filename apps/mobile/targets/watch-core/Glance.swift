@@ -43,6 +43,12 @@ public enum Glance {
     return [now, midnight]
   }
 
+  /// How far ahead the watch app asks for its next background fetch. watchOS
+  /// may delay or skip a wake and promises no time, so this asks three times an
+  /// hour: a late one, or one without a connection, can still leave another
+  /// inside the hour the design asks for.
+  public static let fetchEvery: TimeInterval = 20 * 60
+
   /// When WidgetKit asks again, even when nothing told it to.
   public static func reload(after now: Date) -> Date {
     now.addingTimeInterval(3600)

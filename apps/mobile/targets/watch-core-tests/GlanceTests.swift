@@ -94,6 +94,54 @@ final class GlanceTests: XCTestCase {
     XCTAssertNil(copy.read())
   }
 
+  func testAnUpgradeKeepsTheLastNumbersWithoutAConnection() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let old = HomeCopy(directory: base.appendingPathComponent("app"))
+    let shared = HomeCopy(directory: base.appendingPathComponent("group"))
+    XCTAssertFalse(shared.adopt(old))
+    let home = WatchHome(nutrition: .init(date: "2026-12-10", energy: energy), week: .init(sessions: 3))
+    try old.write(JSONEncoder().encode(home))
+    XCTAssertTrue(shared.adopt(old))
+    XCTAssertEqual(shared.read(), home)
+    XCTAssertNil(old.read())
+    // A copy already shared is the newer one.
+    try old.write(JSONEncoder().encode(WatchHome(week: .init(sessions: 1))))
+    XCTAssertFalse(shared.adopt(old))
+    XCTAssertEqual(shared.read(), home)
+    XCTAssertNil(old.read())
+  }
+
+  func testAnUpgradeThatCannotWriteKeepsTheOldCopy() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let old = HomeCopy(directory: base.appendingPathComponent("app"))
+    let home = WatchHome(week: .init(sessions: 3))
+    try old.write(JSONEncoder().encode(home))
+    // A file where the shared folder should be.
+    let blocked = base.appendingPathComponent("group")
+    try Data().write(to: blocked)
+    XCTAssertFalse(HomeCopy(directory: blocked).adopt(old))
+    XCTAssertEqual(old.read(), home)
+  }
+
+  func testStartFollowsTheServerNotTheCopy() {
+    let all = WatchModule.allCases
+    let corrected = { (path: [WatchModule], opened: [WatchModule], hasSession: Bool) in
+      Shell.corrected(path, opened: opened, hasSession: hasSession, modules: all)
+    }
+    XCTAssertEqual(corrected([.training], [.training], false), [])
+    XCTAssertEqual(corrected([], [], true), [.training])
+    XCTAssertNil(corrected([.training], [.training], true))
+    XCTAssertNil(corrected([], [], false))
+    // The wearer moved on before the answer.
+    XCTAssertNil(corrected([.today], [.training], false))
+    XCTAssertNil(corrected([.today], [], true))
+  }
+
+  func testTheFetchLeavesRoomInsideTheHour() {
+    XCTAssertLessThanOrEqual(Glance.fetchEvery * 2, 3600)
+    XCTAssertGreaterThan(Glance.fetchEvery, 15 * 60)
+  }
+
   func testWhenThePhoneSentItsContext() {
     XCTAssertEqual(PhoneContext.sentAt(["sentAt": 1_765_100_000.5]), 1_765_100_000.5)
     XCTAssertNil(PhoneContext.sentAt([:]))
