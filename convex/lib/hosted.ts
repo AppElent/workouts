@@ -4,9 +4,20 @@ import type { MutationCtx } from "../_generated/server";
 import schema from "../schema";
 import { hostedPrescriptions, startSession } from "./strengthSession";
 
+const stored = schema.tables.hostedWorkouts.validator.fields;
+const storedTemplate = stored.template.fields;
+
+/** What {@link toPublicHostedTemplate} returns: no exercise or WOD ids. */
+export const publicHostedTemplate = v.object({
+	strengthBlocks: v.array(
+		storedTemplate.strengthBlocks.element.omit("exerciseId"),
+	),
+	wodBlocks: v.array(storedTemplate.wodBlocks.element.omit("wodId")),
+});
+
 export function toPublicHostedTemplate(
 	template: Doc<"hostedWorkouts">["template"],
-) {
+): Infer<typeof publicHostedTemplate> {
 	return {
 		strengthBlocks: template.strengthBlocks.map((block) => {
 			const { exerciseId: _exerciseId, ...publicBlock } = block;
@@ -19,8 +30,6 @@ export function toPublicHostedTemplate(
 	};
 }
 
-const stored = schema.tables.hostedWorkouts.validator.fields;
-
 /** What {@link toHostedSessionDto} returns: no join token, no WOD ids. */
 export const hostedSessionDto = v.object({
 	title: stored.title,
@@ -28,8 +37,8 @@ export const hostedSessionDto = v.object({
 	scheduledAt: stored.scheduledAt,
 	status: stored.status,
 	template: v.object({
-		strengthBlocks: stored.template.fields.strengthBlocks,
-		wodBlocks: v.array(stored.template.fields.wodBlocks.element.omit("wodId")),
+		strengthBlocks: storedTemplate.strengthBlocks,
+		wodBlocks: publicHostedTemplate.fields.wodBlocks,
 	}),
 });
 

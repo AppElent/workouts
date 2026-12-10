@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
+import { TRAIN_HUB_SCAN_LIMIT } from "./workoutSessions";
 
 const modules = import.meta.glob("./**/*.*s");
 const bench = "shipped:exercise:barbell-bench-press";
@@ -192,10 +193,204 @@ describe("trainHubSummary", () => {
 		);
 	});
 
+	it("stops counting at the limit and dates a session without an end by its date", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const routineId = await alice.mutation(api.routines.create, {
+			name: "Push",
+			exercises: [{ exerciseId: bench, defaultSets: 3, defaultReps: 5 }],
+		});
+		await t.run(async (ctx) => {
+			for (let i = 0; i <= TRAIN_HUB_SCAN_LIMIT; i++)
+				await ctx.db.insert("workoutSessions", {
+					userId: "alice",
+					date: start + i,
+					startTime: start + i,
+					status: "completed",
+					routineId,
+				});
+		});
+		expect(await alice.query(api.workoutSessions.trainHubSummary, {})).toEqual({
+			finishedCount: TRAIN_HUB_SCAN_LIMIT,
+			capped: true,
+			routines: [{ routineId, lastFinishedAt: start + TRAIN_HUB_SCAN_LIMIT }],
+		});
+	});
+
 	it("requires a signed-in user", async () => {
 		const t = convexTest(schema, modules);
 		await expect(
 			t.query(api.workoutSessions.trainHubSummary, {}),
 		).rejects.toThrow();
+	});
+});
+
+describe("return shapes", () => {
+	it("returns sessions as stored, with and without optional fields", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const bob = t.withIdentity({ subject: "bob" });
+		expect(await alice.query(api.workoutSessions.getActive, {})).toBeNull();
+
+		// From before sessions kept their exercises.
+		const legacy = {
+			userId: "alice",
+			date: 1,
+			startTime: 1,
+			status: "cancelled" as const,
+		};
+		const legacyId = await t.run((ctx) =>
+			ctx.db.insert("workoutSessions", legacy),
+		);
+		// Gives the next session measured and estimated references to snapshot.
+		await session(alice, 0, {
+			sets: [
+				{ reps: 1, weight: 100 },
+				{ reps: 5, weight: 90 },
+			],
+		});
+		await alice.mutation(api.oneRepMaxes.addManual, {
+			exerciseId: bench,
+			value: 105,
+			unit: "kg",
+			date: start,
+		});
+		const routineId = await alice.mutation(api.routines.create, {
+			name: "Push",
+			exercises: [{ exerciseId: bench, defaultSets: 1, defaultReps: 5 }],
+		});
+		const id = await alice.mutation(api.routines.startSession, { routineId });
+		const active = await alice.query(api.workoutSessions.getActive, {});
+		expect(active).toEqual({
+			_id: id,
+			_creationTime: expect.any(Number),
+			userId: "alice",
+			date: expect.any(Number),
+			startTime: expect.any(Number),
+			name: "Push",
+			routineId,
+			status: "active",
+			exercises: [
+				{
+					exerciseId: bench,
+					plannedSets: [{ reps: 5, weight: 0, unit: "kg" }],
+					references: {
+						manual: expect.objectContaining({ value: 105 }),
+						measured: expect.objectContaining({ value: 100 }),
+						estimated: expect.any(Object),
+					},
+				},
+			],
+		});
+		expect(await alice.query(api.workoutSessions.getById, { id })).toEqual(
+			active,
+		);
+		expect(await bob.query(api.workoutSessions.getById, { id })).toBeNull();
+		expect(await bob.query(api.workoutSessions.getActive, {})).toBeNull();
+
+		const recent = await alice.query(api.workoutSessions.listRecent, {});
+		expect(recent).toHaveLength(3);
+		expect(recent[0]).toEqual(active);
+		expect(recent[1]).toMatchObject({
+			status: "completed",
+			endTime: expect.any(Number),
+		});
+		expect(recent[2]).toEqual({
+			...legacy,
+			_id: legacyId,
+			_creationTime: expect.any(Number),
+		});
+	});
+
+	it("adds an exercise by its reference, then finishes, cancels and removes", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const personal = await alice.mutation(api.exercises.create, {
+			name: "Paused bench",
+			muscleGroups: ["chest"],
+			category: "compound",
+			equipment: "barbell",
+		});
+		const id = await alice.mutation(api.workoutSessions.create, {
+			exerciseId: bench,
+		});
+		for (const exerciseId of [bench, personal])
+			expect(
+				await alice.mutation(api.workoutSessions.addExercise, {
+					sessionId: id,
+					exerciseId,
+				}),
+			).toBe(exerciseId);
+		await alice.mutation(api.sets.add, {
+			operationId: "set",
+			sessionId: id,
+			exerciseId: bench,
+			setNumber: 1,
+			reps: 5,
+			weight: 60,
+			unit: "kg",
+			setType: "working",
+		});
+		const wodId = await alice.mutation(api.wods.create, {
+			name: "Grace",
+			type: "forTime",
+			movements: [{ name: "Clean and jerk" }],
+		});
+		await alice.mutation(api.wodResults.log, {
+			wodId,
+			sessionId: id,
+			rxScaled: "rx",
+			timeSeconds: 200,
+		});
+		// Finishing or cancelling twice is a no-op that returns null as well.
+		for (let i = 0; i < 2; i++)
+			expect(
+				await alice.mutation(api.workoutSessions.finish, { id }),
+			).toBeNull();
+		const cancelled = await alice.mutation(api.workoutSessions.create, {});
+		for (let i = 0; i < 2; i++)
+			expect(
+				await alice.mutation(api.workoutSessions.cancel, { id: cancelled }),
+			).toBeNull();
+
+		await expect(
+			t
+				.withIdentity({ subject: "bob" })
+				.mutation(api.workoutSessions.remove, { id }),
+		).rejects.toMatchObject({ data: { code: "notFound" } });
+		expect(await alice.mutation(api.workoutSessions.remove, { id })).toBeNull();
+		expect(await alice.query(api.workoutSessions.getById, { id })).toBeNull();
+		expect(
+			await t.run(async (ctx) => [
+				...(await ctx.db.query("sets").collect()),
+				...(await ctx.db.query("wodResults").collect()),
+			]),
+		).toEqual([]);
+		expect(await alice.query(api.oneRepMaxes.listCurrentForUser, {})).toEqual(
+			[],
+		);
+	});
+
+	it("needs a signed-in caller", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const id = await alice.mutation(api.workoutSessions.create, {});
+		for (const call of [
+			() => t.query(api.workoutSessions.getActive, {}),
+			() => t.query(api.workoutSessions.listRecent, {}),
+			() => t.query(api.workoutSessions.getById, { id }),
+			() => t.mutation(api.workoutSessions.create, {}),
+			() =>
+				t.mutation(api.workoutSessions.addExercise, {
+					sessionId: id,
+					exerciseId: bench,
+				}),
+			() => t.mutation(api.workoutSessions.finish, { id }),
+			() => t.mutation(api.workoutSessions.cancel, { id }),
+			() => t.mutation(api.workoutSessions.remove, { id }),
+		])
+			await expect(call()).rejects.toMatchObject({
+				data: { code: "unauthenticated" },
+			});
 	});
 });

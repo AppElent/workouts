@@ -5,17 +5,24 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
+import {
+	hostedWorkoutDocument,
+	hostedWorkoutParticipantDocument,
+	hostedWorkoutSubmissionDocument,
+} from "./lib/documents";
 import { appError } from "./lib/errors";
 import { requireExercise } from "./lib/exerciseCatalog";
 import {
 	finishParticipantSession,
 	joinHosted,
+	publicHostedTemplate,
 	toPublicHostedTemplate,
 } from "./lib/hosted";
 import {
 	hostedPrescriptions,
 	validatePrescriptions,
 } from "./lib/strengthSession";
+import { wodScoreFields } from "./lib/validators";
 import schema from "./schema";
 
 const stored = schema.tables.hostedWorkouts.validator.fields;
@@ -101,6 +108,7 @@ async function requireHosted(ctx: MutationCtx, id: Id<"hostedWorkouts">) {
 
 export const createDraft = mutation({
 	args: draftFields,
+	returns: v.id("hostedWorkouts"),
 	handler: async (ctx, draft) => {
 		const hostUserId = await requireUserId(ctx);
 		return ctx.db.insert("hostedWorkouts", {
@@ -115,6 +123,7 @@ export const createDraft = mutation({
 
 export const listMine = query({
 	args: {},
+	returns: v.array(hostedWorkoutDocument),
 	handler: async (ctx) => {
 		const hostUserId = await requireUserId(ctx);
 		return ctx.db
@@ -127,6 +136,14 @@ export const listMine = query({
 
 export const getMine = query({
 	args: { id: v.id("hostedWorkouts") },
+	returns: v.union(
+		v.null(),
+		v.object({
+			hosted: hostedWorkoutDocument,
+			participants: v.array(hostedWorkoutParticipantDocument),
+			submissions: v.array(hostedWorkoutSubmissionDocument.omit("guestKey")),
+		}),
+	),
 	handler: async (ctx, { id }) => {
 		const hostUserId = await requireUserId(ctx);
 		const hosted = await ctx.db.get(id);
@@ -148,9 +165,37 @@ export const getMine = query({
 	},
 });
 
+const storedSubmission = hostedWorkoutSubmissionDocument.fields;
+
+/** What {@link getByJoinToken} returns: no host id, join token, or account ids. */
+const publicHostedWorkout = v.object({
+	title: stored.title,
+	notes: stored.notes,
+	scheduledAt: stored.scheduledAt,
+	status: stored.status,
+	template: publicHostedTemplate,
+});
+
+const publicSubmission = v.object({
+	athleteName: v.union(v.string(), v.null()),
+	byHost: v.boolean(),
+	guestName: storedSubmission.guestName,
+	wodBlockId: storedSubmission.wodBlockId,
+	level: storedSubmission.level,
+	...wodScoreFields,
+	submittedAt: storedSubmission.submittedAt,
+});
+
 /** Public: anyone with the join link sees an opened workout's leaderboard. */
 export const getByJoinToken = query({
 	args: { token: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			hosted: publicHostedWorkout,
+			submissions: v.array(publicSubmission),
+		}),
+	),
 	handler: async (ctx, { token }) => {
 		const hosted = await ctx.db
 			.query("hostedWorkouts")
@@ -201,6 +246,7 @@ export const getByJoinToken = query({
 
 export const updateDraft = mutation({
 	args: { id: v.id("hostedWorkouts"), ...draftFields },
+	returns: v.null(),
 	handler: async (ctx, { id, ...draft }) => {
 		const hosted = await requireHosted(ctx, id);
 		if (hosted.status !== "draft") throw appError("hostedNotDraft");
@@ -210,6 +256,7 @@ export const updateDraft = mutation({
 
 export const open = mutation({
 	args: { id: v.id("hostedWorkouts") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const hosted = await requireHosted(ctx, id);
 		if (hosted.status !== "draft") throw appError("hostedNotDraft");
@@ -245,6 +292,7 @@ async function finishParticipantSessions(
 
 export const close = mutation({
 	args: { id: v.id("hostedWorkouts") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const hosted = await requireHosted(ctx, id);
 		if (hosted.status !== "open") throw appError("hostedNotOpen");
@@ -255,6 +303,7 @@ export const close = mutation({
 
 export const remove = mutation({
 	args: { id: v.id("hostedWorkouts") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		await requireHosted(ctx, id);
 		await finishParticipantSessions(ctx, id);
