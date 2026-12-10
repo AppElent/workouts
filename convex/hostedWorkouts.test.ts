@@ -2,7 +2,7 @@
 
 import { HOSTED_LEVELS } from "@foundry/core";
 import { convexTest } from "convex-test";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
@@ -64,4 +64,241 @@ it("leaves unnamed athletes for the clients to label, marking the host", async (
 			{ athleteName: "Sam", byHost: false },
 		]),
 	);
+});
+
+const levels = HOSTED_LEVELS.map((level) => ({
+	level,
+	label: level,
+	movements: [{ name: "Thruster" }],
+}));
+
+/** A draft with every optional field set, beside blocks without any. */
+async function fullDraft() {
+	const t = convexTest(schema, modules);
+	const host = t.withIdentity({ subject: "host" });
+	const wodId = await host.mutation(api.wods.create, {
+		name: "Fran",
+		type: "forTime",
+		movements: [{ name: "Thruster" }],
+	});
+	const draft = {
+		title: "Friday lift",
+		notes: "Bring chalk",
+		scheduledAt: 1_000,
+		hostParticipation: "hostAndParticipate" as const,
+		template: {
+			strengthBlocks: [
+				{
+					blockId: "bench",
+					exerciseId: "shipped:exercise:barbell-bench-press",
+					exerciseName: "Bench press",
+					instructions: "Pause each rep",
+					defaultSets: 3,
+					defaultReps: 5,
+					defaultWeight: 60,
+					unit: "kg" as const,
+					percentageOfOneRepMax: 70,
+				},
+				{ blockId: "free", exerciseName: "Anything" },
+			],
+			wodBlocks: [
+				{
+					blockId: "fran",
+					wodId,
+					name: "Fran",
+					type: "forTime" as const,
+					timeCapSeconds: 600,
+					levels,
+				},
+				{ blockId: "max", name: "Max clean", type: "load" as const, levels },
+			],
+		},
+	};
+	const id = await host.mutation(api.hostedWorkouts.createDraft, draft);
+	return { t, host, id, draft };
+}
+
+describe("return shapes", () => {
+	it("needs a signed-in caller for everything but the join link", async () => {
+		const { t, id, draft } = await fullDraft();
+		for (const call of [
+			() => t.mutation(api.hostedWorkouts.createDraft, draft),
+			() => t.query(api.hostedWorkouts.listMine, {}),
+			() => t.query(api.hostedWorkouts.getMine, { id }),
+			() => t.mutation(api.hostedWorkouts.updateDraft, { id, ...draft }),
+			() => t.mutation(api.hostedWorkouts.open, { id }),
+			() => t.mutation(api.hostedWorkouts.close, { id }),
+			() => t.mutation(api.hostedWorkouts.remove, { id }),
+		])
+			await expect(call()).rejects.toMatchObject({
+				data: { code: "unauthenticated" },
+			});
+		expect(
+			await t.query(api.hostedWorkouts.getByJoinToken, { token: "unknown" }),
+		).toBeNull();
+	});
+
+	it("returns the host's workouts as stored, with and without optional fields", async () => {
+		const { t, host, id, draft } = await fullDraft();
+		const bareId = await host.mutation(api.hostedWorkouts.createDraft, {
+			title: "Bare",
+			hostParticipation: "hostOnly",
+			template: {
+				strengthBlocks: [{ blockId: "free", exerciseName: "Anything" }],
+				wodBlocks: [],
+			},
+		});
+		const stored = {
+			_creationTime: expect.any(Number),
+			hostUserId: "host",
+			status: "draft",
+			joinToken: expect.any(String),
+			createdAt: expect.any(Number),
+		};
+		const mine = await host.query(api.hostedWorkouts.listMine, {});
+		expect(mine).toEqual([
+			{
+				...stored,
+				_id: bareId,
+				title: "Bare",
+				hostParticipation: "hostOnly",
+				template: {
+					strengthBlocks: [{ blockId: "free", exerciseName: "Anything" }],
+					wodBlocks: [],
+				},
+			},
+			{ ...stored, _id: id, ...draft },
+		]);
+		expect(await host.query(api.hostedWorkouts.getMine, { id })).toEqual({
+			hosted: mine[1],
+			participants: [],
+			submissions: [],
+		});
+		expect(
+			await t
+				.withIdentity({ subject: "bob" })
+				.query(api.hostedWorkouts.getMine, { id }),
+		).toBeNull();
+		// A draft is not public yet.
+		expect(
+			await t.query(api.hostedWorkouts.getByJoinToken, {
+				token: mine[1].joinToken,
+			}),
+		).toBeNull();
+	});
+
+	it("updates, opens, closes and removes a workout, returning null", async () => {
+		const { t, host, id, draft } = await fullDraft();
+		expect(
+			await host.mutation(api.hostedWorkouts.updateDraft, {
+				id,
+				...draft,
+				title: " Saturday lift ",
+				notes: undefined,
+			}),
+		).toBeNull();
+		expect(await host.mutation(api.hostedWorkouts.open, { id })).toBeNull();
+		const opened = await host.query(api.hostedWorkouts.getMine, { id });
+		expect(opened?.hosted).toMatchObject({
+			title: "Saturday lift",
+			status: "open",
+			openedAt: expect.any(Number),
+		});
+		expect(opened?.hosted).not.toHaveProperty("notes");
+		expect(await host.mutation(api.hostedWorkouts.close, { id })).toBeNull();
+		expect(
+			(await host.query(api.hostedWorkouts.getMine, { id }))?.hosted,
+		).toMatchObject({ status: "closed", closedAt: expect.any(Number) });
+		expect(await host.mutation(api.hostedWorkouts.remove, { id })).toBeNull();
+		expect(await host.query(api.hostedWorkouts.listMine, {})).toEqual([]);
+		expect(
+			await t.run((ctx) => ctx.db.query("hostedWorkoutParticipants").collect()),
+		).toEqual([]);
+	});
+
+	it("keeps guest keys, accounts and library ids out of what it returns", async () => {
+		const { t, host, id, draft } = await fullDraft();
+		await host.mutation(api.hostedWorkouts.open, { id });
+		const opened = await host.query(api.hostedWorkouts.getMine, { id });
+		if (!opened) throw new Error("Hosted workout missing");
+		const token = opened.hosted.joinToken;
+		await t.mutation(api.hostedWorkoutSubmissions.submitGuest, {
+			token,
+			guestName: "Sam",
+			guestKey: "sams-browser-key",
+			wodBlockId: "fran",
+			level: "rx",
+			timeSeconds: 240,
+			timeCapped: false,
+			notes: "Unbroken",
+		});
+		await host.mutation(api.hostedWorkoutSubmissions.submitForSession, {
+			sessionId: opened.participants[0].sessionId,
+			wodBlockId: "max",
+			level: "rx",
+			load: 100,
+			loadUnit: "kg",
+		});
+		// The key is stored, so its absence below is the query leaving it out.
+		expect(
+			await t.run(async (ctx) =>
+				(await ctx.db.query("hostedWorkoutSubmissions").collect()).map(
+					(row) => row.guestKey ?? null,
+				),
+			),
+		).toContain("sams-browser-key");
+
+		const mine = await host.query(api.hostedWorkouts.getMine, { id });
+		expect(mine?.submissions).toHaveLength(2);
+		for (const submission of mine?.submissions ?? [])
+			expect(submission).not.toHaveProperty("guestKey");
+		expect(mine?.submissions).toContainEqual(
+			expect.objectContaining({
+				participantId: opened.participants[0]._id,
+				wodId: expect.any(String),
+				wodResultId: expect.any(String),
+			}),
+		);
+
+		const board = await t.query(api.hostedWorkouts.getByJoinToken, { token });
+		const [bench, free] = draft.template.strengthBlocks;
+		const [fran, max] = draft.template.wodBlocks;
+		const { exerciseId: _exerciseId, ...publicBench } = bench;
+		const { wodId: _wodId, ...publicFran } = fran;
+		expect(board?.hosted).toEqual({
+			title: "Friday lift",
+			notes: "Bring chalk",
+			scheduledAt: 1_000,
+			status: "open",
+			template: {
+				strengthBlocks: [publicBench, free],
+				wodBlocks: [publicFran, max],
+			},
+		});
+		expect(board?.submissions).toHaveLength(2);
+		expect(board?.submissions).toEqual(
+			expect.arrayContaining([
+				{
+					athleteName: "Sam",
+					byHost: false,
+					guestName: "Sam",
+					wodBlockId: "fran",
+					level: "rx",
+					timeSeconds: 240,
+					timeCapped: false,
+					notes: "Unbroken",
+					submittedAt: expect.any(Number),
+				},
+				{
+					athleteName: null,
+					byHost: true,
+					wodBlockId: "max",
+					level: "rx",
+					load: 100,
+					loadUnit: "kg",
+					submittedAt: expect.any(Number),
+				},
+			]),
+		);
+	});
 });

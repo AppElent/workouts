@@ -11,6 +11,7 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
+import { setDocument } from "./lib/documents";
 import { checked } from "./lib/errors";
 import { findReceipt, withOperationReceipt } from "./lib/operationReceipt";
 import {
@@ -19,10 +20,10 @@ import {
 } from "./lib/strengthReferences";
 import { ensureSessionExercise } from "./lib/strengthSession";
 import { exerciseReference, loadUnit, setType } from "./lib/validators";
-import schema from "./schema";
 
 export const listForSession = query({
 	args: { sessionId: v.id("workoutSessions") },
+	returns: v.array(setDocument),
 	handler: async (ctx, { sessionId }) => {
 		const userId = await requireUserId(ctx);
 		const sets = await ctx.db
@@ -51,6 +52,7 @@ export const add = mutation({
 		/** When it was performed, for a session logged afterwards; defaults to now. */
 		loggedAt: v.optional(v.number()),
 	},
+	returns: v.id("sets"),
 	handler: async (ctx, { operationId, loggedAt, notes, ...input }) =>
 		logSet(ctx, await requireUserId(ctx), {
 			operationId,
@@ -131,6 +133,13 @@ export async function logSet(
 
 export const getLogResult = query({
 	args: { operationId: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			setId: v.id("sets"),
+			status: v.union(v.literal("saved"), v.literal("removed")),
+		}),
+	),
 	handler: async (ctx, { operationId }) => {
 		const userId = await requireUserId(ctx);
 		const receipt = await findReceipt(
@@ -160,6 +169,7 @@ export const update = mutation({
 		notes: v.optional(v.string()),
 		setType: v.optional(setType),
 	},
+	returns: v.null(),
 	handler: async (ctx, { id, rpe, notes, ...values }) => {
 		const userId = await requireUserId(ctx);
 		checked(validateSetInput({ ...values, rpe }));
@@ -183,6 +193,7 @@ export const getLastForExercise = query({
 		exerciseId: exerciseReference,
 		excludeSessionId: v.optional(v.id("workoutSessions")),
 	},
+	returns: v.union(setDocument, v.null()),
 	handler: async (ctx, { exerciseId, excludeSessionId }) => {
 		const userId = await requireUserId(ctx);
 		return latestSetForExercise(ctx, userId, exerciseId, excludeSessionId);
@@ -289,13 +300,7 @@ export const suggestionHistory = query({
  */
 export const getPreviousForExercise = query({
 	args: { exerciseId: exerciseReference, sessionId: v.id("workoutSessions") },
-	returns: v.array(
-		v.object({
-			_id: v.id("sets"),
-			_creationTime: v.number(),
-			...schema.tables.sets.validator.fields,
-		}),
-	),
+	returns: v.array(setDocument),
 	handler: async (ctx, { exerciseId, sessionId }) => {
 		const userId = await requireUserId(ctx);
 		const latest = await latestSetForExercise(
@@ -336,6 +341,7 @@ async function latestSetForExercise(
 
 export const remove = mutation({
 	args: { id: v.id("sets") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		const set = await requireOwned(ctx, userId, id);
