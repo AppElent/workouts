@@ -301,4 +301,48 @@ describe("return shapes", () => {
 			]),
 		);
 	});
+
+	it("returns rounds, reps and an athlete's chosen name", async () => {
+		const t = convexTest(schema, modules);
+		const host = t.withIdentity({ subject: "host" });
+		const id = await host.mutation(api.hostedWorkouts.createDraft, {
+			title: "Cindy",
+			hostParticipation: "hostOnly",
+			template: {
+				strengthBlocks: [],
+				wodBlocks: [{ blockId: "cindy", name: "Cindy", type: "amrap", levels }],
+			},
+		});
+		await host.mutation(api.hostedWorkouts.open, { id });
+		const opened = await host.query(api.hostedWorkouts.getMine, { id });
+		if (!opened) throw new Error("Hosted workout missing");
+		const token = opened.hosted.joinToken;
+		const alice = t.withIdentity({ subject: "alice" });
+		const sessionId = await alice.mutation(api.hostedWorkoutParticipants.join, {
+			token,
+			displayName: "Alice",
+		});
+		const score = { level: "rx" as const, rounds: 12, reps: 7 };
+		await alice.mutation(api.hostedWorkoutSubmissions.submitForSession, {
+			sessionId,
+			wodBlockId: "cindy",
+			...score,
+		});
+
+		const mine = await host.query(api.hostedWorkouts.getMine, { id });
+		expect(mine?.participants).toEqual([
+			expect.objectContaining({ sessionId, displayName: "Alice" }),
+		]);
+		expect(mine?.submissions).toEqual([expect.objectContaining(score)]);
+		const board = await t.query(api.hostedWorkouts.getByJoinToken, { token });
+		expect(board?.submissions).toEqual([
+			{
+				athleteName: "Alice",
+				byHost: false,
+				wodBlockId: "cindy",
+				...score,
+				submittedAt: expect.any(Number),
+			},
+		]);
+	});
 });
