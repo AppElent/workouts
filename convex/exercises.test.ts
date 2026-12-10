@@ -208,3 +208,95 @@ it("drops and restores set-derived references when the measure changes", async (
 	await measure("seconds");
 	expect(await state()).toEqual({ sets: [[1, null]], maxes: [90] });
 });
+
+it("returns history with each set's session name, or null without one", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const id = await alice.mutation(api.exercises.create, values);
+	const base = {
+		userId: "alice",
+		exerciseId: id,
+		setNumber: 1,
+		reps: 5,
+		weight: 60,
+		unit: "kg" as const,
+		setType: "working" as const,
+	};
+	const full = {
+		rpe: 8.5,
+		notes: "Paused",
+		estimatedMax: 70,
+		performanceVerified: true,
+		referenceKind: "calculated" as const,
+		referenceValueKg: 70,
+	};
+	const ids = await t.run(async (ctx) => {
+		const session = (date: number, name?: string) =>
+			ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				date,
+				startTime: date,
+				status: "completed",
+				name,
+			});
+		const named = await session(10, "Push");
+		const unnamed = await session(20);
+		const gone = await session(30);
+		const sets = [
+			await ctx.db.insert("sets", {
+				...base,
+				...full,
+				sessionId: named,
+				loggedAt: 11,
+			}),
+			await ctx.db.insert("sets", {
+				...base,
+				sessionId: unnamed,
+				loggedAt: 21,
+			}),
+			await ctx.db.insert("sets", { ...base, sessionId: gone, loggedAt: 31 }),
+		];
+		await ctx.db.delete(gone);
+		return { named, unnamed, gone, sets };
+	});
+	const row = { ...base, _creationTime: expect.any(Number) };
+	expect(
+		await alice.query(api.exercises.getHistory, { exerciseId: id }),
+	).toEqual([
+		{
+			...row,
+			...full,
+			_id: ids.sets[0],
+			sessionId: ids.named,
+			loggedAt: 11,
+			sessionDate: 10,
+			sessionName: "Push",
+		},
+		{
+			...row,
+			_id: ids.sets[1],
+			sessionId: ids.unnamed,
+			loggedAt: 21,
+			sessionDate: 20,
+			sessionName: null,
+		},
+		{
+			...row,
+			_id: ids.sets[2],
+			sessionId: ids.gone,
+			loggedAt: 31,
+			sessionDate: 31,
+			sessionName: null,
+		},
+	]);
+	await expect(
+		t.query(api.exercises.getHistory, { exerciseId: id }),
+	).rejects.toMatchObject({ data: { code: "unauthenticated" } });
+	await expect(t.mutation(api.exercises.remove, { id })).rejects.toMatchObject({
+		data: { code: "unauthenticated" },
+	});
+	expect(await alice.mutation(api.exercises.remove, { id })).toBeNull();
+	expect(
+		await alice.query(api.exercises.getHistory, { exerciseId: id }),
+	).toEqual([]);
+});
