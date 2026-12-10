@@ -36,6 +36,7 @@ export const train: typeof trainEn = {
 		noRoutines: "Nog geen routines.",
 		createRoutine: "Maak een routine",
 		pages: "Trainen-pagina's",
+		lastTrained: "laatst {date}",
 	},
 	history: {
 		title: "Geschiedenis",

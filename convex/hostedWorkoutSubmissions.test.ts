@@ -430,3 +430,25 @@ it("gives claimed scores a new session when the joined one was deleted", async (
 	expect(state.session?.status).toBe("completed");
 	expect(state.participants.map((row) => row.sessionId)).toEqual([sessionId]);
 });
+
+it("lets only the host remove a leaderboard score", async () => {
+	const { t, host, token } = await openWorkout();
+	const id = await t.mutation(api.hostedWorkoutSubmissions.submitGuest, {
+		token,
+		guestName: "Sam",
+		guestKey: SAM_KEY,
+		...score(80),
+	});
+	await expect(
+		t.mutation(api.hostedWorkoutSubmissions.remove, { id }),
+	).rejects.toMatchObject({ data: { code: "unauthenticated" } });
+	await expect(
+		t
+			.withIdentity({ subject: "alice" })
+			.mutation(api.hostedWorkoutSubmissions.remove, { id }),
+	).rejects.toMatchObject({ data: { code: "notFound" } });
+	expect(
+		await host.mutation(api.hostedWorkoutSubmissions.remove, { id }),
+	).toBeNull();
+	expect(await board(t, token)).toEqual([]);
+});

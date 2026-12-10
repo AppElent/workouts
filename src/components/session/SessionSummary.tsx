@@ -27,9 +27,6 @@ import { fmt, useI18n } from "#/lib/i18n";
 import { formatMediumDate, formatTime } from "#/lib/i18n/format";
 import { setCount } from "#/lib/load";
 
-/** The web summary is English-only; the phone takes these from its catalog. */
-const DURATION_UNITS = { hour: "h", minute: "min", second: "s" };
-
 interface Props {
 	session: Doc<"workoutSessions">;
 	sets: Doc<"sets">[];
@@ -133,7 +130,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 					{durationMs !== null && (
 						<span className="flex items-center gap-1">
 							<Clock size={11} />
-							{formatDuration(durationMs / 1000, DURATION_UNITS)}
+							{formatDuration(durationMs / 1000, messages.common.duration)}
 						</span>
 					)}
 				</div>
@@ -199,7 +196,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 			</div>
 
 			{wodResults.length > 0 && (
-				<div className="mt-4 flex flex-col gap-2">
+				<div className="mt-4 mb-8 flex flex-col gap-2">
 					<h3 className="text-sm font-semibold text-text">{copy.wods}</h3>
 					{wodResults.map((r) => {
 						const wod = wodMap.get(r.wodId as string);
@@ -213,7 +210,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 								<span className="text-sm text-accent-ink tabular-nums">
 									{formatScore(wod.type, r)}{" "}
 									<span className="text-micro uppercase text-text-muted">
-										{r.rxScaled}
+										{messages.wods.rxScaled[r.rxScaled]}
 									</span>
 								</span>
 							</div>

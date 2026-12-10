@@ -1,4 +1,3 @@
-import { formatClock } from "@foundry/core";
 /** A repeating set group in the session: rounds, or as many as possible on a clock. */
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
@@ -12,7 +11,7 @@ import {
 	useTokens,
 } from "../../../theme";
 import { AppText } from "../../../ui/text";
-import { formatScore, formatSetShort } from "../session-format";
+import { formatRest, formatScore, formatSetShort } from "../session-format";
 import {
 	amrapScore,
 	type GroupRound,
@@ -113,7 +112,7 @@ export function SessionGroupBlock({ group }: { group: SetGroup }) {
 				? fmt(copy.subRounds, {
 						current: current + 1,
 						total: group.rounds.length,
-						rest: formatClock(group.restSeconds),
+						rest: formatRest(group.restSeconds, t.common.duration),
 					})
 				: fmt(copy.subRoundsNoRest, {
 						current: current + 1,

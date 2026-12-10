@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
+import * as ReactNative from "react-native";
 import { LocaleProvider } from "../i18n";
 import {
 	PREFERENCE_KEYS,
@@ -68,5 +69,29 @@ describe("MonthCalendar", () => {
 		expect(screen.getByLabelText("Vorige maand")).toBeTruthy();
 		expect(screen.getByLabelText("Volgende maand")).toBeTruthy();
 		expect(screen.getByText(/januari 2026/i)).toBeTruthy();
+	});
+
+	it("keeps weekdays and day numbers on one line at the largest text size (APP-1349)", async () => {
+		jest
+			.spyOn(ReactNative, "useWindowDimensions")
+			.mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 3 });
+		await render(
+			<MonthCalendar
+				selectedDate="2026-01-15"
+				today="2026-01-15"
+				onSelect={jest.fn()}
+			/>,
+		);
+		const weekday = screen.getByText("Wed");
+		const dayNumber = screen.getByText("15");
+		for (const text of [weekday, dayNumber]) {
+			expect(text.props.numberOfLines).toBe(1);
+			expect(text.props.maxFontSizeMultiplier).toBe(1.5);
+		}
+		// The month title and Today action sit outside the grid and keep scaling.
+		expect(screen.getByText("January 2026").props.maxFontSizeMultiplier).toBe(
+			undefined,
+		);
+		jest.restoreAllMocks();
 	});
 });

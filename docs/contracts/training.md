@@ -67,7 +67,8 @@ references. Studies: [training](../../designs/app/training_final.html),
   holds changes made here, a failed log, or a log still being sent, and a warm-up
   and a working set never fill each other.
 - A session finished elsewhere says it ended, even when the device's plan is
-  already gone.
+  already gone; its title (in the page at large text) keeps the name, the
+  duration and the working sets logged.
 - Keep set edit/delete, repeat (prepares a draft), set types, previous performance,
   equipment increments, plates, rest timer, elapsed time, resume, and hosted score
   routes (hidden while Hosted Workouts are parked). Clearing a saved RPE leaves

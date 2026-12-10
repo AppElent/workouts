@@ -1,4 +1,10 @@
-import { convertLoad, type LoadUnit, roundLoad } from "@foundry/core";
+import {
+	convertLoad,
+	type DurationUnits,
+	formatDuration,
+	type LoadUnit,
+	roundLoad,
+} from "@foundry/core";
 import { fmt, plural } from "../../i18n";
 import {
 	type ExerciseFacts,
@@ -17,6 +23,24 @@ export const LOADED_FORMAT: SetFormat = { bodyweight: false, timed: false };
 /** "45 s" for a hold of 45 seconds. */
 export function formatSeconds(seconds: number, locale: string) {
 	return `${formatNumber(seconds, locale, 0)} s`;
+}
+/**
+ * A rest duration with units ("1 min 30 s"), never a clock. Only live rest
+ * timers count down as a clock.
+ */
+export function formatRest(seconds: number, units: DurationUnits) {
+	return formatDuration(seconds, units, "second");
+}
+/**
+ * The gap between two session durations: whole minutes from 60 s ("2 min"),
+ * matching the minute-rounded duration tile, and seconds below that ("40 s").
+ */
+export function formatDurationGap(seconds: number, units: DurationUnits) {
+	return formatDuration(
+		Math.abs(seconds),
+		units,
+		Math.abs(seconds) >= 60 ? "minute" : "second",
+	);
 }
 function countOf(row: Pick<PlanSet, "reps">, kind: SetFormat, locale: string) {
 	return kind.timed ? formatSeconds(row.reps, locale) : String(row.reps);

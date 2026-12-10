@@ -34,6 +34,7 @@ import { usePreviousSession } from "./data/previous-session";
 import { useSessionActions } from "./data/session-actions";
 import { useSessionWorkspace } from "./data/session-workspace";
 import { useStrengthSessions } from "./data/strength-session-context";
+import { formatRest } from "./session-format";
 import {
 	allRows,
 	closeOpenClocks,
@@ -69,7 +70,8 @@ function SessionTitle({
 	startTime: number;
 	/** An ended session shows how long it ran; its clock stops (APP-624). */
 	endTime?: number;
-	logged: number;
+	/** Working sets logged; undefined while an ended session's sets load. */
+	logged: number | undefined;
 	online: boolean;
 	/** In the body at large text there is room to wrap; the header has none. */
 	wrap?: boolean;
@@ -88,6 +90,7 @@ function SessionTitle({
 		0,
 		Math.floor(((endTime ?? now) - startTime) / 1000),
 	);
+	const time = formatClock(elapsed);
 	const { width } = useWindowDimensions();
 	return (
 		<View
@@ -109,11 +112,11 @@ function SessionTitle({
 			>
 				{!online
 					? copy.noConnection
-					: logged === 0
-						? fmt(copy.headerNothing, { time: formatClock(elapsed) })
-						: fmt(plural(locale, logged, copy.headerProgress), {
-								time: formatClock(elapsed),
-							})}
+					: logged === undefined
+						? time
+						: logged === 0
+							? fmt(copy.headerNothing, { time })
+							: fmt(plural(locale, logged, copy.headerProgress), { time })}
 			</AppText>
 		</View>
 	);
@@ -256,9 +259,15 @@ export function StrengthSessionScreen() {
 	}, [router]);
 	const wods = workspace.wods?.length ?? 0;
 	const logged = plan ? loggedCount(plan) : 0;
-	// The header, the Finish prompt and the recap count what the progress strip
+	// An active header, the Finish prompt and the recap count what the progress strip
 	// counts: working sets (APP-619, APP-624).
 	const worked = plan ? workedCount(plan) : 0;
+	// Ending a session clears the device's plan, so an ended one counts the
+	// server's sets (APP-1453).
+	const ended = Boolean(session && own && !workspace.active);
+	const headerCount = ended
+		? workspace.sets?.filter((set) => set.setType !== "warmup").length
+		: worked;
 	const open = plan ? openCount(plan) : 0;
 	const name = session?.name ?? strength.freeSession;
 	async function finish() {
@@ -330,11 +339,11 @@ export function StrengthSessionScreen() {
 					name={name}
 					startTime={startTime}
 					endTime={endTime}
-					logged={worked}
+					logged={headerCount}
 					online={online}
 				/>
 			),
-		[large, worked, name, online, recapOpen, startTime, endTime],
+		[large, headerCount, name, online, recapOpen, startTime, endTime],
 	);
 	const menuGroups = [
 		{
@@ -343,10 +352,12 @@ export function StrengthSessionScreen() {
 			],
 		},
 		{
-			title: fmt(copy.defaultRest, { time: formatClock(restDefault) }),
+			title: fmt(copy.defaultRest, {
+				time: formatRest(restDefault, t.common.duration),
+			}),
 			options: REST_OPTIONS.map((seconds) => ({
 				id: `rest:${seconds}`,
-				label: formatClock(seconds),
+				label: formatRest(seconds, t.common.duration),
 				selected: seconds === restDefault,
 			})),
 		},
@@ -493,7 +504,9 @@ export function StrengthSessionScreen() {
 							{copy.addExercise}
 						</Stack.Toolbar.MenuAction>
 						<Stack.Toolbar.Menu
-							title={fmt(copy.defaultRest, { time: formatClock(restDefault) })}
+							title={fmt(copy.defaultRest, {
+								time: formatRest(restDefault, t.common.duration),
+							})}
 							icon="timer"
 						>
 							{REST_OPTIONS.map((seconds) => (
@@ -502,7 +515,7 @@ export function StrengthSessionScreen() {
 									isOn={seconds === restDefault}
 									onPress={() => actions.setRestDefault(seconds)}
 								>
-									{formatClock(seconds)}
+									{formatRest(seconds, t.common.duration)}
 								</Stack.Toolbar.MenuAction>
 							))}
 						</Stack.Toolbar.Menu>
@@ -526,12 +539,31 @@ export function StrengthSessionScreen() {
 				</Stack.Toolbar>
 			) : null}
 			<View style={[styles.screen, { backgroundColor: colors.bg }]}>
-				{session && own && !workspace.active ? (
+				{ended ? (
 					// Before the plan check: finishing elsewhere also clears the
 					// device's plan, which would otherwise read as "checking" forever.
-					<View style={[styles.message, { paddingTop: insets.top + 64 }]}>
+					// It scrolls: a long name at the largest text can outgrow the screen.
+					<ScrollView
+						testID="session-ended"
+						alwaysBounceVertical={false}
+						contentContainerStyle={[
+							styles.message,
+							styles.ended,
+							{ paddingTop: insets.top + 64 },
+						]}
+					>
+						{large && startTime !== undefined ? (
+							<SessionTitle
+								name={name}
+								startTime={startTime}
+								endTime={endTime}
+								logged={headerCount}
+								online={online}
+								wrap
+							/>
+						) : null}
 						<AppText>{strength.ended}</AppText>
-					</View>
+					</ScrollView>
 				) : !sessionId || !session || !own || !plan ? (
 					<View style={[styles.message, { paddingTop: insets.top + 64 }]}>
 						<AppText>
@@ -677,6 +709,7 @@ const styles = StyleSheet.create({
 	screen: { flex: 1 },
 	title: { minWidth: 0 },
 	message: { padding: spacing.md },
+	ended: { gap: 10 },
 	content: { paddingHorizontal: spacing.md, gap: 10 },
 	androidHeaderButton: {
 		minWidth: 44,

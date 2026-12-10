@@ -7,13 +7,14 @@ import {
 	convertLoad,
 	exerciseMeasure,
 	getWeightStep,
+	goalBounds,
 	type IsoDate,
 	isoDateAt,
 	isRealIsoDate,
 	isTimedExercise,
 	type LoadUnit,
-	shiftIsoDate,
 	totalNutrients,
+	weekStartMonday,
 	workingVolume,
 } from "@foundry/core";
 import { v } from "convex/values";
@@ -55,12 +56,6 @@ export function watchDay(
 /** The instant a local calendar day starts. */
 function dayStart(date: IsoDate, offset: number) {
 	return Date.parse(`${date}T00:00:00Z`) - offset * 60_000;
-}
-
-/** The Monday of the week `date` is in. */
-function weekStart(date: IsoDate): IsoDate {
-	const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-	return shiftIsoDate(date, -((weekday + 6) % 7));
 }
 
 async function exerciseInfo(ctx: QueryCtx, userId: string, id: string) {
@@ -115,18 +110,22 @@ export const home = internalQuery({
 			day.date,
 		);
 		const goalOf = (nutrient: "energy" | "protein") => {
-			const goal = goals.find((each) => each.nutrient === nutrient);
-			if (!goal) return null;
-			const eaten = Math.round(totals[nutrient].amount);
+			const { min, max } = goalBounds(goals, [nutrient])[0] ?? {};
+			// As the phone's diary: what is left counts toward the maximum of a range.
+			const goal = max ?? min;
+			if (goal === undefined) return null;
+			const { amount, qualified, incomplete } = totals[nutrient];
 			return {
-				goal: goal.target,
-				direction: goal.direction,
-				eaten,
-				left: Math.round(goal.target - eaten),
+				goal,
+				direction: max === undefined ? ("min" as const) : ("max" as const),
+				eaten: Math.round(amount),
+				left: Math.round(goal - amount),
+				approximate: qualified,
+				incomplete,
 			};
 		};
 
-		const from = weekStart(day.date);
+		const from = weekStartMonday(day.date);
 		const start = dayStart(from, day.offset);
 		const end = dayStart(day.date, day.offset) + DAY_MS;
 		const sessions = await ctx.db
@@ -176,6 +175,7 @@ export const home = internalQuery({
 			endurance("cycling"),
 		]);
 
+		const todayStart = dayStart(day.date, day.offset);
 		return {
 			ok: true as const,
 			data: {
@@ -197,10 +197,10 @@ export const home = internalQuery({
 					rides: rides.count,
 					rideMeters: rides.meters,
 				},
-				nextRoutine: await nextRoutine(
+				nextRoutine: await nextRoutine(ctx, userId, todayStart),
+				doneRoutine: await doneRoutine(
 					ctx,
-					userId,
-					dayStart(day.date, day.offset),
+					sessions.filter((each) => each.startTime >= todayStart),
 				),
 			},
 		};
@@ -218,6 +218,30 @@ async function nextRoutine(ctx: QueryCtx, userId: string, todayStart: number) {
 		...next,
 		doneToday: next.lastDoneAt !== null && next.lastDoneAt >= todayStart,
 	};
+}
+
+/** The routine done last among today's finished sessions, with its length. */
+async function doneRoutine(
+	ctx: QueryCtx,
+	today: readonly Doc<"workoutSessions">[],
+) {
+	const newest = [...today].sort((a, b) => b.startTime - a.startTime);
+	for (const session of newest) {
+		const routine = session.routineId && (await ctx.db.get(session.routineId));
+		if (!routine) continue;
+		return {
+			id: routine._id,
+			name: routine.name,
+			minutes:
+				session.endTime === undefined
+					? null
+					: Math.max(
+							0,
+							Math.floor((session.endTime - session.startTime) / 60_000),
+						),
+		};
+	}
+	return null;
 }
 
 async function routinesWithLastDone(ctx: QueryCtx, userId: string) {

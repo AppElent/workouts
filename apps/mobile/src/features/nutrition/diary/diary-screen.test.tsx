@@ -10,7 +10,12 @@
 import { shiftIsoDate as diaryShift, shiftIsoDate } from "@foundry/core";
 import { useMutation, useQuery, useQuery_experimental } from "convex/react";
 import { getFunctionName } from "convex/server";
-import { fireEvent, screen, waitFor } from "expo-router/testing-library";
+import {
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from "expo-router/testing-library";
 import * as ReactNative from "react-native";
 import {
 	formatLongDate as diaryDateLabel,
@@ -554,11 +559,45 @@ describe("the nutrition day", () => {
 
 		expect(await screen.findByText("Apple")).toBeTruthy();
 		expect(screen.getByText("Piece × 1")).toBeTruthy();
-		expect(screen.getByText("Approximate")).toBeTruthy();
-		expect(screen.queryByText("1,924 kcal left")).toBeNull();
+		// The estimated total keeps what is left, marked "~" (APP-1341).
+		expect(screen.getByText("~ 1,924 kcal left")).toBeTruthy();
+		expect(screen.queryByText("Approximate")).toBeNull();
 		await fireEvent.press(screen.getByText("All goals"));
 		expect((await screen.findAllByText(/~ 0 g/)).length).toBeGreaterThan(0);
 		expect(screen.getByText(/≥ 0 g/)).toBeTruthy();
+	});
+
+	it("shows the met label on the ring when an estimated total meets a minimum", async () => {
+		mockUseQuery.mockImplementation((reference, _args?) => {
+			if (getFunctionName(reference) === "nutritionGoals:forDate") {
+				return {
+					goals: [{ nutrient: "energy", direction: "min", target: 2000 }],
+					basis: "reference",
+					effectiveFrom: null,
+				};
+			}
+			return {
+				entries: [],
+				totals: {
+					energy: {
+						amount: 2100,
+						entryCount: 1,
+						valueCount: 1,
+						traceCount: 0,
+						absentCount: 0,
+						incomplete: false,
+						qualified: true,
+					},
+				},
+			};
+		});
+		await renderApp();
+
+		// APP-1350: the status label stays, no "Approximate".
+		expect((await screen.findAllByText("Minimum met")).length).toBeGreaterThan(
+			0,
+		);
+		expect(screen.queryByText("Approximate")).toBeNull();
 	});
 
 	it("marks no day as trained without a completed Activity", async () => {
@@ -633,5 +672,29 @@ describe("the nutrition day", () => {
 		expect(
 			screen.getByLabelText("Energy: 76 of 2,000 kcal, 1,924 kcal left"),
 		).toBeTruthy();
+	});
+});
+
+describe("the week strip at the largest text size (APP-1342)", () => {
+	it("keeps each day's weekday and date on one line, at a capped scale", async () => {
+		jest
+			.spyOn(ReactNative, "useWindowDimensions")
+			.mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 3 });
+		await renderApp();
+		await screen.findByText("Today");
+
+		const today = new Date();
+		// The label can go on with markers (", trained"), so match its start.
+		const day = screen.getByLabelText(
+			new RegExp(`^${diaryDateLabel(todayIsoDate(), "en")}`),
+		);
+		const weekday = within(day).getByText(
+			today.toLocaleDateString("en", { weekday: "short" }).slice(0, 2),
+		);
+		const date = within(day).getByText(String(today.getDate()));
+		for (const text of [weekday, date]) {
+			expect(text.props.numberOfLines).toBe(1);
+			expect(text.props.maxFontSizeMultiplier).toBe(1.5);
+		}
 	});
 });

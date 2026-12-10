@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MESSAGES } from "#/lib/i18n";
 import {
 	formatDuration,
+	formatLastDay,
 	formatVolume,
 	monthKey,
 	sessionMeta,
@@ -42,5 +43,19 @@ describe("session summaries", () => {
 	it("keys months in local time", () => {
 		expect(monthKey(at)).toBe(monthKey(new Date(2026, 11, 31).getTime()));
 		expect(monthKey(at)).not.toBe(monthKey(new Date(2026, 10, 30).getTime()));
+	});
+});
+
+describe("formatLastDay", () => {
+	it("leaves out the year within the current year", () => {
+		const now = new Date(2026, 11, 9).getTime();
+		expect(formatLastDay("nl", at, now)).toBe("ma 7 dec");
+		expect(formatLastDay("en", at, now)).toBe("Mon, Dec 7");
+	});
+
+	it("adds the year for an earlier year", () => {
+		const now = new Date(2027, 0, 2).getTime();
+		expect(formatLastDay("nl", at, now)).toBe("ma 7 dec 2026");
+		expect(formatLastDay("en", at, now)).toBe("Mon, Dec 7, 2026");
 	});
 });

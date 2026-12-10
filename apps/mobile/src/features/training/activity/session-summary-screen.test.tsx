@@ -96,6 +96,22 @@ it("compares and totals kg and lbs sets in one unit", async () => {
 	expect(screen.getByText("946 kg")).toBeTruthy();
 });
 
+describe.each([
+	{ locale: "en", volume: "4,800 kg" },
+	{ locale: "nl", volume: "4.800 kg" },
+])("the volume tile in $locale", ({ locale, volume }) => {
+	beforeEach(() => writeLocal(PREFERENCE_KEYS.locale, locale));
+
+	it("groups the thousands", async () => {
+		// 100 kg × 8, six sets
+		mockSets.mockReturnValue(
+			[1, 2, 3, 4, 5, 6].map((n) => ({ ...set(`s${n}`, n), weight: 100 })),
+		);
+		await renderScreen(<SessionSummaryScreen />);
+		expect(screen.getByText(volume)).toBeTruthy();
+	});
+});
+
 it("shows the winning set in its own unit", async () => {
 	mockSets.mockReturnValue([
 		set("a", 1),

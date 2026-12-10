@@ -2,6 +2,7 @@ import { bestScore, validateWodScore } from "@foundry/core";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
+import { wodResultDocument } from "./lib/documents";
 import { appError, checked } from "./lib/errors";
 import { withCreateReceipt } from "./lib/operationReceipt";
 import { rxScaled, wodScoreFields } from "./lib/validators";
@@ -16,6 +17,7 @@ export const log = mutation({
 		rxScaled,
 		...wodScoreFields,
 	},
+	returns: v.id("wodResults"),
 	handler: async (
 		ctx,
 		{ operationId, wodId, sessionId, date, rxScaled, ...input },
@@ -49,6 +51,7 @@ export const log = mutation({
 
 export const listForWod = query({
 	args: { wodId: v.id("wods") },
+	returns: v.array(wodResultDocument),
 	handler: async (ctx, { wodId }) => {
 		const userId = await requireUserId(ctx);
 		const results = await ctx.db
@@ -63,6 +66,7 @@ export const listForWod = query({
 
 export const listForSession = query({
 	args: { sessionId: v.id("workoutSessions") },
+	returns: v.array(wodResultDocument),
 	handler: async (ctx, { sessionId }) => {
 		const userId = await requireUserId(ctx);
 		const results = await ctx.db
@@ -75,6 +79,7 @@ export const listForSession = query({
 
 export const getBest = query({
 	args: { wodId: v.id("wods") },
+	returns: v.union(wodResultDocument, v.null()),
 	handler: async (ctx, { wodId }) => {
 		const userId = await requireUserId(ctx);
 		const wod = await ctx.db.get(wodId);
@@ -91,6 +96,7 @@ export const getBest = query({
 
 export const remove = mutation({
 	args: { id: v.id("wodResults") },
+	returns: v.null(),
 	handler: async (ctx, { id }) => {
 		await requireOwned(ctx, await requireUserId(ctx), id);
 		await ctx.db.delete(id);
