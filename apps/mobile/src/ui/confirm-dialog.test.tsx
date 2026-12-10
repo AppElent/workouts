@@ -1,7 +1,7 @@
-import { act, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { Alert, Pressable, Text } from "react-native";
-import { LocaleProvider } from "../i18n";
+import { type Locale, LocaleProvider, useI18n } from "../i18n";
 import { pressPending } from "../test-support/press-pending";
 import { renderThemed } from "../test-support/render-themed";
 import { ConfirmProvider, useConfirm } from "./confirm-dialog";
@@ -10,7 +10,13 @@ import { ConfirmProvider, useConfirm } from "./confirm-dialog";
 const render = async (ui: ReactElement) =>
 	await renderThemed(ui, { wrapper: LocaleProvider });
 
-function Prompt({ answered }: { answered: (value: boolean) => void }) {
+function Prompt({
+	answered,
+	cancelLabel = "Keep set",
+}: {
+	answered: (value: boolean) => void;
+	cancelLabel?: string | null;
+}) {
 	const confirm = useConfirm();
 	return (
 		<Pressable
@@ -19,7 +25,7 @@ function Prompt({ answered }: { answered: (value: boolean) => void }) {
 					await confirm({
 						title: "Delete this set?",
 						confirmLabel: "Delete set",
-						cancelLabel: "Keep set",
+						cancelLabel: cancelLabel ?? undefined,
 						destructive: true,
 					}),
 				)
@@ -28,6 +34,11 @@ function Prompt({ answered }: { answered: (value: boolean) => void }) {
 			<Text>Ask</Text>
 		</Pressable>
 	);
+}
+
+function SwitchLocale({ to }: { to: Locale }) {
+	const { setLocale } = useI18n();
+	return <Pressable testID={`to-${to}`} onPress={() => setLocale(to)} />;
 }
 
 afterEach(() => jest.restoreAllMocks());
@@ -89,4 +100,48 @@ it("settles pending callers when the signed-in shell unmounts", async () => {
 	await app.unmount();
 	await asking;
 	expect(answered).toHaveBeenCalledWith(false);
+});
+
+it("labels the default cancel button in the app's language, also after a switch (APP-1451)", async () => {
+	const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+	await render(
+		<>
+			<SwitchLocale to="nl" />
+			<SwitchLocale to="en" />
+			<ConfirmProvider>
+				<Prompt answered={jest.fn()} cancelLabel={null} />
+			</ConfirmProvider>
+		</>,
+	);
+	const askAndCancel = async () => {
+		const { settled } = await pressPending(screen.getByText("Ask"));
+		const cancel = alert.mock.lastCall?.[2]?.[0];
+		await act(async () => cancel?.onPress?.());
+		await settled;
+		return cancel?.text;
+	};
+
+	expect(await askAndCancel()).toBe("Keep");
+	await fireEvent.press(screen.getByTestId("to-nl"));
+	expect(await askAndCancel()).toBe("Behouden");
+	await fireEvent.press(screen.getByTestId("to-en"));
+	expect(await askAndCancel()).toBe("Keep");
+});
+
+it("keeps a caller's own cancel label in Dutch", async () => {
+	const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+	await render(
+		<>
+			<SwitchLocale to="nl" />
+			<ConfirmProvider>
+				<Prompt answered={jest.fn()} cancelLabel="Set houden" />
+			</ConfirmProvider>
+		</>,
+	);
+	await fireEvent.press(screen.getByTestId("to-nl"));
+	const { settled } = await pressPending(screen.getByText("Ask"));
+	const cancel = alert.mock.lastCall?.[2]?.[0];
+	expect(cancel?.text).toBe("Set houden");
+	await act(async () => cancel?.onPress?.());
+	await settled;
 });

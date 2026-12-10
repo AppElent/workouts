@@ -37,7 +37,10 @@ export function ActiveSessionBar() {
 	return (
 		<View style={styles.wrap} pointerEvents="box-none">
 			<Pressable
-				onPress={() => router.push("/session")}
+				// With its id the screen still knows the session once it ends elsewhere.
+				onPress={() =>
+					router.push({ pathname: "/session", params: { id: active._id } })
+				}
 				style={({ pressed }) => [
 					styles.bar,
 					pressed && { opacity: opacity.pressed },
