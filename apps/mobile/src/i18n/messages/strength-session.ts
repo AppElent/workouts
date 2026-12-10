@@ -271,8 +271,8 @@ export const strengthSessionEn = {
 		levelsTitleRatio: "Level · 1RM × bodyweight",
 		levelsHint: "Tap for a starting weight",
 		levelsNoWeight: "Log your bodyweight under Progress to see kilograms.",
-		levelWhere: "This set ≈ {value} kg: {level}, {next} kg to {nextLevel}.",
-		levelWhereTop: "This set ≈ {value} kg: {level}.",
+		levelWhere: "This set: {level}, {next} kg to {nextLevel}.",
+		levelWhereTop: "This set: {level}.",
 		levelGuide: "A rough guide from common strength standards.",
 		levels: {
 			beginner: "Beginner",
@@ -821,9 +821,8 @@ export const strengthSessionNl: typeof strengthSessionEn = {
 		levelsTitleRatio: "Niveau · 1RM × lichaamsgewicht",
 		levelsHint: "Tik voor een startgewicht",
 		levelsNoWeight: "Log je gewicht onder Voortgang om kilo's te zien.",
-		levelWhere:
-			"Deze set ≈ {value} kg: {level}, nog {next} kg tot {nextLevel}.",
-		levelWhereTop: "Deze set ≈ {value} kg: {level}.",
+		levelWhere: "Deze set: {level}, nog {next} kg tot {nextLevel}.",
+		levelWhereTop: "Deze set: {level}.",
 		levelGuide: "Een grove richtlijn uit gangbare krachtstandaarden.",
 		levels: {
 			beginner: "Beginner",

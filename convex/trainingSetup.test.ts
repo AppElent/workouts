@@ -248,8 +248,8 @@ describe("planned sets for an exercise", () => {
 		await alice.mutation(api.workoutSessions.planExercise, plan);
 		const result = await alice.mutation(api.workoutSessions.planExercise, plan);
 		expect(result.plannedSets).toEqual([
-			{ reps: 5, weight: 60, unit: "kg" },
-			{ reps: 5, weight: 80, unit: "kg" },
+			{ reps: 5, weight: 60, unit: "kg", percentOfOneRepMax: null },
+			{ reps: 5, weight: 80, unit: "kg", percentOfOneRepMax: null },
 		]);
 		const session = await alice.query(api.workoutSessions.getById, {
 			id: sessionId,
@@ -300,7 +300,7 @@ describe("planned sets for an exercise", () => {
 		// The percentage stays on the Planned Set, so the app can tell it from a load.
 		expect(
 			session?.exercises?.[0]?.plannedSets.map((set) => set.percentOfOneRepMax),
-		).toEqual([75, 85, undefined]);
+		).toEqual([75, 85, null]);
 	});
 
 	it("keeps the loads when the same plan is repeated after a newer 1RM", async () => {

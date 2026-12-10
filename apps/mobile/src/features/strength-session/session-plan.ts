@@ -46,8 +46,11 @@ interface PlanTarget {
 	kg: number;
 	reps: number;
 	percent: number | null;
-	/** Planned as a share of the 1RM, so a suggestion never replaces it. */
-	byPercent?: true;
+	/**
+	 * Known to be planned as a load, so a suggestion may replace it. Absent for a
+	 * share of the 1RM, and for a plan made before the two were told apart.
+	 */
+	byLoad?: true;
 	/** Set by an accepted suggestion: the server's Planned Set doesn't know these reps. */
 	accepted?: true;
 }
@@ -481,7 +484,7 @@ function plannedRow(
 	const reference = referenceFor(plan, facts, exerciseId);
 	const guess =
 		reference && kg > 0 ? Math.round((kg / reference.value) * 100) : null;
-	const byPercent = planned.percentOfOneRepMax !== undefined;
+	const byLoad = planned.percentOfOneRepMax === null;
 	const percent =
 		planned.percentOfOneRepMax ??
 		(guess !== null &&
@@ -503,7 +506,7 @@ function plannedRow(
 			kg,
 			reps: planned.reps,
 			percent,
-			...(byPercent ? { byPercent } : {}),
+			...(byLoad ? { byLoad } : {}),
 		},
 		...(kg > 0 || facts.bodyweight ? {} : { blank: true }),
 	};
@@ -904,11 +907,12 @@ export function applyPercent(
 /**
  * A next-load suggestion for one open Planned Set (APP-1223): the target the
  * suggestion sets for its position among the exercise's working sets, and how
- * far that is from the plan. Only an untouched working set planned by load
- * gets one (ADR 0012): never a %1RM plan, a free or logged set, or one with
- * changes made here, including a percentage chosen here. The load is taken as
- * suggested: `suggestNextLoad` already rounds what it changes, and a hold must
- * not move. Null when the plan already matches it.
+ * far that is from the plan. Only an untouched working set known to be planned
+ * by load gets one (ADR 0012): never a %1RM plan, a free or logged set, one
+ * with changes made here, including a percentage chosen here, or one that took
+ * over an earlier round's load. The load is taken as suggested:
+ * `suggestNextLoad` already rounds what it changes, and a hold must not move.
+ * Null when the plan already matches it, or when the set could not be logged.
  */
 export interface RowSuggestion {
 	kg: number;
@@ -922,15 +926,17 @@ export function suggestionFor(
 	plan: SessionPlan,
 	row: PlanSet,
 	suggestion: NextLoadSuggestion | null | undefined,
+	facts: ExerciseFacts,
 ): RowSuggestion | null {
 	const target = row.plan;
 	if (
 		!suggestion ||
-		!target ||
-		target.byPercent ||
+		!target?.byLoad ||
 		row.done ||
 		row.free ||
 		row.edited ||
+		// Its load came from a set logged here; the plan is no longer what it shows.
+		row.carried ||
 		row.kind !== "working" ||
 		// A percentage chosen here prices the set; the suggestion leaves it alone.
 		row.percent !== target.percent ||
@@ -952,12 +958,14 @@ export function suggestionFor(
 			: suggested;
 	if (near(kg, target.kg) && next.reps === target.reps) return null;
 	const inUnit = (value: number) => shownLoad({ kg: value, unit: row.unit });
-	return {
+	const change: RowSuggestion = {
 		kg,
 		reps: next.reps,
 		load: round2(inUnit(kg) - inUnit(target.kg)),
 		count: next.reps - target.reps,
 	};
+	// Accepting replaces the plan, so it must be a set that can be logged.
+	return isValidRow(acceptSuggestion(row, change), facts) ? change : null;
 }
 /** One tap: the suggestion becomes the set's plan, as if planned that way. */
 export function acceptSuggestion(row: PlanSet, next: RowSuggestion): PlanSet {
@@ -972,7 +980,13 @@ export function acceptSuggestion(row: PlanSet, next: RowSuggestion): PlanSet {
 		blank: undefined,
 		// A load now, not the percentage the old load happened to match.
 		percent: null,
-		plan: { kg: next.kg, reps: next.reps, percent: null, accepted: true },
+		plan: {
+			kg: next.kg,
+			reps: next.reps,
+			percent: null,
+			byLoad: true,
+			accepted: true,
+		},
 	};
 }
 /** Accepts the suggestion for every open Planned Set of an exercise that takes one. */
@@ -980,10 +994,11 @@ export function acceptSuggestions(
 	plan: SessionPlan,
 	exerciseId: string,
 	suggestion: NextLoadSuggestion | null | undefined,
+	facts: ExerciseFacts,
 ): SessionPlan {
 	const next = new Map(
 		rowsOf(plan, exerciseId).flatMap((row) => {
-			const target = suggestionFor(plan, row, suggestion);
+			const target = suggestionFor(plan, row, suggestion, facts);
 			return target ? [[row.id, acceptSuggestion(row, target)] as const] : [];
 		}),
 	);

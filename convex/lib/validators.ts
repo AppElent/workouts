@@ -85,8 +85,9 @@ export const plannedSet = v.object({
 	reps: v.number(),
 	weight: v.number(),
 	unit: loadUnit,
-	// Planned as a share of the 1RM; `weight` is the load it resolved to.
-	percentOfOneRepMax: v.optional(v.number()),
+	// Planned as a share of the 1RM; `weight` is the load it resolved to. Null:
+	// planned as a load. Absent on plans from before APP-1223, which can be either.
+	percentOfOneRepMax: v.optional(v.union(v.number(), v.null())),
 });
 
 export const wodMovement = v.object({

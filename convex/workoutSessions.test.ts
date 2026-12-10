@@ -248,7 +248,9 @@ describe("return shapes", () => {
 			exercises: [
 				{
 					exerciseId: bench,
-					plannedSets: [{ reps: 5, weight: 0, unit: "kg" }],
+					plannedSets: [
+						{ reps: 5, weight: 0, unit: "kg", percentOfOneRepMax: null },
+					],
 					references: {
 						manual: expect.objectContaining({ value: 105 }),
 						measured: expect.objectContaining({ value: 100 }),

@@ -95,12 +95,17 @@ references. Studies: [training](../../designs/app/training_final.html),
   two sessions running reset 10% lower, snapped to the increment. After a miss
   the reps stay as planned, and 0 reps is always a miss. Holds add 5 s;
   bodyweight without added load adds a rep. A held load is never rounded. It only
-  ever fills Planned Sets that are open, untouched, and not planned as a
-  percentage of the 1RM, here or through MCP
-  (`plannedSets[].percentOfOneRepMax`); it never changes a logged Set or a draft.
+  ever fills Planned Sets that are open, untouched, and planned by load, never
+  as a percentage of the 1RM, here or through MCP. `plannedSets[].percentOfOneRepMax`
+  says which: a percentage, or null for a load. A plan without the field predates
+  it and can be either, so it gets no suggestion. Nor does a grouped Set that
+  took over an earlier round's load, or a target that could not be logged (over
+  the limits, or no load on a loaded exercise). It never changes a logged Set or
+  a draft.
   A Set logged from an accepted suggestion stores the reps it was planned at
-  (`sets.plannedReps`), so the next suggestion judges it against those. The Now card offers it for all those sets of the exercise, each row
-  offers it for itself, and the set editor's plan line shows it ("On plan ·
+  (`sets.plannedReps`), so the next suggestion judges it against those. The Now card
+  offers it for all those sets of the exercise, each row, grouped or not, offers
+  it for itself, and the set editor's plan line shows it ("On plan ·
   62.5 × 8 (+2.5)"). One tap makes it the plan. Train now and a session whose
   routine was deleted always suggest; a Routine can switch suggestions off
   (`routines.loadSuggestions`: absent means on, only `false` is stored, and an

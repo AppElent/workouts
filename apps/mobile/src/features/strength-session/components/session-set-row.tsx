@@ -134,6 +134,43 @@ function useRowActions(row: PlanSet) {
 		toggleRow,
 	]);
 }
+/** The next-load suggestion for one open Planned Set (APP-1223); one tap plans it. */
+function SuggestionPill({ row }: { row: PlanSet }) {
+	const { actions, plan, workspace } = useSessionScreen();
+	const { copy, locale, facts } = useRowFacts(row);
+	const colors = useTokens();
+	const styles = useThemedStyles(createStyles);
+	const suggestion = workspace.suggestionOf(row.exerciseId);
+	const suggested = suggestionFor(plan, row, suggestion, facts);
+	if (!suggested) return null;
+	const change = formatSuggestionChange(suggested, facts, locale);
+	const accept = () => {
+		const current = actions.plan();
+		const stored = findRow(current, row.id);
+		const next = stored && suggestionFor(current, stored, suggestion, facts);
+		if (stored && next)
+			actions.set(updateRow(current, row.id, acceptSuggestion(stored, next)));
+	};
+	return (
+		<Pressable
+			accessibilityRole="button"
+			accessibilityLabel={fmt(copy.rowSuggestion, { change })}
+			disabled={!workspace.writable}
+			hitSlop={4}
+			onPress={accept}
+			style={[styles.suggestion, !workspace.writable && styles.off]}
+			testID={`session-suggest-${row.id}`}
+		>
+			<AppText
+				variant="footnote"
+				numberOfLines={1}
+				style={[styles.suggestionText, { color: colors.accentInk }]}
+			>
+				{change}
+			</AppText>
+		</Pressable>
+	);
+}
 function RowShell({
 	row,
 	label,
@@ -179,6 +216,7 @@ function RowShell({
 					>
 						{children}
 					</Pressable>
+					<SuggestionPill row={row} />
 					<Pressable
 						accessibilityRole="checkbox"
 						accessibilityState={{ checked: row.done, busy: pending }}
@@ -264,36 +302,9 @@ export function SessionSetRow({
 	/** Off when nothing prices this exercise's sets. */
 	showPercent?: boolean;
 }) {
-	const { actions, openEditor, plan, toggleRow, workspace } =
-		useSessionScreen();
-	const {
-		copy,
-		locale,
-		loadText,
-		percent,
-		percentText,
-		pending,
-		oneRm,
-		facts,
-	} = useRowFacts(row);
-	// Next-load suggestion (APP-1223): one tap makes it this Planned Set's target.
-	const suggested = suggestionFor(
-		plan,
-		row,
-		workspace.suggestionOf(row.exerciseId),
-	);
-	const change = suggested
-		? formatSuggestionChange(suggested, facts, locale)
-		: "";
-	const acceptRow = () => {
-		const current = actions.plan();
-		const stored = findRow(current, row.id);
-		const next =
-			stored &&
-			suggestionFor(current, stored, workspace.suggestionOf(row.exerciseId));
-		if (stored && next)
-			actions.set(updateRow(current, row.id, acceptSuggestion(stored, next)));
-	};
+	const { openEditor, plan, toggleRow, workspace } = useSessionScreen();
+	const { copy, locale, loadText, percent, percentText, pending, oneRm } =
+		useRowFacts(row);
 	const colors = useTokens();
 	const styles = useThemedStyles(createStyles);
 	const large = useLargeText();
@@ -396,25 +407,7 @@ export function SessionSetRow({
 						</View>
 						<RowNote note={noteOf(row)} style={styles.noteIndent} />
 					</Pressable>
-					{suggested ? (
-						<Pressable
-							accessibilityRole="button"
-							accessibilityLabel={fmt(copy.rowSuggestion, { change })}
-							disabled={!workspace.writable}
-							hitSlop={4}
-							onPress={acceptRow}
-							style={[styles.suggestion, !workspace.writable && styles.off]}
-							testID={`session-suggest-${row.id}`}
-						>
-							<AppText
-								variant="footnote"
-								numberOfLines={1}
-								style={[styles.suggestionText, { color: colors.accentInk }]}
-							>
-								{change}
-							</AppText>
-						</Pressable>
-					) : null}
+					<SuggestionPill row={row} />
 					<Pressable
 						accessibilityRole="checkbox"
 						accessibilityState={{ checked: row.done, busy: pending }}

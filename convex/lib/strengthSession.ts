@@ -114,7 +114,12 @@ export async function startSession(
 		}
 		const { reps, weight, unit } = prescription;
 		for (let set = 0; set < prescription.sets; set++)
-			entry.plannedSets.push({ reps, weight, unit });
+			entry.plannedSets.push({
+				reps,
+				weight,
+				unit,
+				percentOfOneRepMax: null,
+			});
 	}
 	return ctx.db.insert("workoutSessions", {
 		userId,
@@ -274,7 +279,7 @@ export async function planSessionExercise(
 			reps,
 			weight: load,
 			unit,
-			...(percentOfOneRepMax === undefined ? {} : { percentOfOneRepMax }),
+			percentOfOneRepMax: percentOfOneRepMax ?? null,
 		};
 	});
 	await ctx.db.patch(sessionId, {
@@ -321,7 +326,12 @@ export async function lastWorkingSetsAsPlan(
 		.filter((set) => set.exerciseId === exerciseId && set.setType !== "warmup")
 		.sort((a, b) => a.setNumber - b.setNumber || a.loggedAt - b.loggedAt)
 		.slice(0, SET_LIMITS.plannedSets.max)
-		.map(({ reps, weight, unit }) => ({ reps, weight, unit }));
+		.map(({ reps, weight, unit }) => ({
+			reps,
+			weight,
+			unit,
+			percentOfOneRepMax: null,
+		}));
 }
 
 /**

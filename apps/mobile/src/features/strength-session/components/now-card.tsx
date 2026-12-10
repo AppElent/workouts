@@ -420,7 +420,9 @@ export function NowCard() {
 	const bigVariant = compact ? "valueSmall" : "valueMedium";
 	// Next-load suggestion (APP-1223): one tap fills the exercise's open Planned Sets.
 	const suggestion = workspace.suggestionOf(row.exerciseId);
-	const suggested = now.warmup ? null : suggestionFor(plan, row, suggestion);
+	const suggested = now.warmup
+		? null
+		: suggestionFor(plan, row, suggestion, facts);
 	const suggestedRow = suggested
 		? { ...row, kg: suggested.kg, reps: suggested.reps, typedLbs: undefined }
 		: null;
@@ -517,7 +519,12 @@ export function NowCard() {
 					disabled={locked}
 					onPress={() =>
 						actions.set(
-							acceptSuggestions(actions.plan(), row.exerciseId, suggestion),
+							acceptSuggestions(
+								actions.plan(),
+								row.exerciseId,
+								suggestion,
+								facts,
+							),
 						)
 					}
 					style={[styles.suggestion, locked && styles.off]}

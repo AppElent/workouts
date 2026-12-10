@@ -82,8 +82,8 @@ const session = {
 		{
 			exerciseId,
 			plannedSets: [
-				{ weight: 60, reps: 8, unit: "kg" },
-				{ weight: 60, reps: 8, unit: "kg" },
+				{ weight: 60, reps: 8, unit: "kg", percentOfOneRepMax: null },
+				{ weight: 60, reps: 8, unit: "kg", percentOfOneRepMax: null },
 			],
 			references: {
 				measured: { value: 100, unit: "kg", date: 1, source: "actual" },
@@ -102,6 +102,7 @@ let receipt: { setId: string; status: "saved" | "removed" } | null | undefined =
 	null;
 let online = true;
 let suggestionHistory: unknown = { enabled: true, sessions: [] };
+let bodyMetrics: unknown = null;
 const add = jest.fn();
 const update = jest.fn();
 const removeSet = jest.fn();
@@ -139,6 +140,7 @@ beforeEach(() => {
 	receipt = null;
 	online = true;
 	suggestionHistory = { enabled: true, sessions: [] };
+	bodyMetrics = null;
 	add.mockReset();
 	update.mockReset();
 	removeSet.mockReset();
@@ -172,6 +174,7 @@ beforeEach(() => {
 		if (name === "workoutSessions:getActive")
 			return currentSession?.status === "active" ? currentSession : null;
 		if (name === "sets:getLogResult") return receipt;
+		if (name === "bodyMetrics:list") return bodyMetrics;
 		return null;
 	});
 	jest.mocked(useMutation).mockImplementation((reference) => {
@@ -1594,6 +1597,52 @@ describe("next-load suggestions (APP-1223)", () => {
 		).toHaveLength(1);
 	});
 
+	it("offers and accepts it on the rows of a grouped exercise", async () => {
+		suggestionHistory = lastTime([8, 8]);
+		const second = "shipped:exercise:barbell-bench-press";
+		const plannedSets = [1, 2].map(() => ({
+			weight: 60,
+			reps: 8,
+			unit: "kg" as const,
+			percentOfOneRepMax: null,
+		}));
+		const exercises = [
+			{ exerciseId, plannedSets },
+			{ exerciseId: second, plannedSets },
+		];
+		currentSession = { ...currentSession, exercises } as never;
+		const grouped = groupWith(
+			seedPlan(exercises, [], () => ({
+				exercise: { equipment: "barbell" },
+				bodyweight: false,
+				timed: false,
+				stepKg: 2.5,
+				measured: null,
+				estimated: null,
+				savedManual: null,
+				measuredDate: null,
+				last: null,
+			})),
+			exerciseId,
+			second,
+		);
+		workspaceStore.setPlan(planKey(), grouped.plan);
+		await mount();
+		const squats = () =>
+			(
+				workspaceStore.plan(planKey())?.groups[grouped.groupId as string]
+					?.rounds ?? []
+			)
+				.flatMap((round) => round.items)
+				.filter((row) => row.exerciseId === exerciseId);
+		const [first] = squats() as [PlanSet];
+		const pill = await screen.findByTestId(`session-suggest-${first.id}`);
+		expect(pill).toHaveTextContent("+2.5");
+		await fireEvent.press(pill);
+		expect(squats().map((row) => row.kg)).toEqual([62.5, 60]);
+		expect(screen.queryByTestId(`session-suggest-${first.id}`)).toBeNull();
+	});
+
 	it("holds after a miss, so nothing changes", async () => {
 		suggestionHistory = lastTime([8, 6]);
 		await mount();
@@ -1685,6 +1734,22 @@ describe("the set editor's 1RM and explanation (APP-1223)", () => {
 		expect(screen.getByText("Nieuw record als je dit haalt")).toBeTruthy();
 		expect(screen.queryAllByText(/geschat/)).toHaveLength(1);
 		expect(screen.queryByText(/82/)).toBeNull();
+	});
+
+	it("doesn't repeat the set's 1RM in the strength level line", async () => {
+		writeLocal(PREFERENCE_KEYS.setEditorMode, "advanced");
+		bodyMetrics = [{ date: 1, weight: 80, unit: "kg" }];
+		currentSession = {
+			...currentSession,
+			exercises: [{ ...session.exercises[0], references: undefined }],
+		} as never;
+		await mount();
+		await fireEvent.press((await screen.findAllByLabelText(/set 1, /))[0]);
+		expect(
+			await screen.findByTestId("session-editor-one-rm"),
+		).toHaveTextContent("≈ 76 kg est. 1RM · this set");
+		expect(screen.getByText(/^This set: \w+, \d+ kg to \w+\.$/)).toBeTruthy();
+		expect(screen.queryAllByText(/76/)).toHaveLength(1);
 	});
 
 	it("falls back to history's estimate, labelled as such, when the set has none", async () => {

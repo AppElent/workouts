@@ -549,11 +549,9 @@ export function SetEditorScreen() {
 	const levelLine = where
 		? where.toNextKg === null
 			? fmt(text.levelWhereTop, {
-					value: Math.round(estimate?.value ?? 0),
 					level: levelName(where.index),
 				})
 			: fmt(text.levelWhere, {
-					value: Math.round(estimate?.value ?? 0),
 					level: levelName(where.index),
 					next: where.toNextKg,
 					nextLevel: levelName(where.index + 1),
@@ -590,7 +588,12 @@ export function SetEditorScreen() {
 	// Next-load suggestion (APP-1223), merged into the plan line; one tap takes it.
 	const suggested =
 		!logged && stored
-			? suggestionFor(plan, stored, workspace.suggestionOf(stored.exerciseId))
+			? suggestionFor(
+					plan,
+					stored,
+					workspace.suggestionOf(stored.exerciseId),
+					facts,
+				)
 			: null;
 	const suggestedLoad = suggested
 		? formatSetShort(

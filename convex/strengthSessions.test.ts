@@ -576,9 +576,9 @@ describe("strength sessions", () => {
 				{
 					exerciseId,
 					plannedSets: [
-						{ reps: 8, weight: 60, unit: "kg" },
-						{ reps: 8, weight: 60, unit: "kg" },
-						{ reps: 8, weight: 60, unit: "kg" },
+						{ reps: 8, weight: 60, unit: "kg", percentOfOneRepMax: null },
+						{ reps: 8, weight: 60, unit: "kg", percentOfOneRepMax: null },
+						{ reps: 8, weight: 60, unit: "kg", percentOfOneRepMax: null },
 					],
 				},
 			],
@@ -630,9 +630,9 @@ describe("Train now: a session for one exercise", () => {
 		const session = await athlete.query(api.workoutSessions.getById, { id });
 		expect(session?.name).toBe("Bankdrukken");
 		expect(session?.exercises?.[0]?.plannedSets).toEqual([
-			{ reps: 5, weight: 80, unit: "kg" },
-			{ reps: 3, weight: 90, unit: "kg" },
-			{ reps: 8, weight: 60, unit: "kg" },
+			{ reps: 5, weight: 80, unit: "kg", percentOfOneRepMax: null },
+			{ reps: 3, weight: 90, unit: "kg", percentOfOneRepMax: null },
+			{ reps: 8, weight: 60, unit: "kg", percentOfOneRepMax: null },
 		]);
 		expect(session?.exercises?.[0]?.references).toBeDefined();
 	});
@@ -664,7 +664,7 @@ describe("Train now: a session for one exercise", () => {
 		const session = await athlete.query(api.workoutSessions.getById, { id });
 		expect(session?.name).toBe("Safety bar squat");
 		expect(session?.exercises?.[0]?.plannedSets).toEqual([
-			{ reps: 5, weight: 185, unit: "lbs" },
+			{ reps: 5, weight: 185, unit: "lbs", percentOfOneRepMax: null },
 		]);
 	});
 
