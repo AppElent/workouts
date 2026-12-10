@@ -1,5 +1,7 @@
 /**
- * The strength session's Live Activity: lock screen banner and Dynamic Island.
+ * The strength session's Live Activity: lock screen banner, Dynamic Island,
+ * and `bannerSmall`, which expo-widgets draws for `.small`: the Apple Watch's
+ * Smart Stack (APP-1183, `designs/watch/watch_final.md`).
  *
  * The `'widget'` directive compiles this function to a string that the widget
  * extension evaluates with `@expo/ui/swift-ui` as globals. It cannot close
@@ -227,7 +229,74 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 		);
 	};
 
+	// Smart Stack: three lines on a black watch card, in SF Rounded.
+	const small = (color: string, weight: "regular" | "semibold") => [
+		font({ size: 14, weight, design: "rounded" }),
+		monospacedDigit(),
+		foregroundStyle(color),
+		lineLimit(1),
+		minimumScaleFactor(0.75),
+	];
+	const smallRestOver = (
+		<Text
+			modifiers={[
+				font({ size: 24, weight: "bold", design: "rounded" }),
+				foregroundStyle(scheme.accent),
+				lineLimit(1),
+				minimumScaleFactor(0.75),
+			]}
+		>
+			{props.labels.restOver}
+		</Text>
+	);
+	const smallExercise = props.exercise
+		? [props.exercise, props.loadLine].filter(Boolean).join(" ")
+		: null;
+
 	return {
+		bannerSmall: (
+			<VStack
+				alignment="leading"
+				spacing={1}
+				modifiers={[
+					frame({ maxWidth: 10_000, alignment: "leading" }),
+					padding({ horizontal: 10, vertical: 8 }),
+					activityBackgroundTint(scheme.bg),
+				]}
+			>
+				<HStack spacing={4}>
+					<Text modifiers={small(scheme.muted, "semibold")}>{props.title}</Text>
+					<Spacer />
+					{elapsed(scheme.muted, 14, 56)}
+				</HStack>
+				{resting
+					? atRestEnd(
+							<HStack spacing={6} alignment="firstTextBaseline">
+								<Text
+									modifiers={[
+										font({ size: 24, weight: "bold", design: "rounded" }),
+										foregroundStyle(scheme.accent),
+									]}
+								>
+									{props.labels.rest}
+								</Text>
+								{countdown(scheme.accent, 24)}
+							</HStack>,
+							smallRestOver,
+							"leading",
+						)
+					: restOver
+						? smallRestOver
+						: null}
+				{smallExercise ? (
+					<Text modifiers={small(scheme.text, "regular")}>
+						{resting || restOver
+							? `${props.labels.next}: ${smallExercise}`
+							: smallExercise}
+					</Text>
+				) : null}
+			</VStack>
+		),
 		banner: (
 			<VStack
 				alignment="leading"

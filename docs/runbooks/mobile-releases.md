@@ -154,28 +154,35 @@ Simulator development does not need `eas build --local`.
 The watch app is `apps/mobile/targets/watch/` (APP-1178, design
 `designs/watch/watch_final.md`): SwiftUI, watchOS 11, linked into the Xcode
 project by `@bacons/apple-targets` at prebuild, one per variant
-(`<app id>.watchkitapp`, app group `group.<app id>`). `Core/` is Foundation
-only; `Shell/` is the UI and system glue. The phone half is the local Expo
-module `apps/mobile/modules/watch-connectivity/`, fed by
+(`<app id>.watchkitapp`, app group `group.<app id>`). `Shell/` is the UI and
+system glue. The phone half is the local Expo module
+`apps/mobile/modules/watch-connectivity/`, fed by
 `src/features/watch/watch-pairing.ts`.
+
+Its complications are a second target, `targets/watch-widgets/` (APP-1183,
+`<app id>.watchkitapp.widgets`, the same app group). Both compile the
+Foundation-only `targets/watch-core/`, which `plugins/with-watch-core.js` adds
+at prebuild. The rest timer in the Smart Stack is no watch code: it is the
+iPhone's Live Activity, whose `bannerSmall` slot expo-widgets draws there.
 
 - **A new build, never an OTA.** `targets/**` is in the runtime fingerprint
   (`fingerprint.config.js`), so a Swift change makes the next update a
   **store build due** instead of reaching builds without it.
 - **Core tests on the Mac:** `pnpm --filter @foundry/mobile watch:test`
-  (`swift test`; CI has no Xcode, so run them for every change to `Core/`).
+  (`swift test`; CI has no Xcode, so run them for every change to `watch-core/`).
 - **Build numbers:** `plugins/with-extension-versions.js` copies the app's
-  `CFBundleVersion` and `CFBundleShortVersionString` into the watch app and the
-  Live Activity extension at build time (APP-464).
+  `CFBundleVersion` and `CFBundleShortVersionString` into the watch app, its
+  complications and the Live Activity extension at build time (APP-464).
 - **Key:** every variant pairs for real through `watch.pair` (APP-1180) once
   a watch with Foundry on it is paired with the phone; the key lives in the
   phone's SecureStore and the watch's Keychain, never in a log.
 - **Production store submission** needs Apple Watch screenshots in App Store
   Connect: watchOS installs the watch app automatically on paired watches.
 - **Credentials, once per variant, before the first CI or `--non-interactive`
-  build with the watch.** Each variant has a second App ID,
-  `com.appelent.foundry{.dev,.preview,}.watchkitapp`, which needs the App
-  Groups capability with `group.<app id>` and its own provisioning profile.
+  build with the watch.** Each variant has two more App IDs,
+  `com.appelent.foundry{.dev,.preview,}.watchkitapp` and the same with
+  `.widgets` behind it. Each needs the App Groups capability with
+  `group.<app id>` and its own provisioning profile.
   Run one interactive build (`eas build -p ios --profile <profile>`) or
   `eas credentials` per profile so EAS registers them; the CI runner cannot
   answer those prompts. A development build on a real watch also needs the
@@ -211,6 +218,14 @@ xcrun simctl io <watch udid> screenshot watch.png
   Release compiles this out.
 - `xcrun simctl spawn <watch udid> log show --predicate 'eventMessage CONTAINS "[watch]"' --last 5m`
   shows whether the pairing came from the Keychain on launch (never the key).
+- `-FoundryWatchFake YES` instead of a context runs a Debug build on sample data.
+- **Complications on a face:** the simulator's face editor needs a hand on the
+  screen. Without one, shut the watch down, write the complication into
+  `data/Library/NanoTimeKit/CollectionStores/GlobalStores/LibraryFaces/Faces/*/face.json`
+  of that simulator, and boot it. A slot of a Modular face
+  (`com.apple.NTKInfographModularFaceBundle`; `center`, `bottom left`, …) takes
+  `{ "type": 56, "app": W, "extension": W, "descriptor": { "containerBundleIdentifier": W, "extensionBundleIdentifier": W + ".widgets", "kind": "today" | "week" | "start" } }`
+  with `W` the watch app's bundle ID.
 - Delete the simulators you made when done (`xcrun simctl delete <udid>`).
 
 ## Build a TestFlight app locally

@@ -217,14 +217,26 @@ public struct WatchHome: Codable, Equatable, Sendable {
 
   /// This week from Monday, as on the phone.
   public struct Week: Codable, Equatable, Sendable {
+    /// Its Monday, `YYYY-MM-DD`.
+    public let from: String?
     public let sessions: Int
+    public let volumeKg: Double?
     public let runs: Int
+    public let runMeters: Double?
     public let rides: Int
+    public let rideMeters: Double?
 
-    public init(sessions: Int, runs: Int = 0, rides: Int = 0) {
+    public init(
+      from: String? = nil, sessions: Int, volumeKg: Double? = nil, runs: Int = 0, runMeters: Double? = nil,
+      rides: Int = 0, rideMeters: Double? = nil
+    ) {
+      self.from = from
       self.sessions = sessions
+      self.volumeKg = volumeKg
       self.runs = runs
+      self.runMeters = runMeters
       self.rides = rides
+      self.rideMeters = rideMeters
     }
   }
 

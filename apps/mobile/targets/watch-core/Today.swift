@@ -49,13 +49,8 @@ public enum Today {
 
   /// The day an offline copy is about, when that is no longer today.
   public static func staleDay(_ home: WatchHome?, now: Date, calendar: Calendar) -> Date? {
-    guard let text = home?.nutrition?.date else { return nil }
-    let parts = text.split(separator: "-").compactMap { Int($0) }
-    guard parts.count == 3 else { return nil }
-    var gregorian = Calendar(identifier: .gregorian)
-    gregorian.timeZone = calendar.timeZone
-    guard let day = gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
-      !gregorian.isDate(day, inSameDayAs: now)
+    guard let text = home?.nutrition?.date, let day = LocalDay.date(text, calendar: calendar),
+      !calendar.isDate(day, inSameDayAs: now)
     else { return nil }
     return day
   }

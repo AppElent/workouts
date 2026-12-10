@@ -1,0 +1,78 @@
+import Foundation
+
+/// What the complications draw from the home copy
+/// (`designs/watch/watch_final.md` › Complications and Smart Stack).
+public enum Glance {
+  /// Over vandaag.
+  public enum Day: Equatable, Sendable {
+    /// No copy: not paired, or nothing answered yet.
+    case waiting
+    case noGoals
+    /// At least one of the two goals. `stale` is the copy's day when that is
+    /// no longer today.
+    case goals(energy: WatchHome.Goal?, protein: WatchHome.Goal?, stale: Date?)
+  }
+
+  /// Deze week.
+  public enum Week: Equatable, Sendable {
+    case waiting
+    /// `current` is false once the copy's week is over.
+    case week(WatchHome.Week, current: Bool)
+  }
+
+  public static func day(_ home: WatchHome?, now: Date, calendar: Calendar) -> Day {
+    guard let nutrition = home?.nutrition else { return .waiting }
+    guard nutrition.energy != nil || nutrition.protein != nil else { return .noGoals }
+    return .goals(
+      energy: nutrition.energy, protein: nutrition.protein, stale: Today.staleDay(home, now: now, calendar: calendar))
+  }
+
+  public static func week(_ home: WatchHome?, now: Date, calendar: Calendar) -> Week {
+    guard let week = home?.week else { return .waiting }
+    // Without its Monday (an older copy) the week is taken as it comes.
+    guard let monday = week.from.flatMap({ LocalDay.date($0, calendar: calendar) }),
+      let next = calendar.date(byAdding: .day, value: 7, to: monday)
+    else { return .week(week, current: true) }
+    return .week(week, current: now >= monday && now < next)
+  }
+
+  /// Now, and the next midnight, when "today" and "this week" may be over
+  /// without any new answer.
+  public static func moments(from now: Date, calendar: Calendar) -> [Date] {
+    guard let midnight = calendar.dateInterval(of: .day, for: now)?.end else { return [now] }
+    return [now, midnight]
+  }
+
+  /// When WidgetKit asks again, even when nothing told it to.
+  public static func reload(after now: Date) -> Date {
+    now.addingTimeInterval(3600)
+  }
+}
+
+/// A `YYYY-MM-DD` day of the API, at midnight in the watch's time zone.
+public enum LocalDay {
+  public static func date(_ text: String, calendar: Calendar) -> Date? {
+    let parts = text.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = calendar.timeZone
+    return gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+  }
+}
+
+/// Where a tap on a complication leads: its `widgetURL`, which watchOS hands to
+/// the watch app.
+public enum WatchLink: String, CaseIterable, Sendable {
+  case today
+  /// The running session, else the module list.
+  case start
+
+  static let scheme = "foundry-watch"
+
+  public var url: URL { URL(string: "\(Self.scheme)://\(rawValue)")! }
+
+  public init?(url: URL) {
+    guard url.scheme == Self.scheme, let link = url.host.flatMap(WatchLink.init(rawValue:)) else { return nil }
+    self = link
+  }
+}

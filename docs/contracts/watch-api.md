@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing what a paired Apple Watch may call, its key, pairing, or the /watch/v1 routes.
-version: 1.1.0
+version: 1.2.0
 status: current
 ---
 
@@ -35,6 +35,14 @@ precedent: Gather's watch API.
 - **Handoff** (unchanged from the spike, APP-1178): WatchConnectivity
   application context `{ deviceKey, siteUrl, units, defaultRestSeconds, locale }`,
   or `{ unpaired: true }`. `deviceKey` is `pair`'s `key`.
+- **Nudge:** after a write on the phone that the watch may show, the phone
+  sends the same context again with a new `sentAt` (seconds since 1970): a few
+  seconds after the last write, or when the app leaves the foreground
+  (`nudgeWatch`). The watch reads a newer `sentAt` as "something changed" and
+  fetches `home` again (APP-1183).
+- **Complications** never call this API and never see the key. They draw the
+  last `home` answer, which the watch app keeps in the app group and wipes with
+  the key. The watch app reloads them after every answer.
 - **What ends a key:** `watch.revoke`; `watch.forgetSession` on sign-out;
   Clerk's `session.ended`, `session.removed` and `session.revoked` webhook
   events for the session that paired it; account deletion (in the app, via

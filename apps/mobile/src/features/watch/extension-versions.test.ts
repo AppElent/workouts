@@ -33,6 +33,11 @@ const WATCH = {
 	sdk: "watchos",
 	productType: "com.apple.product-type.application",
 };
+const WATCH_WIDGETS = {
+	name: "watchwidgets",
+	sdk: "watchos",
+	productType: "com.apple.product-type.app-extension",
+};
 
 /** A pbxproj with one native target per entry, each with a Release configuration. */
 function pbxproj(targets: Target[]): string {
@@ -157,14 +162,15 @@ function syncPhasesOf(xcode: XcodeProject, name: string): Phase[] {
 }
 
 describe("addVersionSyncPhases", () => {
-	it("syncs the Live Activity extension and the watch app, not the iPhone app", () => {
-		const xcode = project([APP, WIDGET, WATCH]);
+	it("syncs the extensions and the watch app, not the iPhone app", () => {
+		const xcode = project([APP, WIDGET, WATCH, WATCH_WIDGETS]);
 		expect(addVersionSyncPhases(xcode).sort()).toEqual([
 			"ExpoWidgetsTarget",
 			"watch",
+			"watchwidgets",
 		]);
 		expect(syncPhasesOf(xcode, "Foundry")).toHaveLength(0);
-		for (const name of ["ExpoWidgetsTarget", "watch"]) {
+		for (const name of ["ExpoWidgetsTarget", "watch", "watchwidgets"]) {
 			const [phase, ...more] = syncPhasesOf(xcode, name);
 			expect(more).toHaveLength(0);
 			expect(phase.inputPaths).toEqual(['"$(SRCROOT)/Foundry/Info.plist"']);
