@@ -117,8 +117,11 @@ export (or the same line in your shell profile) prevents it.
 This compiles and installs the development client and starts Metro. JavaScript
 changes then use Fast Refresh. Metro listens on `runMobile.port` from
 `apps/mobile/package.json` (8090), the port `scripts/run-mobile.mjs` also uses;
-pass `--port <port>` for another one, or `--no-bundler` to skip Metro when one
-already runs. A bare `--device` takes the one connected iPhone; name a simulator
+pass `--port <port>` for another one. The build bakes that port in, even with
+`--no-bundler`, which skips Metro; Expo then does not reconnect the app to a
+Metro that already runs. When `run-mobile.mjs` owns Metro, build with
+`--no-bundler` and then run `node scripts/run-mobile.mjs up`, which installs the
+new build and opens it on its own Metro ([mobile run](../standards/mobile-run.md#dev-client)). A bare `--device` takes the one connected iPhone; name a simulator
 or iPhone with `--device "<name|udid>"`. Without `--device` it takes the first
 booted iPhone simulator, whatever its name (else the first available one), which
 can be another thread's: agents pass their own with
