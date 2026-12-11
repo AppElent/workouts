@@ -137,7 +137,9 @@ export function StrengthProfileView({
 	const estimate = row ? rowOneRepMax(row, facts) : null;
 	const selectable = Boolean(row && !readOnly);
 	return (
-		<View style={styles.screen}>
+		// Flattened, this view counts as a sheet header in react-native-screens,
+		// which then gives the ScrollView no height (APP-1491).
+		<View style={styles.screen} collapsable={false}>
 			<ScrollView
 				contentInsetAdjustmentBehavior="automatic"
 				keyboardShouldPersistTaps="handled"

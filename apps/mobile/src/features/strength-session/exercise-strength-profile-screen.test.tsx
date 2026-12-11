@@ -5,6 +5,7 @@ import { fireEvent, screen } from "expo-router/testing-library";
 import * as ExerciseRoute from "../../../app/(app)/exercise/[id]";
 import * as ProfileRoute from "../../../app/(app)/strength-profile";
 import { renderApp } from "../../test-support/render-app";
+import { sheetRootOf } from "../../test-support/sheet-root";
 
 const squat = "shipped:exercise:barbell-back-squat";
 const measured = {
@@ -70,6 +71,11 @@ it("opens the strength profile from the exercise page, read-only", async () => {
 		await screen.findByRole("button", { name: "Strength profile" }),
 	);
 	expect(await screen.findByText("From measured 1RM 100 kg.")).toBeTruthy();
+	// The session opens this view in a sheet, which needs its root view.
+	expect(sheetRootOf(screen.getByText("From measured 1RM 100 kg."))).toHaveProp(
+		"collapsable",
+		false,
+	);
 	// The Measured reference and the 100% row.
 	expect(screen.getAllByText("100 kg")).toHaveLength(2);
 	expect(screen.getByText("≈108 kg")).toBeTruthy();
