@@ -115,12 +115,22 @@ The build and `expo prebuild` run `pod install`, which fails with a Ruby
 export (or the same line in your shell profile) prevents it.
 
 This compiles and installs the development client and starts Metro. JavaScript
-changes then use Fast Refresh. If another checkout already uses port 8081,
-append `--port 8084` (or another free port). A bare `--device` takes the one
-paired iPhone; name one with `--device "<name|udid>"`, or leave `--device` out
-for the booted iPhone simulator. `--no-bundler` skips Metro.
+changes then use Fast Refresh. Metro listens on `runMobile.port` from
+`apps/mobile/package.json` (8090), the port `scripts/run-mobile.mjs` also uses;
+pass `--port <port>` for another one. The build bakes that port in, even with
+`--no-bundler`, which skips Metro; Expo then does not reconnect the app to a
+Metro that already runs. When `run-mobile.mjs` owns Metro, build with
+`--no-bundler` and then run `node scripts/run-mobile.mjs up`, which installs the
+new build and opens it on its own Metro ([mobile run](../standards/mobile-run.md#dev-client)). A bare `--device` takes the one connected iPhone; name a simulator
+or iPhone with `--device "<name|udid>"`. Without `--device` it takes the first
+booted iPhone simulator, whatever its name (else the first available one), which
+can be another thread's: agents pass their own with
+`--device "$(node scripts/run-mobile.mjs udid)"` from the repo root.
+`APP_VARIANT` defaults to `development`.
 
-`devbuild:ios` (and `pnpm ios`) runs `scripts/devbuild-ios.mjs`, not plain
+`devbuild:ios` (and `pnpm ios`) runs `scripts/devbuild-ios.mjs`, a copy of the
+toolkit's [`devbuild-ios.mjs` template](../standards/mobile-baseline/templates/devbuild-ios.mjs);
+change the template in developer-home, not this copy. It does not run plain
 `expo run:ios`: since the watch target, `@expo/cli` picks the shortest build
 folder (`Debug-watchsimulator`) and installs the watch app instead of the phone
 app (APP-1305). The script runs prebuild, builds with `xcodebuild`, and hands the
