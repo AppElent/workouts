@@ -37,6 +37,10 @@ export const wodsEn = {
 	logging: "Logging…",
 	logError: "Could not log the result.",
 	newPr: "New PR — {improvement}",
+	improvement: {
+		rounds: { one: "{count} round", other: "{count} rounds" },
+		reps: { one: "{count} rep", other: "{count} reps" },
+	},
 	score: {
 		hitTimeCap: "Hit the time cap",
 		repsAtCap: "Reps completed at the cap",
@@ -108,6 +112,10 @@ export const wodsNl: typeof wodsEn = {
 	logging: "Vastleggen…",
 	logError: "Kon het resultaat niet vastleggen.",
 	newPr: "Nieuw PR — {improvement}",
+	improvement: {
+		rounds: { one: "{count} ronde", other: "{count} rondes" },
+		reps: { one: "{count} herh.", other: "{count} herh." },
+	},
 	score: {
 		hitTimeCap: "Tijdslimiet gehaald",
 		repsAtCap: "Herhalingen bij de tijdslimiet",

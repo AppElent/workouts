@@ -1,5 +1,5 @@
 import type { Doc } from "@convex/_generated/dataModel";
-import { scoreRank } from "@foundry/core";
+import { type Locale, scoreRank } from "@foundry/core";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { cloneElement, type ReactElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -27,6 +27,7 @@ function renderHistory(
 	type: Doc<"wods">["type"],
 	scores: Partial<Doc<"wodResults">>[],
 	timeCapSeconds?: number,
+	locale: Locale = "en",
 ) {
 	const results = scores.map((score, i) => ({
 		_id: `result-${i}`,
@@ -35,7 +36,7 @@ function renderHistory(
 		...score,
 	})) as Doc<"wodResults">[];
 	return render(
-		<LocaleProvider initialLocale="en">
+		<LocaleProvider initialLocale={locale}>
 			<WodResultHistory
 				type={type}
 				results={results}
@@ -236,3 +237,29 @@ it("shows each result's own hover value when results share a date", async () => 
 		].map((tick) => tick.textContent),
 	).toEqual(["Jan 5", "Jan 5"]);
 });
+
+// APP-1552: the badge was English in Dutch and could read "+99996 reps".
+it.each([
+	["en", ["PR +1 round", "PR +1 round 4 reps", "PR"]],
+	["nl", ["PR +1 ronde", "PR +1 ronde 4 herh.", "PR"]],
+] as const)(
+	"shows AMRAP improvements in the %s PR badges",
+	(locale, badges) => {
+		const container = renderHistory(
+			"amrap",
+			[
+				{ rounds: 4, reps: 8 },
+				{ rounds: 5, reps: 12 },
+				{ rounds: 6, reps: 4 },
+			],
+			undefined,
+			locale,
+		);
+		// Newest result first; the oldest is a first result, without an improvement.
+		expect(
+			[...container.querySelectorAll("span")]
+				.map((span) => span.textContent)
+				.filter((text) => text?.startsWith("PR")),
+		).toEqual(badges);
+	},
+);

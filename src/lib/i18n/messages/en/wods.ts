@@ -70,6 +70,10 @@ export const wods = {
 		personalBest: "Personal best",
 		pr: "PR",
 		result: "Result",
+		improvement: {
+			rounds: { one: "{count} round", other: "{count} rounds" },
+			reps: { one: "{count} rep", other: "{count} reps" },
+		},
 	},
 	create: {
 		title: "New WOD",
