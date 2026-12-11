@@ -27,7 +27,7 @@ describe("local EAS builds", () => {
 		const guarded = Object.entries(profiles)
 			.filter(([, { easEnvironment }]) => usesProductionConvex(easEnvironment))
 			.map(([name]) => name);
-		expect(guarded).toEqual(["preview", "preview-internal", "production"]);
+		expect(guarded).toEqual(["preview-internal", "production"]);
 	});
 
 	it("resolves extends and submit profiles", () => {
@@ -87,7 +87,7 @@ describe("local EAS builds", () => {
 	});
 
 	it("submits store builds and never a simulator build", () => {
-		expect(easCommands("preview", { submit: true })).toEqual([
+		expect(easCommands("production", { submit: true })).toEqual([
 			[
 				"exec",
 				"eas",
@@ -95,10 +95,10 @@ describe("local EAS builds", () => {
 				"--platform",
 				"ios",
 				"--profile",
-				"preview",
+				"production",
 				"--local",
 				"--output",
-				"dist/preview.ipa",
+				"dist/production.ipa",
 			],
 			[
 				"exec",
@@ -107,12 +107,12 @@ describe("local EAS builds", () => {
 				"--platform",
 				"ios",
 				"--profile",
-				"preview",
+				"production",
 				"--path",
-				"dist/preview.ipa",
+				"dist/production.ipa",
 			],
 		]);
-		expect(easCommands("preview")).toHaveLength(1);
+		expect(easCommands("production")).toHaveLength(1);
 		expect(
 			easCommands("development-simulator", { simulator: true, submit: true }),
 		).toEqual([

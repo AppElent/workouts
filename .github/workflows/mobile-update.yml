@@ -1,7 +1,7 @@
 name: Mobile Update (preview)
 
 # Publishes the app's JavaScript to the `preview` channel, the one Eric's
-# daily-driver build (`preview-internal` / TestFlight preview) follows.
+# daily-driver build (`preview-internal`, installed ad hoc) follows.
 # deploy.yml calls it after the production deploy, because preview builds call
 # production Convex. The daily production update (mobile-update-production.yml)
 # only ships commits that soaked here for 24 hours.
