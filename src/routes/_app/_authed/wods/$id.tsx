@@ -57,7 +57,11 @@ function WodDetailPage() {
 
 			<div>
 				<h2 className="text-sm font-semibold text-text mb-3">{t.history}</h2>
-				<WodResultHistory type={wod.type} results={results} />
+				<WodResultHistory
+					type={wod.type}
+					results={results}
+					timeCapSeconds={wod.timeCapSeconds}
+				/>
 			</div>
 		</div>
 	);

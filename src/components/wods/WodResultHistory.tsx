@@ -4,6 +4,7 @@ import {
 	formatScore,
 	prImprovement,
 	scoreRank,
+	type WodScoreInput,
 } from "@foundry/core";
 import { Trophy } from "lucide-react";
 import {
@@ -23,13 +24,47 @@ type WodType = Doc<"wods">["type"];
 const CAPPED_RANK_BASE = scoreRank("forTime", { timeCapped: true });
 // Widest span of seconds, or of capped reps, that a tick can stand for.
 const FOR_TIME_TICK_SPAN = 1_000_000;
+const AMRAP_RANK_PER_ROUND = scoreRank("amrap", { rounds: 1 });
 
 /**
- * Y-axis tick label for a chart that plots `scoreRank`. For Time ranks are
+ * The y-axis value of each result, higher is better. It is the `scoreRank`,
+ * except where that rank does not read on an axis:
+ * - AMRAP counts in rounds, so whole ticks are whole rounds.
+ * - A capped For Time result sits at the time cap, or just below the slowest
+ *   finish when the WOD has no cap. With neither, it keeps its capped rank.
+ */
+export function wodPlotValues(
+	type: WodType,
+	results: readonly WodScoreInput[],
+	timeCapSeconds?: number,
+): number[] {
+	const ranks = results.map((r) => scoreRank(type, r));
+	if (type === "amrap") return ranks.map((rank) => rank / AMRAP_RANK_PER_ROUND);
+	if (type !== "forTime") return ranks;
+	const capped =
+		(timeCapSeconds
+			? scoreRank(type, { timeSeconds: timeCapSeconds })
+			: null) ??
+		belowSlowestFinish(ranks.filter((_, i) => !results[i].timeCapped));
+	return capped === null
+		? ranks
+		: ranks.map((rank, i) => (results[i].timeCapped ? capped : rank));
+}
+
+/** A tenth of the finishes' spread below the slowest, so the axis barely grows. */
+function belowSlowestFinish(finishRanks: number[]): number | null {
+	if (finishRanks.length === 0) return null;
+	const slowest = Math.min(...finishRanks);
+	const spread = Math.max(...finishRanks) - slowest;
+	return slowest - Math.max(1, Math.ceil(spread / 10));
+}
+
+/**
+ * Y-axis tick label for a chart that plots `wodPlotValues`. For Time ranks are
  * negative seconds (faster sits higher), so they read back as a clock time.
  * Capped ranks read as `CAP+reps`, and ticks in the gap between the two stand
  * for no score, so they stay blank, as do ranks above zero (faster than 0:00).
- * Other types keep their raw value.
+ * Other types keep their raw value, which for AMRAP is the number of rounds.
  */
 export function wodRankTickFormatter(type: WodType): (rank: number) => string {
 	if (type !== "forTime") return (rank) => String(rank);
@@ -45,7 +80,7 @@ export function wodRankTickFormatter(type: WodType): (rank: number) => string {
 	};
 }
 
-/** Tooltip value for a For Time chart point: the formatted score, not the raw rank. */
+/** Tooltip value for a chart point: the formatted score, not the plotted value. */
 export function wodTooltipValue(item: { payload?: unknown }): string {
 	return (item.payload as { score: string }).score;
 }
@@ -53,9 +88,10 @@ export function wodTooltipValue(item: { payload?: unknown }): string {
 interface Props {
 	type: Doc<"wods">["type"];
 	results: Doc<"wodResults">[];
+	timeCapSeconds?: number;
 }
 
-export function WodResultHistory({ type, results }: Props) {
+export function WodResultHistory({ type, results, timeCapSeconds }: Props) {
 	const { locale, messages } = useI18n();
 	const t = messages.wods.history;
 	if (results.length === 0) {
@@ -63,14 +99,24 @@ export function WodResultHistory({ type, results }: Props) {
 	}
 
 	const best = bestScore(type, results);
-	const chartData = results.map((r) => ({
-		date: formatShortDate(locale, r.date),
-		rank: scoreRank(type, r),
+	const plotValues = wodPlotValues(type, results, timeCapSeconds);
+	const chartData = results.map((r, i) => ({
+		id: r._id as string,
+		rank: plotValues[i],
 		score: formatScore(type, r),
 	}));
 
+	// The x-axis is keyed by result: the tooltip looks its point up by x value, so
+	// two results on the same date would both show the first one.
+	const dateLabels = new Map<unknown, string>(
+		results.map((r) => [r._id, formatShortDate(locale, r.date)]),
+	);
+	const dateLabel = (id: unknown) => dateLabels.get(id) ?? "";
+
 	// "CAP+120" needs more room than "10:00".
-	const forTimeAxisWidth = results.some((r) => r.timeCapped) ? 60 : 44;
+	const hasCappedTicks = plotValues.some((v) => v <= -FOR_TIME_TICK_SPAN);
+	const forTimeAxisWidth = hasCappedTicks ? 60 : 44;
+	const showsScore = type === "forTime" || type === "amrap";
 	const yAxisWidth = type === "forTime" ? forTimeAxisWidth : 36;
 
 	// Walk results oldest→newest, marking each new personal best and how much
@@ -111,13 +157,18 @@ export function WodResultHistory({ type, results }: Props) {
 			<div className="h-48 w-full">
 				<ResponsiveContainer width="100%" height="100%">
 					<LineChart data={chartData}>
-						<XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
+						<XAxis
+							dataKey="id"
+							stroke="var(--text-muted)"
+							fontSize={11}
+							tickFormatter={dateLabel}
+						/>
 						<YAxis
 							stroke="var(--text-muted)"
 							fontSize={11}
 							width={yAxisWidth}
-							// Labels are whole seconds, so a fractional tick would misstate its time.
-							allowDecimals={type !== "forTime"}
+							// Labels are whole seconds or rounds; a fractional tick would misstate them.
+							allowDecimals={!showsScore}
 							tickFormatter={wodRankTickFormatter(type)}
 						/>
 						<Tooltip
@@ -127,8 +178,9 @@ export function WodResultHistory({ type, results }: Props) {
 								borderRadius: 8,
 								fontSize: 12,
 							}}
+							labelFormatter={dateLabel}
 							formatter={
-								type === "forTime"
+								showsScore
 									? (_value, _name, item) => [wodTooltipValue(item), t.result]
 									: undefined
 							}

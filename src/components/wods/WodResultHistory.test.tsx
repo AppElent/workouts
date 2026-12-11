@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import {
 	WodResultHistory,
+	wodPlotValues,
 	wodRankTickFormatter,
 	wodTooltipValue,
 } from "./WodResultHistory";
@@ -25,6 +26,7 @@ afterEach(cleanup);
 function renderHistory(
 	type: Doc<"wods">["type"],
 	scores: Partial<Doc<"wodResults">>[],
+	timeCapSeconds?: number,
 ) {
 	const results = scores.map((score, i) => ({
 		_id: `result-${i}`,
@@ -34,7 +36,11 @@ function renderHistory(
 	})) as Doc<"wodResults">[];
 	return render(
 		<LocaleProvider initialLocale="en">
-			<WodResultHistory type={type} results={results} />
+			<WodResultHistory
+				type={type}
+				results={results}
+				timeCapSeconds={timeCapSeconds}
+			/>
 		</LocaleProvider>,
 	).container;
 }
@@ -129,4 +135,104 @@ it.each([
 ] as const)("keeps the raw %s hover value", async (type, score, label) => {
 	const container = renderHistory(type, [score, score]);
 	await vi.waitFor(() => expect(hoverLabel(container)).toBe(label));
+});
+
+// APP-1360: AMRAP ranks are rounds × 100000 + reps and read as "500012".
+it("labels AMRAP ticks in whole rounds", () => {
+	const format = wodRankTickFormatter("amrap");
+	const [value] = wodPlotValues("amrap", [{ rounds: 5, reps: 0 }]);
+	expect(format(value)).toBe("5");
+
+	const labels = yAxisLabels(
+		renderHistory("amrap", [
+			{ rounds: 4, reps: 20 },
+			{ rounds: 5, reps: 12 },
+		]),
+	);
+	expect(labels).toEqual(["0", "2", "4", "6", "8"]);
+});
+
+it("keeps more AMRAP reps above fewer within the same round", () => {
+	const [fewer, more] = wodPlotValues("amrap", [
+		{ rounds: 5, reps: 3 },
+		{ rounds: 5, reps: 12 },
+	]);
+	expect(more).toBeGreaterThan(fewer);
+});
+
+it("shows the AMRAP hover value as rounds and reps", async () => {
+	const container = renderHistory("amrap", [
+		{ rounds: 4, reps: 20 },
+		{ rounds: 5, reps: 12 },
+	]);
+	await vi.waitFor(() => expect(hoverLabel(container)).toBe("Result : 5 + 12"));
+});
+
+const capped = { timeCapped: true, reps: 12 };
+
+it.each([
+	["at the time cap", [{ timeSeconds: 480 }, capped], 600, [-480, -600]],
+	[
+		"just below the slowest finish without a cap",
+		[{ timeSeconds: 400 }, capped, { timeSeconds: 500 }],
+		undefined,
+		[-400, -510, -500],
+	],
+	[
+		"one second below a single finish without a cap",
+		[{ timeSeconds: 400 }, capped],
+		undefined,
+		[-400, -401],
+	],
+	["at the time cap without any finish", [capped], 600, [-600]],
+	[
+		"at its capped rank with neither a cap nor a finish",
+		[capped],
+		undefined,
+		[scoreRank("forTime", capped)],
+	],
+])("plots a capped For Time result %s", (_name, results, cap, expected) => {
+	expect(wodPlotValues("forTime", results, cap)).toEqual(expected);
+});
+
+it.each([600, undefined])(
+	"keeps finished times readable next to a capped result (cap %s)",
+	async (cap) => {
+		const container = renderHistory(
+			"forTime",
+			[{ timeSeconds: 540 }, { timeSeconds: 480 }, capped],
+			cap,
+		);
+		const labels = yAxisLabels(container);
+		expect(labels.length).toBeGreaterThan(2);
+		expect(new Set(labels).size).toBe(labels.length);
+		// Every tick is a time between 7:00 and 10:59.
+		for (const label of labels) expect(label).toMatch(/^(7|8|9|10):\d\d$/);
+		await vi.waitFor(() =>
+			expect(hoverLabel(container)).toBe("Result : CAP+12"),
+		);
+	},
+);
+
+it("shows each result's own hover value when results share a date", async () => {
+	const date = Date.UTC(2026, 0, 5, 12);
+	const container = renderHistory(
+		"forTime",
+		[
+			{ timeSeconds: 300, date },
+			{ ...capped, date },
+		],
+		600,
+	);
+	await vi.waitFor(() => expect(hoverLabel(container)).toBe("Result : CAP+12"));
+	expect(container.querySelector(".recharts-tooltip-label")?.textContent).toBe(
+		"Jan 5",
+	);
+	expect(
+		[
+			...container.querySelectorAll(
+				".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value",
+			),
+		].map((tick) => tick.textContent),
+	).toEqual(["Jan 5", "Jan 5"]);
 });
