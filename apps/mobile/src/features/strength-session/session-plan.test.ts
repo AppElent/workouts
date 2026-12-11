@@ -2423,9 +2423,15 @@ describe("next-load suggestions (APP-1223)", () => {
 		expect(offer(2.5, 5, lift, SQUAT, true)).toBeNull();
 	});
 
-	it("sends the planned reps of an accepted suggestion with the set", () => {
+	it("sends the planned reps of every set from a plan, accepted or not", () => {
 		const row = firstOpen(plannedPlan());
-		expect(payloadFor(row, 1)).not.toHaveProperty("plannedReps");
+		expect(payloadFor({ ...row, reps: 3, kind: "drop" }, 1)).toMatchObject({
+			reps: 3,
+			setType: "drop",
+			plannedReps: row.plan?.reps,
+		});
+		const { plan: _plan, ...free } = row;
+		expect(payloadFor(free, 1)).not.toHaveProperty("plannedReps");
 		const accepted = acceptSuggestion(row, {
 			kg: 95,
 			reps: 8,

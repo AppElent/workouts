@@ -165,6 +165,46 @@ describe("suggestNextLoad", () => {
 		]);
 	});
 
+	it("keeps the planned reps after beating them, and the reached ones without a plan", () => {
+		const beaten = suggestNextLoad({
+			...barbell,
+			last: session([set(60, 10), set(60, 9), set(60, 8)], [8, 8, 8]),
+		});
+		expect(beaten?.kind).toBe("increase");
+		expect(beaten?.sets.map(({ reps }) => reps)).toEqual([8, 8, 8]);
+		expect(
+			suggestNextLoad({
+				...barbell,
+				last: session([set(60, 10), set(60, 10)]),
+			})?.sets,
+		).toEqual([
+			{ weight: 62.5, reps: 10 },
+			{ weight: 62.5, reps: 10 },
+		]);
+	});
+
+	it("never judges drop or failure sets, also when a session had nothing else", () => {
+		expect(
+			suggestNextLoad({
+				...barbell,
+				last: session([
+					set(40, 12, { setType: "drop" }),
+					set(40, 3, { setType: "failure" }),
+				]),
+			}),
+		).toBeNull();
+		// Targets follow working-set positions: the drop set takes none.
+		expect(
+			suggestNextLoad({
+				...barbell,
+				last: session(
+					[set(60, 5), set(40, 8, { setType: "drop" }), set(60, 5)],
+					[5, 8],
+				),
+			})?.kind,
+		).toBe("hold");
+	});
+
 	it("never takes a set without reps for a hit, nor plans zero reps", () => {
 		expect(
 			suggestNextLoad({ ...barbell, last: session([set(60, 0)]) }),

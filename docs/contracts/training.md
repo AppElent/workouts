@@ -88,12 +88,14 @@ references. Studies: [training](../../designs/app/training_final.html),
   set writes.
 - Legacy history stays as recorded; never present prefilled targets as measured.
 - **Next-load suggestion** (APP-1223): from the exercise's last two other
-  sessions with more than a warm-up, `@foundry/core` `suggestNextLoad` suggests
-  the next load. All working sets at or above their planned reps (or the first
+  sessions with a working set, `@foundry/core` `suggestNextLoad` suggests
+  the next load. Only working sets are judged; warm-up, drop and failure sets
+  never are, and a session with none of them is skipped. All working sets at or above their planned reps (or the first
   working set's reps without a plan) and none above RPE 8 adds the exercise's
   increment (+5 lb in pounds); a missed set holds; sets missed at the same load
-  two sessions running reset 10% lower, snapped to the increment. After a miss
-  the reps stay as planned, and 0 reps is always a miss. Holds add 5 s;
+  two sessions running reset 10% lower, snapped to the increment. The reps stay
+  as planned, after a miss and after beating them; without a plan a hit repeats
+  the reps reached. 0 reps is always a miss. Holds add 5 s;
   bodyweight without added load adds a rep. A held load is never rounded. It only
   ever fills Planned Sets that are open, untouched, and planned by load, never
   as a percentage of the 1RM, here or through MCP. `plannedSets[].percentOfOneRepMax`
@@ -102,8 +104,10 @@ references. Studies: [training](../../designs/app/training_final.html),
   took over an earlier round's load, or a target that could not be logged (over
   the limits, or no load on a loaded exercise). It never changes a logged Set or
   a draft.
-  A Set logged from an accepted suggestion stores the reps it was planned at
-  (`sets.plannedReps`), so the next suggestion judges it against those. The Now card
+  Every Set logged from a plan stores the reps it was planned at
+  (`sets.plannedReps`), so the next suggestion judges it against those, also
+  when a drop or failure set took a planned slot. Sets logged before the field
+  fall back to the Planned Set at the same working-set position. The Now card
   offers it for all those sets of the exercise, each row, grouped or not, offers
   it for itself, and the set editor's plan line shows it ("On plan ·
   62.5 × 8 (+2.5)"). One tap makes it the plan. Train now and a session whose

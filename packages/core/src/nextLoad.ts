@@ -21,9 +21,9 @@ export interface NextLoadSet {
 export interface NextLoadSession {
 	sets: NextLoadSet[];
 	/**
-	 * The reps each work set (anything but a warm-up) was planned at, by
-	 * position. Absent, short or 0: a set is judged against the session's first
-	 * working set.
+	 * The reps each working set was planned at, by working-set position. Absent,
+	 * short or 0: a set is judged against the session's first working set.
+	 * Warm-up, drop and failure sets are never judged.
 	 */
 	targetReps?: readonly number[] | null;
 }
@@ -57,29 +57,26 @@ export const NEXT_LOAD_HOLD_SECONDS = 5;
 const LB_STEP = 5;
 const EPSILON_KG = 0.01;
 
-const workSets = (session: NextLoadSession) =>
-	session.sets.filter((set) => set.setType !== "warmup");
-/** The sets judged for hit or miss: working sets, or every work set without any. */
-function judged(session: NextLoadSession) {
-	const work = workSets(session);
-	const indexed = work.map((set, index) => ({ set, index }));
-	const working = indexed.filter(({ set }) => set.setType === "working");
-	return working.length > 0 ? working : indexed;
-}
-/** The judged sets, each with the reps it was planned at and whether it missed them. */
+/** The sets judged for hit or miss: working sets only, by working-set position. */
+const judged = (session: NextLoadSession) =>
+	session.sets.filter((set) => set.setType === "working");
+/**
+ * The judged sets, each with the reps it was planned at (0 without a plan),
+ * the reps it is judged against and whether it missed them.
+ */
 function results(session: NextLoadSession) {
 	const sets = judged(session);
-	const first = sets[0]?.set.reps ?? 0;
-	return sets.map(({ set, index }) => {
+	const first = sets[0]?.reps ?? 0;
+	return sets.map((set, index) => {
 		const planned = session.targetReps?.[index] ?? 0;
 		const target = planned > 0 ? planned : first;
 		// No reps at all is a miss, also when nothing says what was planned.
-		return { set, target, missed: set.reps < Math.max(target, 1) };
+		return { set, planned, target, missed: set.reps < Math.max(target, 1) };
 	});
 }
 const hard = (session: NextLoadSession) =>
 	judged(session).some(
-		({ set }) =>
+		(set) =>
 			set.rpe !== undefined && set.rpe !== null && set.rpe > NEXT_LOAD_MAX_RPE,
 	);
 /** The loads a session missed at, in kg. */
@@ -98,7 +95,9 @@ const missedKg = (session: NextLoadSession) =>
  * - **reset** after two sessions in a row that missed at the same load: 10%
  *   off, rounded to the increment (10% off the seconds, in fives, for a hold).
  *   Without added load there is nothing to take off, so it holds.
- * After a miss the reps stay as planned, never what was reached instead.
+ * The reps stay as planned, after a miss and after beating them; without a
+ * plan a hit repeats the reps reached. Only working sets count: drop, failure
+ * and warm-up sets are never judged.
  * Null without a previous working set, or when a miss leaves no reps to plan.
  */
 export function suggestNextLoad(
@@ -111,9 +110,11 @@ export function suggestNextLoad(
 	if (!first) return null;
 	const unit = first.set.unit;
 	const missedLast = missedKg(last);
-	const sets = outcome.map(({ set, target }) => ({
+	// A plan keeps its reps, missed or beaten; without one, a hit repeats what
+	// was reached and a miss what the first working set did.
+	const sets = outcome.map(({ set, planned, target }) => ({
 		weight: convertLoad(set.weight, set.unit, unit),
-		reps: missedLast.length > 0 ? target : set.reps,
+		reps: planned > 0 ? planned : missedLast.length > 0 ? target : set.reps,
 	}));
 	if (sets.some((set) => set.reps < 1)) return null;
 	const step = unit === "lbs" ? LB_STEP : input.stepKg;

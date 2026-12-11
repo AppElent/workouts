@@ -51,7 +51,7 @@ interface PlanTarget {
 	 * share of the 1RM, and for a plan made before the two were told apart.
 	 */
 	byLoad?: true;
-	/** Set by an accepted suggestion: the server's Planned Set doesn't know these reps. */
+	/** Set by an accepted suggestion, which changed the reps the session's Planned Set holds. */
 	accepted?: true;
 }
 export interface PlanSet {
@@ -263,7 +263,9 @@ export function payloadFor(row: PlanSet, setNumber: number): LogPayload {
 		...(row.rpe === null ? {} : { rpe: row.rpe }),
 		...(notes ? { notes } : {}),
 		setType: row.kind,
-		...(row.plan?.accepted ? { plannedReps: row.plan.reps } : {}),
+		// Every set from a plan says what it was planned at: a later suggestion
+		// can't tell from its position once a drop or failure set took a slot.
+		...(row.plan && row.plan.reps > 0 ? { plannedReps: row.plan.reps } : {}),
 	};
 }
 

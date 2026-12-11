@@ -47,7 +47,7 @@ export const add = mutation({
 		/** Stored trimmed; empty means no note. */
 		notes: v.optional(v.string()),
 		setType,
-		/** The reps an accepted next-load suggestion planned for this set. */
+		/** The reps the set was planned at, when it came from a plan. */
 		plannedReps: v.optional(v.number()),
 		/** When it was performed, for a session logged afterwards; defaults to now. */
 		loggedAt: v.optional(v.number()),
@@ -207,9 +207,8 @@ const SUGGESTION_SESSIONS = 2;
  * What a next-load suggestion for this exercise in this session is computed
  * from (APP-1223, `suggestNextLoad` in `@foundry/core`): whether the session's
  * routine allows suggestions, and the exercise's sets and planned reps in the
- * last two other sessions that logged more than a warm-up for it, newest
- * first. `targetReps` holds one count per set that is not a warm-up, 0 when it
- * had no plan. A session without a routine, or whose routine was deleted,
+ * last two other sessions that logged a working set for it, newest first.
+ * `targetReps` holds one count per working set, 0 when it had no plan. A session without a routine, or whose routine was deleted,
  * suggests.
  */
 export const suggestionHistory = query({
@@ -249,8 +248,10 @@ export const suggestionHistory = query({
 			.order("desc");
 		const ids: Id<"workoutSessions">[] = [];
 		for await (const set of history) {
+			// Only working sets are evidence: a session with nothing but drop or
+			// failure sets says nothing about the working load.
 			if (
-				set.setType === "warmup" ||
+				set.setType !== "working" ||
 				set.sessionId === sessionId ||
 				ids.includes(set.sessionId)
 			)
@@ -275,8 +276,10 @@ export const suggestionHistory = query({
 						(set) => set.userId === userId && set.exerciseId === exerciseId,
 					)
 					.sort((a, b) => a.setNumber - b.setNumber);
+				// Sets logged before APP-1223 carry no planned reps: fall back to
+				// the Planned Set at the same working-set position.
 				const targetReps = own
-					.filter((set) => set.setType !== "warmup")
+					.filter((set) => set.setType === "working")
 					.map((set, index) => set.plannedReps ?? planned?.[index]?.reps ?? 0);
 				return {
 					sets: own.map(({ weight, unit, reps, rpe, setType }) => ({
