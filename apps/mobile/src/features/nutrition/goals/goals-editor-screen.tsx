@@ -260,7 +260,7 @@ function GoalsEditor() {
 
 	if (editor.loading) {
 		return (
-			<View style={{ flex: 1, backgroundColor: colors.bg }}>
+			<View collapsable={false} style={{ flex: 1, backgroundColor: colors.bg }}>
 				{header}
 				<ScrollView
 					contentInsetAdjustmentBehavior="automatic"
@@ -336,7 +336,12 @@ function GoalsEditor() {
 	};
 
 	return (
-		<View style={{ flex: 1, backgroundColor: colors.bg }}>
+		<View
+			// Flattened, this view counts as a sheet header in react-native-screens,
+			// which then gives the ScrollView no height (APP-1491).
+			collapsable={false}
+			style={{ flex: 1, backgroundColor: colors.bg }}
+		>
 			{header}
 			<ScrollView
 				ref={scroll}

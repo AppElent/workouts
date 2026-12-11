@@ -3,6 +3,7 @@ import { getFunctionName } from "convex/server";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { OFFLINE_GRACE_MS } from "../../../convex/stalled-offline";
 import { renderApp } from "../../../test-support/render-app";
+import { sheetRootOf } from "../../../test-support/sheet-root";
 import { armToastAction } from "../../../test-support/toast-action";
 
 const mockUseQuery = jest.mocked(useQuery);
@@ -81,6 +82,14 @@ describe("nutrition goal editor", () => {
 		);
 		expect(goals.every((goal) => goal.sourcePreset === "buildMuscle")).toBe(
 			true,
+		);
+	});
+
+	it("keeps its root view, which its sheet needs", async () => {
+		await renderApp("/nutrition-goals");
+		expect(sheetRootOf(await screen.findByLabelText("Fat maximum"))).toHaveProp(
+			"collapsable",
+			false,
 		);
 	});
 

@@ -150,7 +150,9 @@ function WodEditorForm({
 	const canSave = name.trim() !== "" && !busy;
 
 	return (
-		<View style={styles.root}>
+		// Flattened, this view counts as a sheet header in react-native-screens,
+		// which then gives the ScrollView no height (APP-1491).
+		<View style={styles.root} collapsable={false}>
 			<ScrollView
 				contentInsetAdjustmentBehavior="automatic"
 				automaticallyAdjustKeyboardInsets

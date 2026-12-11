@@ -443,7 +443,12 @@ export function PersonalFoodEditor({
 		</View>
 	);
 	return (
-		<View style={{ flex: 1, backgroundColor: colors.bg }}>
+		<View
+			// Flattened, this view counts as a sheet header in react-native-screens,
+			// which then gives the ScrollView no height (APP-1491).
+			collapsable={false}
+			style={{ flex: 1, backgroundColor: colors.bg }}
+		>
 			{chrome === "route" ? (
 				<Stack.Screen options={routeOptions} />
 			) : (
