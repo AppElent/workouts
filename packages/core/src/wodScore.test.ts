@@ -5,7 +5,9 @@ import {
 	formatMovement,
 	formatScore,
 	hostedLevelLabel,
+	type PrImprovementUnits,
 	parseClockInput,
+	prImprovement,
 	scoreRank,
 	sortLeaderboard,
 	validateWodScore,
@@ -212,4 +214,66 @@ describe("formatMovement", () => {
 		expect(formatMovement({ name: "Run", distance: 400 })).toBe("Run 400 m");
 		expect(formatMovement({ name: "Pull-ups" })).toBe("Pull-ups");
 	});
+});
+
+describe("prImprovement", () => {
+	const units: Record<"en" | "nl", PrImprovementUnits> = {
+		en: {
+			rounds: { one: "{count} round", other: "{count} rounds" },
+			reps: { one: "{count} rep", other: "{count} reps" },
+		},
+		nl: {
+			rounds: { one: "{count} ronde", other: "{count} rondes" },
+			reps: { one: "{count} herh.", other: "{count} herh." },
+		},
+	};
+	const amrap = (rounds: number, reps?: number) => ({ rounds, reps });
+
+	// APP-1552: more rounds with fewer extra reps read as "+99996 reps".
+	it.each([
+		["amrap", amrap(4, 8), amrap(5, 12), "+1 round 4 reps", "+1 ronde 4 herh."],
+		["amrap", amrap(4, 8), amrap(5, 4), "+1 round", "+1 ronde"],
+		["amrap", amrap(4, 8), amrap(5, 8), "+1 round", "+1 ronde"],
+		["amrap", amrap(4, 8), amrap(5), "+1 round", "+1 ronde"],
+		["amrap", amrap(4, 8), amrap(6, 4), "+2 rounds", "+2 rondes"],
+		["amrap", amrap(4, 8), amrap(6, 9), "+2 rounds 1 rep", "+2 rondes 1 herh."],
+		["amrap", amrap(4, 8), amrap(4, 12), "+4 reps", "+4 herh."],
+		["amrap", amrap(4, 8), amrap(4, 9), "+1 rep", "+1 herh."],
+		["amrap", amrap(4, 8), amrap(4, 8), null, null],
+		["amrap", amrap(4, 8), amrap(3, 20), null, null],
+		["emom", { reps: 100 }, { reps: 105 }, "+5 reps", "+5 herh."],
+		["emom", { reps: 100 }, { reps: 101 }, "+1 rep", "+1 herh."],
+		["emom", { reps: 100 }, { reps: 100 }, null, null],
+	] as const)(
+		"%s: %o, then %o reads %s / %s",
+		(type, previous, current, en, nl) => {
+			expect(prImprovement(type, current, previous, "en", units.en)).toBe(en);
+			expect(prImprovement(type, current, previous, "nl", units.nl)).toBe(nl);
+		},
+	);
+
+	it.each(["en", "nl"] as const)(
+		"keeps For Time and Load the same in %s",
+		(locale) => {
+			const improvement = (
+				type: "forTime" | "load",
+				current: Parameters<typeof prImprovement>[1],
+				previous: Parameters<typeof prImprovement>[2],
+			) => prImprovement(type, current, previous, locale, units[locale]);
+			const finish = { timeSeconds: 200 };
+			const capped = { timeCapped: true, reps: 12 };
+			expect(improvement("forTime", { timeSeconds: 188 }, finish)).toBe(
+				"−0:12",
+			);
+			expect(improvement("forTime", finish, capped)).toBeNull();
+			expect(improvement("forTime", capped, finish)).toBeNull();
+			expect(
+				improvement(
+					"load",
+					{ load: 102.5, loadUnit: "kg" },
+					{ load: 100, loadUnit: "kg" },
+				),
+			).toBe("+2.5 kg");
+		},
+	);
 });

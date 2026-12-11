@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing what a paired Apple Watch may call, its key, pairing, or the /watch/v1 routes.
-version: 1.1.0
+version: 1.2.0
 status: current
 ---
 
@@ -35,6 +35,24 @@ precedent: Gather's watch API.
 - **Handoff** (unchanged from the spike, APP-1178): WatchConnectivity
   application context `{ deviceKey, siteUrl, units, defaultRestSeconds, locale }`,
   or `{ unpaired: true }`. `deviceKey` is `pair`'s `key`.
+- **Nudge:** after a write on the phone that the watch may show, the phone
+  sends the same context again with a new `sentAt` (seconds since 1970): a few
+  seconds after the last write, or when the app leaves the foreground
+  (`nudgeWatch`). The watch reads a newer `sentAt` as "something changed" and
+  fetches `home` again (APP-1183).
+- **Complications** never call this API and never see the key. They draw the
+  last `home` answer, which the watch app keeps in the app group and wipes with
+  the key. The watch app reloads them after every answer.
+- **Hourly:** the watch app asks watchOS for a background fetch 20 minutes
+  ahead (`Glance.fetchEvery`). watchOS keeps one request, and a new one cancels
+  it, so a wake from the phone or closing the app asks only when nothing is
+  pending. A fetch that succeeded, or the background fetch itself, asks for the
+  next one. watchOS drops a request that comes due while the app is open, so
+  closing the app asks again when the date has passed. After a wake, a request
+  20 minutes overdue counts as lost and is asked again (`Glance.nextFetch`).
+  watchOS wakes only an app with a complication on the active face, and may
+  delay or skip a wake, so an hour is the aim and not a guarantee. Opening the
+  watch app always fetches.
 - **What ends a key:** `watch.revoke`; `watch.forgetSession` on sign-out;
   Clerk's `session.ended`, `session.removed` and `session.revoked` webhook
   events for the session that paired it; account deletion (in the app, via

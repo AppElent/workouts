@@ -63,6 +63,7 @@
 			"./plugins/disable-shake-to-edit",
 			"expo-widgets",
 			"@bacons/apple-targets",
+			"./plugins/with-watch-core",
 			"./plugins/with-extension-versions",
 			[
 				"@sentry/react-native/expo",

@@ -130,7 +130,7 @@
           date: String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!),
           energy: goals ? .init(goal: 2300, eaten: over ? 2510 : 460, left: over ? -210 : 1840) : nil,
           protein: goals ? .init(goal: 160, direction: "min", eaten: protein, left: 160 - protein) : nil),
-        week: .init(sessions: 2, runs: 1),
+        week: .init(sessions: 3, volumeKg: 18240, runs: 1, runMeters: 8200),
         nextRoutine: scenario == "noroutines" ? nil : routines.routines[0],
         doneRoutine: over || scenario == "done" ? .init(id: "r3", name: "Benen", minutes: 52) : nil)
     }

@@ -1,0 +1,360 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ g protein": {
+      "comment": "Protein left, under the kcal left.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ g eiwit"
+          }
+        }
+      }
+    },
+    "%lld rides": {
+      "comment": "Vandaag, footer: Rides this week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ride"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rides"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rit"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ritten"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld runs": {
+      "comment": "Vandaag, footer: Runs this week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sessions": {
+      "comment": "Vandaag, footer: Strength Sessions this week.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld session"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessions"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessie"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sessies"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "+%@ kcal over": {
+      "comment": "Energy over today's goal.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%@ kcal te veel"
+          }
+        }
+      }
+    },
+    "As of %@": {
+      "comment": "The offline copy is from another day: \"As of yesterday\".",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stand van %@"
+          }
+        }
+      }
+    },
+    "Calories and protein left of today's goals.": {
+      "comment": "Complication description.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calorieën en eiwit over van je doelen van vandaag."
+          }
+        }
+      }
+    },
+    "Goal reached": {
+      "comment": "Vandaag: a minimum kcal goal is reached.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doel gehaald"
+          }
+        }
+      }
+    },
+    "KCAL": {
+      "comment": "Under the number in the ring.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KCAL"
+          }
+        }
+      }
+    },
+    "Left today": {
+      "comment": "Complication name and title: nutrition left today.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over vandaag"
+          }
+        }
+      }
+    },
+    "No copy on this watch yet": {
+      "comment": "Under \"Open Foundry\".",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen kopie op deze watch"
+          }
+        }
+      }
+    },
+    "No nutrition goal yet": {
+      "comment": "Today without goals.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen voedingsdoel"
+          }
+        }
+      }
+    },
+    "Open Foundry": {
+      "comment": "No copy on this watch, and what the Start complication does.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Foundry"
+          }
+        }
+      }
+    },
+    "Opens your session, or Foundry.": {
+      "comment": "Complication description.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent je sessie, of Foundry."
+          }
+        }
+      }
+    },
+    "PROTEIN": {
+      "comment": "Under the number in the ring, when protein is the only goal.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EIWIT"
+          }
+        }
+      }
+    },
+    "Protein reached": {
+      "comment": "Protein goal met.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eiwit gehaald"
+          }
+        }
+      }
+    },
+    "Sessions, volume, runs and rides since Monday.": {
+      "comment": "Complication description.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessies, volume, runs en ritten sinds maandag."
+          }
+        }
+      }
+    },
+    "Set goals on your iPhone": {
+      "comment": "No nutrition goals.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel je doelen in op je iPhone"
+          }
+        }
+      }
+    },
+    "Start": {
+      "comment": "Complication name.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "This week": {
+      "comment": "Complication name and title.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze week"
+          }
+        }
+      }
+    },
+    "Week of %@": {
+      "comment": "The copy is from an earlier week; its Monday.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week van %@"
+          }
+        }
+      }
+    },
+    "yesterday": {
+      "comment": "Routine last done yesterday.",
+      "extractionState": "manual",
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gisteren"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

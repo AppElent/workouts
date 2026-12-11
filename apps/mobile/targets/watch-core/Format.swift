@@ -50,6 +50,11 @@ public enum LoadFormat {
     "\(whole(kg, locale: locale)) kg"
   }
 
+  /// "8,2 km".
+  public static func distance(meters: Double, locale: Locale) -> String {
+    "\(number(meters / 1000, locale: locale, grouping: true)) km"
+  }
+
   /// "8 · 7 · 6": last time's reps.
   public static func repsList(_ sets: [WatchSession.Load], locale: Locale) -> String {
     sets.map { number($0.reps, locale: locale) }.joined(separator: " · ")

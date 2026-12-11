@@ -10,6 +10,7 @@ import { act, fireEvent, screen } from "expo-router/testing-library";
 import * as Flow from "../../../../app/(app)/start-activity/_layout";
 import * as Endurance from "../../../../app/(app)/start-activity/endurance";
 import * as Picker from "../../../../app/(app)/start-activity/index";
+import * as WodEditor from "../../../../app/(app)/start-activity/wod-editor";
 import { renderApp } from "../../../test-support/render-app";
 
 const routines = [{ _id: "routine-1", name: "Push day", exercises: [] }];
@@ -119,4 +120,12 @@ it("offers Resume instead of creating a second active strength session", async (
 	).toBeTruthy();
 	await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
 	expect(mutations.get("workoutSessions:create")).not.toHaveBeenCalled();
+});
+it("names the WOD editor in its header", async () => {
+	await renderApp("/start-activity/wod-editor", {
+		"start-activity/_layout": Flow,
+		"start-activity/wod-editor": WodEditor,
+	});
+	expect(await screen.findByText("WOD")).toBeTruthy();
+	expect(screen.queryByText("wod-editor")).toBeNull();
 });

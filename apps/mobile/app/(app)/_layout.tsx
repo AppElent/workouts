@@ -164,7 +164,7 @@ export default function AppLayout() {
 										name="wod-editor"
 										options={{
 											title: t.training.wod,
-											presentation: "formSheet",
+											presentation: "modal",
 										}}
 									/>
 									<Stack.Screen

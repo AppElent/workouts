@@ -65,7 +65,8 @@ final class TodayTests: XCTestCase {
       "doneRoutine":{"id":"r3","name":"Benen","minutes":null}}
       """
     let home = try JSONDecoder().decode(WatchHome.self, from: Data(json.utf8))
-    XCTAssertEqual(home.week, .init(sessions: 2, runs: 1))
+    XCTAssertEqual(home.week,
+      .init(from: "2026-12-07", sessions: 2, volumeKg: 18240, runs: 1, runMeters: 8200, rides: 0, rideMeters: 0))
     XCTAssertEqual(home.nutrition?.energy?.leftMark, "~ ")
     XCTAssertEqual(home.doneRoutine?.name, "Benen")
     XCTAssertNil(home.doneRoutine?.minutes)
