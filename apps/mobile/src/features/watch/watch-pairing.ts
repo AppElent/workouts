@@ -21,6 +21,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
 import {
 	addWatchStateListener,
 	getWatchState,
@@ -28,6 +29,7 @@ import {
 	type WatchState,
 } from "../../../modules/watch-connectivity";
 import { api } from "../../convex/api";
+import { onChange } from "../../convex/changes";
 import type { Locale } from "../../i18n";
 import {
 	convexSiteUrl,
@@ -45,6 +47,14 @@ const SETTINGS = "foundry.watch.settings";
 const FRESH_MS = 60_000;
 /** Convex holds a mutation while offline; a handoff must not wait on it. */
 const CALL_TIMEOUT_MS = 15_000;
+/** Writes this close together reach the watch as one nudge. */
+const NUDGE_MS = 3_000;
+/** Writes that change nothing the watch shows. */
+const NOT_ON_WATCH = new Set([
+	"watch",
+	"nutritionDrafts",
+	"nutritionFoodPhotos",
+]);
 
 export type StoredPairing = {
 	userId: string;
@@ -335,6 +345,52 @@ export function syncWatch(input: SyncInput): Promise<SyncResult> {
 }
 
 /**
+ * Something changed on the phone: the same pairing goes out again, with a new
+ * `sentAt`. WatchConnectivity wakes the watch app for it, which then fetches
+ * its data and redraws the complications (APP-1183). Never pairs or unpairs.
+ */
+export function nudgeWatch(locale: Locale): Promise<boolean> {
+	return inTurn(async () => {
+		if (signingOut(Date.now())) return false;
+		const settings = await readSettings();
+		const stored = await readPairing();
+		if (!stored || settings.unpaired) return false;
+		await send(stored, settings, locale);
+		return true;
+	});
+}
+
+/**
+ * Nudges a few seconds after the last write, or at once when the app leaves
+ * the foreground, where its timers stop. Returns the stop function.
+ */
+export function nudgeOnChanges(nudge: () => Promise<unknown>): () => void {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const flush = () => {
+		if (timer === undefined) return;
+		clearTimeout(timer);
+		timer = undefined;
+		nudge().catch((error: unknown) => {
+			// The watch catches up at its next hourly refresh or when opened.
+			console.warn("[watch] nudge failed", String(error));
+		});
+	};
+	const stopChanges = onChange((functionName) => {
+		if (NOT_ON_WATCH.has(functionName.split(":")[0])) return;
+		clearTimeout(timer);
+		timer = setTimeout(flush, NUDGE_MS);
+	});
+	const appState = AppState.addEventListener("change", (state) => {
+		if (state !== "active") flush();
+	});
+	return () => {
+		stopChanges();
+		appState.remove();
+		clearTimeout(timer);
+	};
+}
+
+/**
  * Sign-out, before Clerk ends the session: Convex drops the watches this
  * session paired, then the phone forgets its pairing. Offline, Clerk's session
  * webhook catches up on Convex's side; sign-out never waits long on it.
@@ -440,4 +496,8 @@ export function useWatchPairing(locale: Locale) {
 		settings,
 		knownKey,
 	]);
+
+	useEffect(() => {
+		if (canPair) return nudgeOnChanges(() => nudgeWatch(locale));
+	}, [canPair, locale]);
 }

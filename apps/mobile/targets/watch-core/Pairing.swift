@@ -109,6 +109,12 @@ public enum PhoneContext {
         locale: locale, modules: modules, restTap: restTap))
   }
 
+  /// When the phone sent this context, in seconds since 1970: the same pairing sent
+  /// again says that something changed there (APP-1183).
+  public static func sentAt(_ context: [String: Any]) -> Double? {
+    (context["sentAt"] as? NSNumber)?.doubleValue
+  }
+
   /// `https://host[:port]` with nothing after it, or nil.
   static func httpsOrigin(_ value: String) -> String? {
     guard let url = URLComponents(string: value), url.scheme == "https",

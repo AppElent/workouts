@@ -17,8 +17,10 @@
  * plugin resolves `icon` against this folder, not the project root, so the
  * app's `./assets/…` path is rebased two levels up.
  *
- * `Core/` is Foundation only, so its unit tests run on the Mac as a Swift
- * package (`targets/Package.swift`, `pnpm --filter @foundry/mobile watch:test`).
+ * `targets/watch-core/` is the Foundation-only core, shared with the
+ * complications (`targets/watch-widgets/`) through `plugins/with-watch-core.js`.
+ * Its unit tests run on the Mac as a Swift package (`targets/Package.swift`,
+ * `pnpm --filter @foundry/mobile watch:test`).
  */
 const path = require("node:path");
 
@@ -30,7 +32,7 @@ module.exports = (config) => ({
 	icon: path.posix.join("../..", config.icon),
 	bundleIdentifier: ".watchkitapp",
 	deploymentTarget: "11.0",
-	frameworks: ["SwiftUI", "WatchConnectivity", "Security"],
+	frameworks: ["SwiftUI", "WatchConnectivity", "WidgetKit", "Security"],
 	entitlements: {
 		"com.apple.security.application-groups": [
 			`group.${config.ios.bundleIdentifier}`,

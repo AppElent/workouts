@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import WatchKit
+import WidgetKit
 
 /// The watch's state (APP-1180, APP-1181): the pairing from the Keychain, the
 /// offline copy of the last answers, the outbox, and the Training screen's
@@ -44,14 +45,31 @@ final class WatchStore: ObservableObject {
   }
 
   private let directory: URL
+  /// In the app group, where the complications read it (APP-1183).
+  private let homeCopy: HomeCopy
+  /// Where builds before the complications kept it; nil without an app group.
+  private let oldHomeCopy: HomeCopy?
   private let outbox: Outbox
   private var finishedHere: String?
   private var retryTask: Task<Void, Never>?
   private var refreshAgain = false
+  /// What the last phone context set off, or the refresh that follows another,
+  /// for a background wake to wait on.
+  private var received: Task<Void, Never>?
+  /// A complication or the Live Activity opened the app: the link decides the
+  /// screen, not the last used module.
+  private(set) var linked = false
+  /// What the Start complication opened on the saved copy, until an answer
+  /// says whether a session really runs.
+  private var startOpened: [WatchModule]?
 
   init() {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     directory = base.appendingPathComponent("foundry-watch", isDirectory: true)
+    let shared = AppGroup.directory()
+    homeCopy = HomeCopy(directory: shared ?? directory)
+    oldHomeCopy = shared == nil ? nil : HomeCopy(directory: directory)
+    if let oldHomeCopy, homeCopy.adopt(oldHomeCopy) { WidgetCenter.shared.reloadAllTimelines() }
     outbox = Outbox(file: directory.appendingPathComponent("outbox.json"))
     var stored = KeyStore.load()
     #if DEBUG
@@ -79,10 +97,18 @@ final class WatchStore: ObservableObject {
 
   // MARK: - Pairing
 
-  func receive(_ message: PhoneMessage) {
+  /// `sentAt`: when the phone sent it. The same pairing with a newer time means
+  /// that something changed on the phone (`nudgeWatch`); with the time already
+  /// seen it is the context this launch got before.
+  func receive(_ message: PhoneMessage, sentAt: Double? = nil) {
+    let seen = UserDefaults.standard.double(forKey: "lastContextAt")
+    if let sentAt { UserDefaults.standard.set(sentAt, forKey: "lastContextAt") }
     switch message {
     case let .paired(next):
-      guard next != pairing else { return }
+      guard next != pairing else {
+        if let sentAt, sentAt > seen { received = Task { await refresh() } }
+        return
+      }
       let newKey = next.deviceKey != pairing?.deviceKey
       do {
         try KeyStore.save(next)
@@ -91,7 +117,7 @@ final class WatchStore: ObservableObject {
         revoked = false
         NSLog("[watch] pairing stored in keychain")
         let outbox = outbox
-        Task {
+        received = Task {
           // The old key's outbox is gone before the new key sends anything.
           if newKey { await outbox.wipe() }
           await refresh()
@@ -109,6 +135,22 @@ final class WatchStore: ObservableObject {
     }
   }
 
+  /// Waits until what the phone sent is fetched and kept, so a background wake
+  /// does not end before the complications have the new numbers.
+  func settle() async {
+    var waited: Task<Void, Never>?
+    while true {
+      if let received, received != waited {
+        await received.value
+        waited = received
+      } else if loading || refreshAgain {
+        guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+      } else {
+        return
+      }
+    }
+  }
+
   private func revoke() {
     KeyStore.delete()
     pairing = nil
@@ -122,7 +164,9 @@ final class WatchStore: ObservableObject {
     Task { await outbox.wipe() }
     LocalFile.remove(directory.appendingPathComponent("session.json"))
     LocalFile.remove(directory.appendingPathComponent("routines.json"))
-    LocalFile.remove(directory.appendingPathComponent("home.json"))
+    homeCopy.remove()
+    oldHomeCopy?.remove()
+    WidgetCenter.shared.reloadAllTimelines()
     session = nil
     routines = nil
     home = nil
@@ -161,9 +205,8 @@ final class WatchStore: ObservableObject {
     if let data = LocalFile.read(directory.appendingPathComponent("routines.json")) {
       routines = try? JSONDecoder().decode(RoutineList.self, from: data)
     }
-    if let data = LocalFile.read(directory.appendingPathComponent("home.json")) {
-      home = try? JSONDecoder().decode(WatchHome.self, from: data)
-    }
+    // The old one is still there only when it could not be moved.
+    home = homeCopy.read() ?? oldHomeCopy?.read()
   }
 
   private func save(_ data: Data, _ name: String) {
@@ -191,7 +234,8 @@ final class WatchStore: ObservableObject {
       loading = false
       if refreshAgain {
         refreshAgain = false
-        Task { await refresh() }
+        // Kept, so `settle()` also waits before this one has started.
+        received = Task { await refresh() }
       }
     }
     await flush(client)
@@ -200,6 +244,7 @@ final class WatchStore: ObservableObject {
       let (data, fresh) = try await client.session()
       guard isCurrent(client) else { return }
       noteFinishedElsewhere(fresh)
+      correctStart(hasSession: fresh != nil)
       session = fresh
       hasCopy = true
       save(data, "session.json")
@@ -217,7 +262,9 @@ final class WatchStore: ObservableObject {
       let (homeData, summary) = try await client.home()
       guard isCurrent(client) else { return }
       home = summary
-      save(homeData, "home.json")
+      // Only a copy the complications can read counts as up to date.
+      if (try? homeCopy.write(homeData)) != nil { HourlyRefresh.schedule(.fetched) }
+      WidgetCenter.shared.reloadAllTimelines()
     } catch let error as WatchAPIError {
       if isCurrent(client) { handle(error) }
     } catch {
@@ -253,10 +300,12 @@ final class WatchStore: ObservableObject {
     }
   }
 
+  /// Not while another session runs: that one is what the wearer came for.
   private func noteFinishedElsewhere(_ fresh: WatchSession?) {
+    if fresh != nil { finishedElsewhere = nil }
     guard let old = session, fresh?.id != old.id else { return }
     defer { finishedHere = nil }
-    guard finishedHere != old.id else { return }
+    guard fresh == nil, finishedHere != old.id else { return }
     let summary = Training.summary(old, local: local)
     let minutes = Int(Date().timeIntervalSince1970 - old.startedAt / 1000) / 60
     finishedElsewhere = Finished(name: old.name, sets: summary.sets, minutes: max(0, minutes))
@@ -284,12 +333,45 @@ final class WatchStore: ObservableObject {
     }
   }
 
+  // MARK: - Links
+
+  /// A tap on a complication.
+  func open(_ link: WatchLink) {
+    linked = true
+    path = Shell.path(for: link, hasSession: session != nil, modules: modules)
+    startOpened = link == .start ? path : nil
+    // The copy may be behind either way. Opening the app refreshes too; while
+    // that runs, this asks once more after it.
+    if link == .start { Task { await refresh() } }
+  }
+
+  /// Start leads to the running session, or to the list without one.
+  private func correctStart(hasSession: Bool) {
+    guard let opened = startOpened else { return }
+    startOpened = nil
+    guard let right = Shell.corrected(path, opened: opened, hasSession: hasSession, modules: modules) else { return }
+    path = right
+    // The wearer asked to start, not how the last session ended.
+    if !hasSession { finishedElsewhere = nil }
+  }
+
+  /// A tap on the session's Live Activity in the Smart Stack. The phone runs
+  /// the session, so Training opens even when this watch has not fetched it yet.
+  func openSession() {
+    linked = true
+    startOpened = nil
+    path = Shell.path(for: .start, hasSession: true, modules: modules)
+  }
+
+  func leave() { linked = false }
+
   // MARK: - Training
 
   /// "Log set": counts at once, goes out through the outbox (choice 5A),
   /// and starts the rest.
   func logSet(_ next: NextSet, weight: Double, reps: Double) {
     guard let session else { return }
+    startOpened = nil
     let change = LocalSet.change(
       sessionId: session.id, exerciseId: next.exerciseId, weight: weight, reps: reps, unit: next.unit,
       loggedAt: Date())
@@ -385,6 +467,7 @@ final class WatchStore: ObservableObject {
 
   /// "Start" in Vandaag: opens Training, which shows the start and its refusal.
   func startFromToday(routineId: String?) {
+    startOpened = nil
     finishedElsewhere = nil
     path = [.training]
     Task { await start(routineId: routineId) }

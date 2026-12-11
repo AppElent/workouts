@@ -1,12 +1,15 @@
 /**
- * The strength session's Live Activity: lock screen banner and Dynamic Island.
+ * The strength session's Live Activity: lock screen banner, Dynamic Island,
+ * and `bannerSmall`, which expo-widgets draws for `.small`: the Apple Watch's
+ * Smart Stack (APP-1183, `designs/watch/watch_final.md`).
  *
  * The `'widget'` directive compiles this function to a string that the widget
  * extension evaluates with `@expo/ui/swift-ui` as globals. It cannot close
  * over anything in this module: copy and colours arrive formatted in props
  * (see `live-activity-props.ts`). Both clocks are system timer texts, so they
  * keep counting while the app is suspended. At the rest's end a timer mask
- * swaps the countdown for "Rest over" without an update (`atRestEnd`);
+ * swaps the countdown for "Rest over" without an update (`atRestEnd`; the watch
+ * has its own mask, `smallGate`);
  * `isStale` (the app passes the rest's end as the stale date) and `restOver`
  * (the app saw the rest run out) keep it there.
  */
@@ -33,6 +36,7 @@ import {
 	minimumScaleFactor,
 	monospacedDigit,
 	multilineTextAlignment,
+	offset,
 	padding,
 	scaleEffect,
 	tint,
@@ -131,15 +135,16 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 		during: ReactNode,
 		after: ReactNode,
 		alignment: "leading" | "center" | "trailing",
+		mask: (afterEnd: boolean) => ReactNode = gate,
 	) => (
 		<ZStack alignment={alignment}>
 			<Mask>
 				{during}
-				<Mask.Content>{gate(false)}</Mask.Content>
+				<Mask.Content>{mask(false)}</Mask.Content>
 			</Mask>
 			<Mask>
 				{after}
-				<Mask.Content>{gate(true)}</Mask.Content>
+				<Mask.Content>{mask(true)}</Mask.Content>
 			</Mask>
 		</ZStack>
 	);
@@ -227,7 +232,90 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 		);
 	};
 
+	// Smart Stack: three lines on a black watch card, in SF Rounded.
+	const small = (color: string, weight: "regular" | "semibold") => [
+		font({ size: 14, weight, design: "rounded" }),
+		monospacedDigit(),
+		foregroundStyle(color),
+		lineLimit(1),
+		minimumScaleFactor(0.75),
+	];
+	const smallRest = [
+		font({ size: 24, weight: "bold", design: "rounded" }),
+		foregroundStyle(scheme.accent),
+		lineLimit(1),
+	];
+	const smallRestOver = (
+		<Text modifiers={[...smallRest, minimumScaleFactor(0.75)]}>
+			{props.labels.restOver}
+		</Text>
+	);
+	// watchOS ignores `luminanceToAlpha`, so `gate` hides nothing there, and a
+	// timer bar's track stays opaque: `colorInvert` turns it black, but the top
+	// text then blacks out the one below. So the mask is the last digit of a
+	// timer over the rest's last second, stretched until the slot sees only the
+	// digit's middle: open in a "0", solid in a "1". The offset puts the spot
+	// where the hole and the stem overlap in the slot's middle; it belongs to
+	// this font, size and width (APP-1183).
+	const smallGate = (afterEnd: boolean) =>
+		restEndsAt === null ? null : (
+			<Text
+				timerInterval={{
+					lower: new Date(restEndsAt - 1000),
+					upper: new Date(restEndsAt),
+				}}
+				countsDown={!afterEnd}
+				modifiers={[
+					font({ size: 24, weight: "bold" }),
+					monospacedDigit(),
+					multilineTextAlignment("trailing"),
+					lineLimit(1),
+					frame({ width: 70, alignment: "trailing" }),
+					offset({ x: -29 }),
+					scaleEffect({ x: 130, y: 5 }),
+				]}
+			/>
+		);
+	const smallCountdown = (
+		<HStack spacing={6} alignment="firstTextBaseline">
+			<Text modifiers={smallRest}>{props.labels.rest}</Text>
+			{countdown(scheme.accent, 24)}
+		</HStack>
+	);
+	const smallExercise = props.exercise
+		? [props.exercise, props.loadLine].filter(Boolean).join(" ")
+		: null;
+
 	return {
+		bannerSmall: (
+			<VStack
+				alignment="leading"
+				spacing={1}
+				modifiers={[
+					frame({ maxWidth: 10_000, alignment: "leading" }),
+					padding({ horizontal: 10, vertical: 8 }),
+					activityBackgroundTint(scheme.bg),
+				]}
+			>
+				<HStack spacing={4}>
+					<Text modifiers={small(scheme.muted, "semibold")}>{props.title}</Text>
+					<Spacer />
+					{elapsed(scheme.muted, 14, 56)}
+				</HStack>
+				{resting
+					? atRestEnd(smallCountdown, smallRestOver, "leading", smallGate)
+					: restOver
+						? smallRestOver
+						: null}
+				{smallExercise ? (
+					<Text modifiers={small(scheme.text, "regular")}>
+						{resting || restOver
+							? `${props.labels.next}: ${smallExercise}`
+							: smallExercise}
+					</Text>
+				) : null}
+			</VStack>
+		),
 		banner: (
 			<VStack
 				alignment="leading"

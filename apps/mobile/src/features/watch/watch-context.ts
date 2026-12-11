@@ -2,7 +2,7 @@
  * The application context the phone hands the Foundry watch app (APP-1178,
  * `designs/watch/watch_final.md` › Watch API): `{ deviceKey, siteUrl, units,
  * defaultRestSeconds, locale, modules, restTap }`, or `{ unpaired: true }`. The watch reads it in
- * `targets/watch/Core/Pairing.swift` (`PhoneContext`); the keys here and there
+ * `targets/watch-core/Pairing.swift` (`PhoneContext`); the keys here and there
  * must match.
  */
 import type { Locale } from "../../i18n";

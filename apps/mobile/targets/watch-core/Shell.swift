@@ -15,6 +15,25 @@ public enum Shell {
     if let last, modules.contains(last) { return last }
     return nil
   }
+
+  /// Where a complication leads. A module the phone took off this watch gives
+  /// way to the list.
+  public static func path(for link: WatchLink, hasSession: Bool, modules: [WatchModule]) -> [WatchModule] {
+    switch link {
+    case .today: modules.contains(.today) ? [.today] : []
+    case .start: hasSession && modules.contains(.training) ? [.training] : []
+    }
+  }
+
+  /// "Start" opened `opened` on the saved copy; now the server said whether a
+  /// session runs. Nil when nothing has to change, also once the wearer has
+  /// gone somewhere else.
+  public static func corrected(_ path: [WatchModule], opened: [WatchModule], hasSession: Bool, modules: [WatchModule])
+    -> [WatchModule]?
+  {
+    let right = Self.path(for: .start, hasSession: hasSession, modules: modules)
+    return path == opened && path != right ? right : nil
+  }
 }
 
 /// What the watch shows before any module (the Shell states).

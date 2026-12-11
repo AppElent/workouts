@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// The shell (`designs/watch/watch_final.md` › Shell): the pairing states,
 /// then the module list, opening straight into a running session.
@@ -42,8 +43,16 @@ struct RootView: View {
     }
     .task { await store.refresh() }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .active { Task { await store.refresh() } }
+      switch phase {
+      case .active: Task { await store.refresh() }
+      case .background: store.leave()
+      default: break
+      }
     }
+    .onOpenURL { url in
+      if let link = WatchLink(url: url) { store.open(link) }
+    }
+    .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in store.openSession() }
     .onChange(of: store.hasCopy) { _, hasCopy in
       if hasCopy { openFirst() }
     }
@@ -52,7 +61,7 @@ struct RootView: View {
 
   /// Straight into a running session, else the last used module.
   private func openFirst() {
-    guard store.path.isEmpty,
+    guard store.path.isEmpty, !store.linked,
       let module = Shell.opening(hasSession: store.session != nil, last: store.lastModule, modules: store.modules)
     else { return }
     store.path = [module]
