@@ -200,6 +200,23 @@ describe("suggestNextLoad", () => {
 				last: session([set(0, 12)], [8]),
 			})?.sets,
 		).toEqual([{ weight: 0, reps: 13 }]);
+		// A hold for RPE keeps the plan, also for a count.
+		expect(
+			suggestNextLoad({
+				timed: true,
+				bodyweight: true,
+				stepKg: 2.5,
+				last: session([set(0, 45, { rpe: 9 })], [30]),
+			}),
+		).toEqual({ kind: "hold", unit: "kg", sets: [{ weight: 0, reps: 30 }] });
+		expect(
+			suggestNextLoad({
+				timed: false,
+				bodyweight: true,
+				stepKg: 2.5,
+				last: session([set(0, 12, { rpe: 9 })], [8]),
+			})?.sets,
+		).toEqual([{ weight: 0, reps: 8 }]);
 	});
 
 	it("never judges drop or failure sets, also when a session had nothing else", () => {

@@ -111,13 +111,23 @@ export function suggestNextLoad(
 	if (!first) return null;
 	const unit = first.set.unit;
 	const missedLast = missedKg(last);
+	let kind: NextLoadKind;
+	if (missedLast.length > 0) {
+		const missedBefore = before ? missedKg(before) : [];
+		const twice = missedLast.some((load) =>
+			missedBefore.some((other) => Math.abs(other - load) < EPSILON_KG),
+		);
+		kind = twice ? "reset" : "hold";
+	} else kind = hard(last) ? "hold" : "increase";
+
 	// When only the count can grow (a hold, or bodyweight without added load),
-	// a hit builds on what was done; otherwise the load grows and a plan keeps
-	// its reps. After a miss the reps stay as planned (or as the first working
-	// set did, without a plan).
+	// an increase builds on what was done; otherwise a plan keeps its reps,
+	// also on a hold for RPE. After a miss the reps stay as planned (or as the
+	// first working set did, without a plan).
 	const countGrows =
-		input.timed ||
-		(input.bodyweight && outcome.every(({ set }) => set.weight <= 0));
+		kind === "increase" &&
+		(input.timed ||
+			(input.bodyweight && outcome.every(({ set }) => set.weight <= 0)));
 	const sets = outcome.map(({ set, planned, target }) => ({
 		weight: convertLoad(set.weight, set.unit, unit),
 		reps:
@@ -130,15 +140,6 @@ export function suggestNextLoad(
 	if (sets.some((set) => set.reps < 1)) return null;
 	const step = unit === "lbs" ? LB_STEP : input.stepKg;
 	const unloaded = sets.every((set) => set.weight <= 0);
-
-	let kind: NextLoadKind;
-	if (missedLast.length > 0) {
-		const missedBefore = before ? missedKg(before) : [];
-		const twice = missedLast.some((load) =>
-			missedBefore.some((other) => Math.abs(other - load) < EPSILON_KG),
-		);
-		kind = twice ? "reset" : "hold";
-	} else kind = hard(last) ? "hold" : "increase";
 
 	if (kind === "hold") return { kind, unit, sets };
 	if (input.timed) {
