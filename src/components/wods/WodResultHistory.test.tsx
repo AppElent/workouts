@@ -3,7 +3,7 @@ import { scoreRank } from "@foundry/core";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { cloneElement, type ReactElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { LocaleProvider } from "#/lib/i18n";
+import { type Locale, LocaleProvider } from "#/lib/i18n";
 import {
 	WodResultHistory,
 	wodPlotValues,
@@ -27,6 +27,7 @@ function renderHistory(
 	type: Doc<"wods">["type"],
 	scores: Partial<Doc<"wodResults">>[],
 	timeCapSeconds?: number,
+	locale: Locale = "en",
 ) {
 	const results = scores.map((score, i) => ({
 		_id: `result-${i}`,
@@ -35,7 +36,7 @@ function renderHistory(
 		...score,
 	})) as Doc<"wodResults">[];
 	return render(
-		<LocaleProvider initialLocale="en">
+		<LocaleProvider initialLocale={locale}>
 			<WodResultHistory
 				type={type}
 				results={results}
@@ -129,12 +130,29 @@ it("shows the For Time hover value as a clock time", async () => {
 	await vi.waitFor(() => expect(hoverLabel(container)).toBe("Result : 6:02"));
 });
 
+// APP-1553: Load and EMOM hover values read "rank : 100", in kg for a lbs load.
 it.each([
-	["load", { load: 100, loadUnit: "kg" }, "rank : 100"],
-	["emom", { reps: 42 }, "rank : 42"],
-] as const)("keeps the raw %s hover value", async (type, score, label) => {
-	const container = renderHistory(type, [score, score]);
-	await vi.waitFor(() => expect(hoverLabel(container)).toBe(label));
+	["load", { load: 100, loadUnit: "kg" }, "en", "Result : 100 kg"],
+	["load", { load: 100, loadUnit: "kg" }, "nl", "Resultaat : 100 kg"],
+	["load", { load: 225, loadUnit: "lbs" }, "en", "Result : 225 lbs"],
+	["emom", { reps: 42 }, "en", "Result : 42 reps"],
+	["emom", { reps: 42 }, "nl", "Resultaat : 42 reps"],
+] as const)(
+	"shows the %s hover value %o in %s as the logged score",
+	async (type, score, locale, label) => {
+		const container = renderHistory(type, [score, score], undefined, locale);
+		await vi.waitFor(() => expect(hoverLabel(container)).toBe(label));
+	},
+);
+
+it("keeps decimal Load ticks", () => {
+	const labels = yAxisLabels(
+		renderHistory("load", [
+			{ load: 1, loadUnit: "kg" },
+			{ load: 1.5, loadUnit: "kg" },
+		]),
+	);
+	expect(labels.some((label) => label?.includes("."))).toBe(true);
 });
 
 // APP-1360: AMRAP ranks are rounds × 100000 + reps and read as "500012".
