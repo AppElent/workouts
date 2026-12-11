@@ -24,19 +24,16 @@
 				"applicationArchivePath": "ios/build/Build/Products/*-iphonesimulator/*.app"
 			}
 		},
-		"preview": {
+		"preview-internal": {
+			"distribution": "internal",
 			"autoIncrement": true,
 			"channel": "preview",
 			"environment": "preview",
-			"env": {
-				"APP_VARIANT": "preview"
-			}
-		},
-		"preview-internal": {
-			"extends": "preview",
-			"distribution": "internal",
 			"android": {
 				"buildType": "apk"
+			},
+			"env": {
+				"APP_VARIANT": "preview"
 			}
 		},
 		"production": {
@@ -49,11 +46,6 @@
 		}
 	},
 	"submit": {
-		"preview": {
-			"ios": {
-				"ascAppId": "6824221239"
-			}
-		},
 		"production": {
 			"ios": {
 				"ascAppId": "6811609419"
