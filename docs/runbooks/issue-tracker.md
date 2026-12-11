@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when creating, labelling, or triaging issues.
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Foundry issue tracker
@@ -21,15 +21,15 @@ PRs live on this checkout's GitHub remote.
 
 ## Triage labels
 
-Skill role names map to Linear labels and statuses:
+Skill role names map to Linear statuses and open questions, not to labels:
 
 | Role | In Linear | Meaning |
 | --- | --- | --- |
-| `needs-triage` | Status Backlog, no `ready-*` label | Maintainer needs to evaluate this issue |
-| `needs-info` | `ready-for-human`, plus a comment naming the missing information | Waiting on Eric or the reporter |
-| `ready-for-agent` | `ready-for-agent` label | Sharp, testable acceptance criteria and a blast radius; an agent can pick it up |
-| `ready-for-human` | `ready-for-human` label | Eric must do or decide something; a comment says what, where, and roughly how long |
-| `wontfix` | Status Canceled, with a comment saying why | Will not be actioned |
+| `needs-triage` | Status `Triage` | The issue still has to be sharpened |
+| `needs-info` | Status `Triage`, plus a comment naming the missing information; when only Eric can answer, an open Helm item or T3 question instead of the comment | Waiting on Eric or the reporter |
+| `ready-for-agent` | Status `Todo` | Sharp, testable acceptance criteria and a blast radius; an agent can pick it up |
+| `ready-for-human` | An open Helm item or T3 question linked to the issue; the status stays where the work is | Eric must do or decide something |
+| `wontfix` | Status `Canceled`, with a comment saying why | Will not be actioned |
 
 Every issue also carries `app:foundry` and a blast radius (`low`, `med`, or
 `high`). See the Factory workflow in [AGENTS.md](../../AGENTS.md#factory-workflow).
