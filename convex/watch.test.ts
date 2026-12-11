@@ -631,6 +631,8 @@ describe("routes", () => {
 	});
 
 	it("rate-limits a watch at 60 a minute with a burst of 120", async () => {
+		// The limit refills by the clock, so a slow run would earn a 121st request.
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 7, 8) });
 		const { t, alice } = setup();
 		const { key } = await pair(alice);
 		for (let i = 0; i < 120; i++)
