@@ -116,7 +116,7 @@ export function WodResultHistory({ type, results, timeCapSeconds }: Props) {
 	// "CAP+120" needs more room than "10:00".
 	const hasCappedTicks = plotValues.some((v) => v <= -FOR_TIME_TICK_SPAN);
 	const forTimeAxisWidth = hasCappedTicks ? 60 : 44;
-	const showsScore = type === "forTime" || type === "amrap";
+	const hasWholeTicks = type === "forTime" || type === "amrap";
 	const yAxisWidth = type === "forTime" ? forTimeAxisWidth : 36;
 
 	// Walk results oldest→newest, marking each new personal best and how much
@@ -170,7 +170,7 @@ export function WodResultHistory({ type, results, timeCapSeconds }: Props) {
 							fontSize={11}
 							width={yAxisWidth}
 							// Labels are whole seconds or rounds; a fractional tick would misstate them.
-							allowDecimals={!showsScore}
+							allowDecimals={!hasWholeTicks}
 							tickFormatter={wodRankTickFormatter(type)}
 						/>
 						<Tooltip
@@ -181,11 +181,10 @@ export function WodResultHistory({ type, results, timeCapSeconds }: Props) {
 								fontSize: 12,
 							}}
 							labelFormatter={dateLabel}
-							formatter={
-								showsScore
-									? (_value, _name, item) => [wodTooltipValue(item), t.result]
-									: undefined
-							}
+							formatter={(_value, _name, item) => [
+								wodTooltipValue(item),
+								t.result,
+							]}
 						/>
 						<Line
 							type="monotone"
