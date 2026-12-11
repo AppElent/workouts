@@ -106,8 +106,10 @@ references. Studies: [training](../../designs/app/training_final.html),
   a draft.
   Every Set logged from a plan stores the reps it was planned at
   (`sets.plannedReps`), so the next suggestion judges it against those, also
-  when a drop or failure set took a planned slot. Sets logged before the field
-  fall back to the Planned Set at the same working-set position. The Now card
+  when a drop or failure set took a planned slot. Sessions logged before the
+  field fall back to the Planned Set at the same position among non-warm-up
+  sets, as the app maps them. Holds, and bodyweight without added load, grow
+  from the count reached after a hit. The Now card
   offers it for all those sets of the exercise, each row, grouped or not, offers
   it for itself, and the set editor's plan line shows it ("On plan ·
   62.5 × 8 (+2.5)"). One tap makes it the plan. Train now and a session whose

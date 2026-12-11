@@ -313,8 +313,9 @@ export default defineSchema({
 		notes: v.optional(v.string()),
 		setType,
 		// The reps the set was planned at (APP-1223), so a next-load suggestion can
-		// judge it. Absent: no plan, or logged before APP-1223; then the session's
-		// Planned Set at the same working-set position says it.
+		// judge it. Absent: no plan, or logged before APP-1223; for a session
+		// where no set stored it, the Planned Set at the same position among
+		// non-warm-up sets says it.
 		plannedReps: v.optional(v.number()),
 		loggedAt: v.number(),
 		// Left by an earlier development schema; no new writes.

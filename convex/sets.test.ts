@@ -313,7 +313,7 @@ it("gives a next-load suggestion the last two other sessions and the routine's s
 	).rejects.toThrow();
 });
 
-it("judges next time against the reps an accepted suggestion planned", async () => {
+it("judges next time against the planned reps a set stored", async () => {
 	const t = convexTest(schema, modules);
 	const alice = t.withIdentity({ subject: "alice" });
 	const exerciseId = SHIPPED_EXERCISES[0]._id;
@@ -352,7 +352,8 @@ it("judges next time against the reps an accepted suggestion planned", async () 
 		exerciseId,
 		sessionId: await start(),
 	});
-	expect(sessions.map((session) => session.targetReps)).toEqual([[8, 5]]);
+	// The second set stored no planned reps in a session whose first did: no plan.
+	expect(sessions.map((session) => session.targetReps)).toEqual([[8, 0]]);
 	await expect(log(first, 3, { plannedReps: -1 })).rejects.toThrow();
 });
 
@@ -424,7 +425,9 @@ it("builds next-load history from working sets only, by working-set position", a
 		};
 	};
 
-	// An extra drop set does not shift the planned 8 onto the second working set.
+	// Logged before planned reps were stored: the Planned Sets map onto the
+	// sets that are not warm-ups, as the app maps them, and only working sets
+	// are judged. The drop set took the planned 8, so the last 5 was planned at 3.
 	await sessionWith(
 		[5, 8, 3],
 		[
@@ -434,17 +437,16 @@ it("builds next-load history from working sets only, by working-set position", a
 		],
 	);
 	let result = await suggest();
-	expect(result.targets[0]).toEqual([5, 8]);
-	expect(result.suggestion?.kind).toBe("hold");
+	expect(result.targets[0]).toEqual([5, 3]);
+	expect(result.suggestion?.kind).toBe("increase");
 
 	// A session with only a drop set is skipped, so it hides nothing before it.
 	await sessionWith([5], [[12, "drop", 40]]);
 	result = await suggest();
-	expect(result.targets[0]).toEqual([5, 8]);
-	expect(result.suggestion?.kind).toBe("hold");
+	expect(result.targets[0]).toEqual([5, 3]);
+	expect(result.suggestion?.sets[0]?.weight).toBe(62.5);
 
-	// A drop set in place of the planned 3: the stored planned reps say the
-	// second working set was planned at 8. A second miss at 60 kg resets.
+	// Stored planned reps win: the second working set was planned at 8 and missed.
 	await sessionWith(
 		[5, 3, 8],
 		[
@@ -455,7 +457,20 @@ it("builds next-load history from working sets only, by working-set position", a
 	);
 	result = await suggest();
 	expect(result.targets[0]).toEqual([5, 8]);
-	expect(result.suggestion?.kind).toBe("reset");
+	expect(result.suggestion?.kind).toBe("hold");
+
+	// Once a session stores planned reps, a set without them came from no plan.
+	await sessionWith(
+		[12, 10, 8],
+		[
+			[12, "working", 60, 12],
+			[12, "working", 60],
+			[10, "working", 60, 10],
+			[8, "working", 60, 8],
+		],
+	);
+	result = await suggest();
+	expect(result.targets[0]).toEqual([12, 0, 10, 8]);
 });
 
 it("returns sets and log results in their stored shape, with and without optional fields", async () => {

@@ -29,7 +29,7 @@ needs a migration; older apps never send them.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `sets.plannedReps` | `v.optional(v.number())` | The reps a set was planned at. The app sends it for every set logged from a plan, so the next suggestion judges the set against its own target, also when a drop or failure set took a planned slot. Absent: no plan, or logged before APP-1223; then the Planned Set at the same working-set position is used. |
+| `sets.plannedReps` | `v.optional(v.number())` | The reps a set was planned at. The app sends it for every set logged from a plan, so the next suggestion judges the set against its own target, also when a drop or failure set took a planned slot. Absent: no plan, or logged before APP-1223; in a session where no set stored it, the Planned Set at the same position among non-warm-up sets is used. |
 | `workoutSessions.exercises[].plannedSets[].percentOfOneRepMax` | `v.optional(v.union(v.number(), v.null()))` | A number: planned as that share of the 1RM, so a suggestion leaves it alone (also when planned through MCP). Null: planned as a load. Absent: a plan from before APP-1223, which gets no suggestion. APP-1348 asks for the same field. |
 
 With these, after a hit or a miss the suggestion keeps the planned reps; without

@@ -277,10 +277,17 @@ export const suggestionHistory = query({
 					)
 					.sort((a, b) => a.setNumber - b.setNumber);
 				// Sets logged before APP-1223 carry no planned reps: fall back to
-				// the Planned Set at the same working-set position.
-				const targetReps = own
-					.filter((set) => set.setType === "working")
-					.map((set, index) => set.plannedReps ?? planned?.[index]?.reps ?? 0);
+				// the Planned Set at the same position among sets that are not
+				// warm-ups, as the app maps them when it reopens a session. Once
+				// any set of the session stored its planned reps, one without came
+				// from no plan.
+				const work = own.filter((set) => set.setType !== "warmup");
+				const stored = work.some((set) => set.plannedReps !== undefined);
+				const targetReps = work.flatMap((set, index) =>
+					set.setType === "working"
+						? [set.plannedReps ?? (stored ? 0 : (planned?.[index]?.reps ?? 0))]
+						: [],
+				);
 				return {
 					sets: own.map(({ weight, unit, reps, rpe, setType }) => ({
 						weight,

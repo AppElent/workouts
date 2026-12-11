@@ -183,6 +183,25 @@ describe("suggestNextLoad", () => {
 		]);
 	});
 
+	it("grows a hold or an unloaded bodyweight set from the count reached", () => {
+		expect(
+			suggestNextLoad({
+				timed: true,
+				bodyweight: true,
+				stepKg: 2.5,
+				last: session([set(0, 45)], [30]),
+			})?.sets,
+		).toEqual([{ weight: 0, reps: 50 }]);
+		expect(
+			suggestNextLoad({
+				timed: false,
+				bodyweight: true,
+				stepKg: 2.5,
+				last: session([set(0, 12)], [8]),
+			})?.sets,
+		).toEqual([{ weight: 0, reps: 13 }]);
+	});
+
 	it("never judges drop or failure sets, also when a session had nothing else", () => {
 		expect(
 			suggestNextLoad({

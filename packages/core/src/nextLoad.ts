@@ -96,7 +96,8 @@ const missedKg = (session: NextLoadSession) =>
  *   off, rounded to the increment (10% off the seconds, in fives, for a hold).
  *   Without added load there is nothing to take off, so it holds.
  * The reps stay as planned, after a miss and after beating them; without a
- * plan a hit repeats the reps reached. Only working sets count: drop, failure
+ * plan a hit repeats the reps reached. A hold, or bodyweight without added
+ * load, grows from the count reached, since the count is what progresses. Only working sets count: drop, failure
  * and warm-up sets are never judged.
  * Null without a previous working set, or when a miss leaves no reps to plan.
  */
@@ -110,11 +111,21 @@ export function suggestNextLoad(
 	if (!first) return null;
 	const unit = first.set.unit;
 	const missedLast = missedKg(last);
-	// A plan keeps its reps, missed or beaten; without one, a hit repeats what
-	// was reached and a miss what the first working set did.
+	// When only the count can grow (a hold, or bodyweight without added load),
+	// a hit builds on what was done; otherwise the load grows and a plan keeps
+	// its reps. After a miss the reps stay as planned (or as the first working
+	// set did, without a plan).
+	const countGrows =
+		input.timed ||
+		(input.bodyweight && outcome.every(({ set }) => set.weight <= 0));
 	const sets = outcome.map(({ set, planned, target }) => ({
 		weight: convertLoad(set.weight, set.unit, unit),
-		reps: planned > 0 ? planned : missedLast.length > 0 ? target : set.reps,
+		reps:
+			missedLast.length > 0
+				? target
+				: planned > 0 && !countGrows
+					? planned
+					: set.reps,
 	}));
 	if (sets.some((set) => set.reps < 1)) return null;
 	const step = unit === "lbs" ? LB_STEP : input.stepKg;
