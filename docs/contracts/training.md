@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 2.4.1
+version: 2.5.0
 status: current
 ---
 
@@ -87,6 +87,35 @@ references. Studies: [training](../../designs/app/training_final.html),
   logged Sets but is not a completed Activity. Both clear drafts and wait for pending
   set writes.
 - Legacy history stays as recorded; never present prefilled targets as measured.
+- **Next-load suggestion** (APP-1223): from the exercise's last two other
+  sessions with a working set, `@foundry/core` `suggestNextLoad` suggests
+  the next load. Only working sets are judged; warm-up, drop and failure sets
+  never are, and a session with none of them is skipped. All working sets at or above their planned reps (or the first
+  working set's reps without a plan) and none above RPE 8 adds the exercise's
+  increment (+5 lb in pounds); a missed set holds; sets missed at the same load
+  two sessions running reset 10% lower, snapped to the increment. The reps stay
+  as planned, after a miss and after beating them; without a plan a hit repeats
+  the reps reached. 0 reps is always a miss. Holds add 5 s;
+  bodyweight without added load adds a rep. A held load is never rounded. It only
+  ever fills Planned Sets that are open, untouched, and planned by load, never
+  as a percentage of the 1RM, here or through MCP. `plannedSets[].percentOfOneRepMax`
+  says which: a percentage, or null for a load. A plan without the field predates
+  it and can be either, so it gets no suggestion. Nor does a grouped Set that
+  took over an earlier round's load, or a target that could not be logged (over
+  the limits, or no load on a loaded exercise). It never changes a logged Set or
+  a draft.
+  Every Set logged from a plan stores the reps it was planned at
+  (`sets.plannedReps`), so the next suggestion judges it against those, also
+  when a drop or failure set took a planned slot. Sessions logged before the
+  field fall back to the Planned Set at the same position among non-warm-up
+  sets, as the app maps them. Holds, and bodyweight without added load, grow
+  from the count reached after a hit. The Now card
+  offers it for all those sets of the exercise, each row, grouped or not, offers
+  it for itself, and the set editor's plan line shows it ("On plan ·
+  62.5 × 8 (+2.5)"). One tap makes it the plan. Train now and a session whose
+  routine was deleted always suggest; a Routine can switch suggestions off
+  (`routines.loadSuggestions`: absent means on, only `false` is stored, and an
+  absent argument leaves it alone).
 
 ### Train now
 
@@ -150,7 +179,11 @@ the app; there is no separate data.
   subtitle. Without advanced details it shows last time's sets, never an empty
   middle. Advanced adds percentage chips and optional RPE showing reps remaining
   (half values reachable), and the set's note. The 1RM source (measured, manual, estimated) is named
-  wherever it is used. Simple or advanced is a choice in the editor menu,
+  wherever it is used. The sheet shows one estimated 1RM, labelled with where it
+  comes from: this set, or history when the set gives none. How a percentage
+  relates to the 1RM is explained behind an info button under the chips, not
+  always on screen. Chip rows that scroll fade at their trailing edge while more
+  chips are off screen. Simple or advanced is a choice in the editor menu,
   remembered on the device; advanced only shows more and offers no other way to
   log. Simple shows the note field only when the set has a note.
 - **Note:** a logged Set can hold one note (`sets.notes`), stored trimmed, at most

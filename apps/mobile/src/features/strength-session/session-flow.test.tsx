@@ -82,8 +82,8 @@ const session = {
 		{
 			exerciseId,
 			plannedSets: [
-				{ weight: 60, reps: 8, unit: "kg" },
-				{ weight: 60, reps: 8, unit: "kg" },
+				{ weight: 60, reps: 8, unit: "kg", percentOfOneRepMax: null },
+				{ weight: 60, reps: 8, unit: "kg", percentOfOneRepMax: null },
 			],
 			references: {
 				measured: { value: 100, unit: "kg", date: 1, source: "actual" },
@@ -101,6 +101,8 @@ let loggedSets: Record<string, unknown>[] = [];
 let receipt: { setId: string; status: "saved" | "removed" } | null | undefined =
 	null;
 let online = true;
+let suggestionHistory: unknown = { enabled: true, sessions: [] };
+let bodyMetrics: unknown = null;
 const add = jest.fn();
 const update = jest.fn();
 const removeSet = jest.fn();
@@ -137,6 +139,8 @@ beforeEach(() => {
 	loggedSets = [];
 	receipt = null;
 	online = true;
+	suggestionHistory = { enabled: true, sessions: [] };
+	bodyMetrics = null;
 	add.mockReset();
 	update.mockReset();
 	removeSet.mockReset();
@@ -160,6 +164,7 @@ beforeEach(() => {
 				if (name === "sets:listForSession") return [key, loggedSets];
 				if (name === "sets:getLastForExercise") return [key, null];
 				if (name === "sets:getLogResult") return [key, receipt];
+				if (name === "sets:suggestionHistory") return [key, suggestionHistory];
 				return [key, empty];
 			}),
 		),
@@ -169,6 +174,7 @@ beforeEach(() => {
 		if (name === "workoutSessions:getActive")
 			return currentSession?.status === "active" ? currentSession : null;
 		if (name === "sets:getLogResult") return receipt;
+		if (name === "bodyMetrics:list") return bodyMetrics;
 		return null;
 	});
 	jest.mocked(useMutation).mockImplementation((reference) => {
@@ -1530,6 +1536,252 @@ describe("a set's note (APP-690)", () => {
 		expect(await screen.findByDisplayValue("narrow grip")).toBeTruthy();
 		await save();
 		expect(update.mock.calls[0][0]).not.toHaveProperty("notes");
+	});
+});
+
+describe("next-load suggestions (APP-1223)", () => {
+	const lastTime = (reps: number[]) => ({
+		enabled: true,
+		sessions: [
+			{
+				sets: reps.map((count) => ({
+					weight: 60,
+					unit: "kg",
+					reps: count,
+					rpe: null,
+					setType: "working",
+				})),
+				targetReps: [8, 8],
+			},
+		],
+	});
+
+	it("offers +2.5 on the Now card and the rows, and one tap plans it", async () => {
+		suggestionHistory = lastTime([8, 8]);
+		await mount();
+		const now = await screen.findByTestId("session-now-suggestion");
+		expect(screen.getByText("Suggested 62.5 × 8 (+2.5)")).toBeTruthy();
+		expect(
+			screen.getAllByRole("button", { name: "Accept suggestion +2.5" }),
+		).toHaveLength(2);
+		await fireEvent.press(now);
+		expect(
+			await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"),
+		).toHaveLength(2);
+		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
+		expect(
+			screen.queryAllByRole("button", { name: "Accept suggestion +2.5" }),
+		).toHaveLength(0);
+		await fireEvent.press(
+			(await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"))[0],
+		);
+		expect(add.mock.calls[0][0]).toMatchObject({
+			weight: 62.5,
+			reps: 8,
+			plannedReps: 8,
+		});
+	});
+
+	it("accepts one row from its own pill", async () => {
+		suggestionHistory = lastTime([8, 8]);
+		await mount();
+		const [first] = await screen.findAllByRole("button", {
+			name: "Accept suggestion +2.5",
+		});
+		await fireEvent.press(first as never);
+		expect(
+			await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"),
+		).toHaveLength(1);
+		expect(
+			screen.getAllByLabelText("Log Barbell Back Squat 60 × 8"),
+		).toHaveLength(1);
+	});
+
+	it("offers and accepts it on the rows of a grouped exercise", async () => {
+		suggestionHistory = lastTime([8, 8]);
+		const second = "shipped:exercise:barbell-bench-press";
+		const plannedSets = [1, 2].map(() => ({
+			weight: 60,
+			reps: 8,
+			unit: "kg" as const,
+			percentOfOneRepMax: null,
+		}));
+		const exercises = [
+			{ exerciseId, plannedSets },
+			{ exerciseId: second, plannedSets },
+		];
+		currentSession = { ...currentSession, exercises } as never;
+		const grouped = groupWith(
+			seedPlan(exercises, [], () => ({
+				exercise: { equipment: "barbell" },
+				bodyweight: false,
+				timed: false,
+				stepKg: 2.5,
+				measured: null,
+				estimated: null,
+				savedManual: null,
+				measuredDate: null,
+				last: null,
+			})),
+			exerciseId,
+			second,
+		);
+		workspaceStore.setPlan(planKey(), grouped.plan);
+		await mount();
+		const squats = () =>
+			(
+				workspaceStore.plan(planKey())?.groups[grouped.groupId as string]
+					?.rounds ?? []
+			)
+				.flatMap((round) => round.items)
+				.filter((row) => row.exerciseId === exerciseId);
+		const [first] = squats() as [PlanSet];
+		const pill = await screen.findByTestId(`session-suggest-${first.id}`);
+		expect(pill).toHaveTextContent("+2.5");
+		await fireEvent.press(pill);
+		expect(squats().map((row) => row.kg)).toEqual([62.5, 60]);
+		expect(screen.queryByTestId(`session-suggest-${first.id}`)).toBeNull();
+	});
+
+	it("holds after a miss, so nothing changes", async () => {
+		suggestionHistory = lastTime([8, 6]);
+		await mount();
+		await screen.findAllByLabelText("Log Barbell Back Squat 60 × 8");
+		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
+	});
+
+	it("shows nothing when the routine switched suggestions off", async () => {
+		suggestionHistory = { enabled: false, sessions: [] };
+		await mount();
+		await screen.findAllByLabelText("Log Barbell Back Squat 60 × 8");
+		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
+		expect(screen.queryByText(/Suggested/)).toBeNull();
+	});
+
+	it("merges into the set editor's plan line in Dutch and takes it in one tap", async () => {
+		writeLocal(PREFERENCE_KEYS.locale, "nl");
+		try {
+			suggestionHistory = lastTime([8, 8]);
+			await mount();
+			await fireEvent.press(
+				(await screen.findAllByLabelText(/set 1, .*60 × 8/))[0],
+			);
+			const line = await screen.findByTestId("session-editor-suggestion");
+			expect(screen.getByText("Volgens plan · 62,5 × 8 (+2,5)")).toBeTruthy();
+			await fireEvent.press(line);
+			expect(await screen.findByDisplayValue("62,5")).toBeTruthy();
+			expect(screen.queryByTestId("session-editor-suggestion")).toBeNull();
+		} finally {
+			writeLocal(PREFERENCE_KEYS.locale, "en");
+		}
+	});
+});
+
+describe("the set editor's 1RM and explanation (APP-1223)", () => {
+	let dimensions: jest.SpyInstance | undefined;
+	afterEach(() => {
+		dimensions?.mockRestore();
+		writeLocal(PREFERENCE_KEYS.locale, "en");
+	});
+	const openAdvanced = async () => {
+		writeLocal(PREFERENCE_KEYS.setEditorMode, "advanced");
+		currentSession = {
+			...currentSession,
+			exercises: [
+				{
+					...session.exercises[0],
+					references: {
+						measured: { value: 100, unit: "kg", date: 1, source: "actual" },
+						estimated: { value: 82, unit: "kg", date: 1, source: "actual" },
+						manual: null,
+					},
+				},
+			],
+		};
+		await mount();
+		await fireEvent.press(
+			(await screen.findAllByLabelText(/set 1, .*60 × 8/))[0],
+		);
+		return await screen.findByTestId("session-editor-one-rm");
+	};
+
+	it("shows one estimated 1RM at XXXL text in Dutch, labelled with its source", async () => {
+		writeLocal(PREFERENCE_KEYS.locale, "nl");
+		dimensions = jest
+			.spyOn(Dimensions, "get")
+			.mockReturnValue({ width: 375, height: 812, scale: 3, fontScale: 3.1 });
+		const oneRm = await openAdvanced();
+		expect(oneRm).toHaveTextContent("≈ 76 kg geschat 1RM · deze set");
+		// History's ≈82 would be a second estimated 1RM on the same screen.
+		expect(screen.queryAllByText(/geschat/)).toHaveLength(1);
+		expect(screen.queryByText(/82/)).toBeNull();
+		await fireEvent.press(screen.getByTestId("session-editor-explain"));
+		expect(screen.queryAllByText(/geschat/)).toHaveLength(1);
+		expect(screen.queryByText(/82/)).toBeNull();
+	});
+
+	it("shows no second 1RM at XXXL text in Dutch when the set beats history", async () => {
+		writeLocal(PREFERENCE_KEYS.locale, "nl");
+		dimensions = jest
+			.spyOn(Dimensions, "get")
+			.mockReturnValue({ width: 375, height: 812, scale: 3, fontScale: 3.1 });
+		const oneRm = await openAdvanced();
+		await fireEvent.changeText(
+			screen.getByTestId("session-editor-load"),
+			"67,5",
+		);
+		expect(oneRm).toHaveTextContent("≈ 86 kg geschat 1RM · deze set");
+		expect(screen.getByText("Nieuw record als je dit haalt")).toBeTruthy();
+		expect(screen.queryAllByText(/geschat/)).toHaveLength(1);
+		expect(screen.queryByText(/82/)).toBeNull();
+	});
+
+	it("doesn't repeat the set's 1RM in the strength level line", async () => {
+		writeLocal(PREFERENCE_KEYS.setEditorMode, "advanced");
+		bodyMetrics = [{ date: 1, weight: 80, unit: "kg" }];
+		currentSession = {
+			...currentSession,
+			exercises: [{ ...session.exercises[0], references: undefined }],
+		} as never;
+		await mount();
+		await fireEvent.press((await screen.findAllByLabelText(/set 1, /))[0]);
+		expect(
+			await screen.findByTestId("session-editor-one-rm"),
+		).toHaveTextContent("≈ 76 kg est. 1RM · this set");
+		expect(screen.getByText(/^This set: \w+, \d+ kg to \w+\.$/)).toBeTruthy();
+		expect(screen.queryAllByText(/76/)).toHaveLength(1);
+	});
+
+	it("falls back to history's estimate, labelled as such, when the set has none", async () => {
+		const oneRm = await openAdvanced();
+		await fireEvent.changeText(screen.getByTestId("session-editor-reps"), "0");
+		expect(oneRm).toHaveTextContent("≈ 82 kg est. 1RM · history");
+	});
+
+	it("keeps the explanation to one line behind the info tap", async () => {
+		await openAdvanced();
+		expect(screen.queryByTestId("session-editor-explanation")).toBeNull();
+		await fireEvent.press(screen.getByTestId("session-editor-explain"));
+		expect(screen.getByTestId("session-editor-explanation")).toHaveTextContent(
+			/60% of measured 1RM 100 kg Theoretical at RPE 10/,
+		);
+		await fireEvent.press(screen.getByTestId("session-editor-explain"));
+		expect(screen.queryByTestId("session-editor-explanation")).toBeNull();
+	});
+
+	it("fades the %1RM chips' edge while more chips are off screen", async () => {
+		await openAdvanced();
+		const chips = screen.getByTestId("session-percent-chips");
+		expect(screen.queryByTestId("session-percent-chips-fade")).toBeNull();
+		await fireEvent(chips, "layout", {
+			nativeEvent: { layout: { width: 320, height: 40, x: 0, y: 0 } },
+		});
+		await fireEvent(chips, "contentSizeChange", 640, 40);
+		expect(screen.getByTestId("session-percent-chips-fade")).toBeTruthy();
+		await fireEvent.scroll(chips, {
+			nativeEvent: { contentOffset: { x: 320, y: 0 } },
+		});
+		expect(screen.queryByTestId("session-percent-chips-fade")).toBeNull();
 	});
 });
 

@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
 
-import { calculateOneRepMax } from "@foundry/core";
+import { calculateOneRepMax, suggestNextLoad } from "@foundry/core";
 import { SHIPPED_EXERCISES } from "@foundry/core/exercises";
 import { convexTest } from "convex-test";
 import { expect, it } from "vitest";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -183,6 +184,293 @@ it("refuses a note over 500 characters on log and update", async () => {
 		alice.mutation(api.sets.update, { id, notes: `${full}a` }),
 	).rejects.toThrow("tooLong");
 	expect((await read(id))?.notes).toBe(full);
+});
+
+it("gives a next-load suggestion the last two other sessions and the routine's switch", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	const other = SHIPPED_EXERCISES[1]._id;
+	const session = (
+		date: number,
+		plannedReps: number[] | null,
+		extra: { routineId?: Id<"routines">; status?: "active" | "completed" } = {},
+	) =>
+		t.run((ctx) =>
+			ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				status: extra.status ?? "completed",
+				startTime: date,
+				date,
+				...(extra.routineId ? { routineId: extra.routineId } : {}),
+				...(plannedReps
+					? {
+							exercises: [
+								{
+									exerciseId,
+									plannedSets: plannedReps.map((reps) => ({
+										reps,
+										weight: 60,
+										unit: "kg" as const,
+									})),
+								},
+							],
+						}
+					: {}),
+			}),
+		);
+	const log = (
+		sessionId: Id<"workoutSessions">,
+		loggedAt: number,
+		setNumber: number,
+		reps: number,
+		extra: { exerciseId?: string; rpe?: number; setType?: "warmup" } = {},
+	) =>
+		t.run((ctx) =>
+			ctx.db.insert("sets", {
+				userId: "alice",
+				sessionId,
+				exerciseId: extra.exerciseId ?? exerciseId,
+				setNumber,
+				reps,
+				weight: 60,
+				unit: "kg",
+				setType: extra.setType ?? "working",
+				loggedAt,
+				...(extra.rpe ? { rpe: extra.rpe } : {}),
+			}),
+		);
+	const oldest = await session(1, [5]);
+	await log(oldest, 10, 1, 5);
+	const before = await session(100, [5, 5]);
+	await log(before, 110, 1, 5);
+	await log(before, 111, 2, 4);
+	const last = await session(200, null);
+	await log(last, 210, 1, 8, { setType: "warmup" });
+	await log(last, 212, 3, 5, { rpe: 8 });
+	await log(last, 211, 2, 5);
+	await log(last, 213, 1, 9, { exerciseId: other });
+	const routineId = await alice.mutation(api.routines.create, {
+		name: "Push",
+		exercises: [{ exerciseId, defaultSets: 2, defaultReps: 5 }],
+	});
+	const current = await session(300, [5, 5], { routineId, status: "active" });
+	await log(current, 310, 1, 5);
+
+	const history = await alice.query(api.sets.suggestionHistory, {
+		exerciseId,
+		sessionId: current,
+	});
+	expect(history).toEqual({
+		enabled: true,
+		sessions: [
+			{
+				sets: [
+					{ weight: 60, unit: "kg", reps: 8, rpe: null, setType: "warmup" },
+					{ weight: 60, unit: "kg", reps: 5, rpe: null, setType: "working" },
+					{ weight: 60, unit: "kg", reps: 5, rpe: 8, setType: "working" },
+				],
+				targetReps: null,
+			},
+			{
+				sets: [
+					{ weight: 60, unit: "kg", reps: 5, rpe: null, setType: "working" },
+					{ weight: 60, unit: "kg", reps: 4, rpe: null, setType: "working" },
+				],
+				targetReps: [5, 5],
+			},
+		],
+	});
+
+	await alice.mutation(api.routines.update, {
+		id: routineId,
+		name: "Push",
+		exercises: [{ exerciseId, defaultSets: 2, defaultReps: 5 }],
+		loadSuggestions: false,
+	});
+	expect(
+		await alice.query(api.sets.suggestionHistory, {
+			exerciseId,
+			sessionId: current,
+		}),
+	).toEqual({ enabled: false, sessions: [] });
+
+	// A deleted routine suggests, as Train now does.
+	await alice.mutation(api.routines.remove, { id: routineId });
+	expect(
+		(
+			await alice.query(api.sets.suggestionHistory, {
+				exerciseId,
+				sessionId: current,
+			})
+		).enabled,
+	).toBe(true);
+
+	await expect(
+		t
+			.withIdentity({ subject: "bob" })
+			.query(api.sets.suggestionHistory, { exerciseId, sessionId: current }),
+	).rejects.toThrow();
+});
+
+it("judges next time against the planned reps a set stored", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	const routineId = await alice.mutation(api.routines.create, {
+		name: "Push",
+		exercises: [{ exerciseId, defaultSets: 2, defaultReps: 5 }],
+	});
+	const start = () => alice.mutation(api.routines.startSession, { routineId });
+	const first = await start();
+	const log = (
+		sessionId: Id<"workoutSessions">,
+		setNumber: number,
+		extra: { plannedReps?: number; setType?: "warmup" } = {},
+	) =>
+		alice.mutation(api.sets.add, {
+			operationId: `${sessionId}-${setNumber}`,
+			sessionId,
+			exerciseId,
+			setNumber,
+			reps: 6,
+			weight: 60,
+			unit: "kg",
+			setType: "working",
+			...extra,
+		});
+	await log(first, 1, { plannedReps: 8 });
+	await log(first, 2);
+	await alice.mutation(api.workoutSessions.finish, { id: first });
+
+	// A session with only a warm-up says nothing about the load, so it is skipped.
+	const warmup = await start();
+	await log(warmup, 1, { setType: "warmup" });
+	await alice.mutation(api.workoutSessions.finish, { id: warmup });
+
+	const { sessions } = await alice.query(api.sets.suggestionHistory, {
+		exerciseId,
+		sessionId: await start(),
+	});
+	// The second set stored no planned reps in a session whose first did: no plan.
+	expect(sessions.map((session) => session.targetReps)).toEqual([[8, 0]]);
+	await expect(log(first, 3, { plannedReps: -1 })).rejects.toThrow();
+});
+
+it("builds next-load history from working sets only, by working-set position", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	type Logged = [
+		reps: number,
+		setType: "working" | "drop" | "failure",
+		weight: number,
+		plannedReps?: number,
+	];
+	let day = 0;
+	const sessionWith = async (plan: number[], sets: Logged[]) => {
+		day += 1;
+		const n = day;
+		const sessionId = await t.run((ctx) =>
+			ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				status: "completed",
+				startTime: n,
+				date: n,
+				exercises: [
+					{
+						exerciseId,
+						plannedSets: plan.map((reps) => ({
+							reps,
+							weight: 60,
+							unit: "kg" as const,
+							percentOfOneRepMax: null,
+						})),
+					},
+				],
+			}),
+		);
+		for (const [index, [reps, setType, weight, plannedReps]] of sets.entries())
+			await t.run((ctx) =>
+				ctx.db.insert("sets", {
+					userId: "alice",
+					sessionId,
+					exerciseId,
+					setNumber: index + 1,
+					reps,
+					weight,
+					unit: "kg",
+					setType,
+					...(plannedReps === undefined ? {} : { plannedReps }),
+					loggedAt: n * 100 + index,
+				}),
+			);
+		return sessionId;
+	};
+	const suggest = async () => {
+		const sessionId = await sessionWith([], []);
+		const { sessions } = await alice.query(api.sets.suggestionHistory, {
+			exerciseId,
+			sessionId,
+		});
+		return {
+			targets: sessions.map((session) => session.targetReps),
+			suggestion: suggestNextLoad({
+				last: sessions[0] ?? null,
+				before: sessions[1] ?? null,
+				timed: false,
+				bodyweight: false,
+				stepKg: 2.5,
+			}),
+		};
+	};
+
+	// Logged before planned reps were stored: the Planned Sets map onto the
+	// sets that are not warm-ups, as the app maps them, and only working sets
+	// are judged. The drop set took the planned 8, so the last 5 was planned at 3.
+	await sessionWith(
+		[5, 8, 3],
+		[
+			[5, "working", 60],
+			[8, "drop", 40],
+			[5, "working", 60],
+		],
+	);
+	let result = await suggest();
+	expect(result.targets[0]).toEqual([5, 3]);
+	expect(result.suggestion?.kind).toBe("increase");
+
+	// A session with only a drop set is skipped, so it hides nothing before it.
+	await sessionWith([5], [[12, "drop", 40]]);
+	result = await suggest();
+	expect(result.targets[0]).toEqual([5, 3]);
+	expect(result.suggestion?.sets[0]?.weight).toBe(62.5);
+
+	// Stored planned reps win: the second working set was planned at 8 and missed.
+	await sessionWith(
+		[5, 3, 8],
+		[
+			[5, "working", 60, 5],
+			[8, "drop", 40, 3],
+			[5, "working", 60, 8],
+		],
+	);
+	result = await suggest();
+	expect(result.targets[0]).toEqual([5, 8]);
+	expect(result.suggestion?.kind).toBe("hold");
+
+	// Once a session stores planned reps, a set without them came from no plan.
+	await sessionWith(
+		[12, 10, 8],
+		[
+			[12, "working", 60, 12],
+			[12, "working", 60],
+			[10, "working", 60, 10],
+			[8, "working", 60, 8],
+		],
+	);
+	result = await suggest();
+	expect(result.targets[0]).toEqual([12, 0, 10, 8]);
 });
 
 it("returns sets and log results in their stored shape, with and without optional fields", async () => {

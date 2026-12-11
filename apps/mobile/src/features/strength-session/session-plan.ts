@@ -14,9 +14,11 @@ import {
 	isReferenceEligible,
 	type LoadUnit,
 	type MeasuredExercise,
+	type NextLoadSuggestion,
 	roundLoad,
 	type SetType,
 	sessionOneRepMax,
+	suggestedSetAt,
 	TIMED_DEFAULT_SECONDS,
 	TIMED_LONG_HOLD_SECONDS,
 	validateSetInput,
@@ -44,6 +46,13 @@ interface PlanTarget {
 	kg: number;
 	reps: number;
 	percent: number | null;
+	/**
+	 * Known to be planned as a load, so a suggestion may replace it. Absent for a
+	 * share of the 1RM, and for a plan made before the two were told apart.
+	 */
+	byLoad?: true;
+	/** Set by an accepted suggestion, which changed the reps the session's Planned Set holds. */
+	accepted?: true;
 }
 export interface PlanSet {
 	id: string;
@@ -254,6 +263,9 @@ export function payloadFor(row: PlanSet, setNumber: number): LogPayload {
 		...(row.rpe === null ? {} : { rpe: row.rpe }),
 		...(notes ? { notes } : {}),
 		setType: row.kind,
+		// Every set from a plan says what it was planned at: a later suggestion
+		// can't tell from its position once a drop or failure set took a slot.
+		...(row.plan && row.plan.reps > 0 ? { plannedReps: row.plan.reps } : {}),
 	};
 }
 
@@ -474,12 +486,14 @@ function plannedRow(
 	const reference = referenceFor(plan, facts, exerciseId);
 	const guess =
 		reference && kg > 0 ? Math.round((kg / reference.value) * 100) : null;
+	const byLoad = planned.percentOfOneRepMax === null;
 	const percent =
-		guess !== null &&
+		planned.percentOfOneRepMax ??
+		(guess !== null &&
 		reference &&
 		near(snapLoad((reference.value * guess) / 100, facts.stepKg), kg)
 			? guess
-			: null;
+			: null);
 	return {
 		id: newRowId(),
 		exerciseId,
@@ -490,7 +504,12 @@ function plannedRow(
 		kind: "working",
 		rpe: null,
 		done: false,
-		plan: { kg, reps: planned.reps, percent },
+		plan: {
+			kg,
+			reps: planned.reps,
+			percent,
+			...(byLoad ? { byLoad } : {}),
+		},
 		...(kg > 0 || facts.bodyweight ? {} : { blank: true }),
 	};
 }
@@ -886,6 +905,107 @@ export function applyPercent(
 			row.unit === "lbs" ? Math.round(convertLoad(kg, "kg", "lbs")) : undefined,
 		blank: row.reps >= 1 ? undefined : row.blank,
 	};
+}
+/**
+ * A next-load suggestion for one open Planned Set (APP-1223): the target the
+ * suggestion sets for its position among the exercise's working sets, and how
+ * far that is from the plan. Only an untouched working set known to be planned
+ * by load gets one (ADR 0012): never a %1RM plan, a free or logged set, one
+ * with changes made here, including a percentage chosen here, or one that took
+ * over an earlier round's load. The load is taken as suggested:
+ * `suggestNextLoad` already rounds what it changes, and a hold must not move.
+ * Null when the plan already matches it, or when the set could not be logged.
+ */
+export interface RowSuggestion {
+	kg: number;
+	reps: number;
+	/** Load change from the plan, in the row's unit; 0 when only reps change. */
+	load: number;
+	/** Count change from the plan: reps, or seconds for a hold. */
+	count: number;
+}
+export function suggestionFor(
+	plan: SessionPlan,
+	row: PlanSet,
+	suggestion: NextLoadSuggestion | null | undefined,
+	facts: ExerciseFacts,
+): RowSuggestion | null {
+	const target = row.plan;
+	if (
+		!suggestion ||
+		!target?.byLoad ||
+		row.done ||
+		row.free ||
+		row.edited ||
+		// Its load came from a set logged here; the plan is no longer what it shows.
+		row.carried ||
+		row.kind !== "working" ||
+		// A percentage chosen here prices the set; the suggestion leaves it alone.
+		row.percent !== target.percent ||
+		isUnsaved(row) ||
+		offStart(row)
+	)
+		return null;
+	const position = rowsOf(plan, row.exerciseId)
+		.filter((item) => item.kind === "working")
+		.findIndex((item) => item.id === row.id);
+	const next = position < 0 ? undefined : suggestedSetAt(suggestion, position);
+	if (!next) return null;
+	const suggested = convertLoad(next.weight, suggestion.unit, "kg");
+	// 110 lb last time and 50 kg planned are the same load, not a change.
+	const kg =
+		suggestion.unit !== row.unit &&
+		Math.abs(suggested - target.kg) < convertLoad(0.5, "lbs", "kg")
+			? target.kg
+			: suggested;
+	if (near(kg, target.kg) && next.reps === target.reps) return null;
+	const inUnit = (value: number) => shownLoad({ kg: value, unit: row.unit });
+	const change: RowSuggestion = {
+		kg,
+		reps: next.reps,
+		load: round2(inUnit(kg) - inUnit(target.kg)),
+		count: next.reps - target.reps,
+	};
+	// Accepting replaces the plan, so it must be a set that can be logged.
+	return isValidRow(acceptSuggestion(row, change), facts) ? change : null;
+}
+/** One tap: the suggestion becomes the set's plan, as if planned that way. */
+export function acceptSuggestion(row: PlanSet, next: RowSuggestion): PlanSet {
+	if (!row.plan) return row;
+	return {
+		...row,
+		kg: next.kg,
+		reps: next.reps,
+		typedLbs: undefined,
+		lbStep: undefined,
+		confirmedKey: undefined,
+		blank: undefined,
+		// A load now, not the percentage the old load happened to match.
+		percent: null,
+		plan: {
+			kg: next.kg,
+			reps: next.reps,
+			percent: null,
+			byLoad: true,
+			accepted: true,
+		},
+	};
+}
+/** Accepts the suggestion for every open Planned Set of an exercise that takes one. */
+export function acceptSuggestions(
+	plan: SessionPlan,
+	exerciseId: string,
+	suggestion: NextLoadSuggestion | null | undefined,
+	facts: ExerciseFacts,
+): SessionPlan {
+	const next = new Map(
+		rowsOf(plan, exerciseId).flatMap((row) => {
+			const target = suggestionFor(plan, row, suggestion, facts);
+			return target ? [[row.id, acceptSuggestion(row, target)] as const] : [];
+		}),
+	);
+	if (next.size === 0) return plan;
+	return mapRows(plan, (row) => next.get(row.id) ?? row);
 }
 export function resetToPlan(row: PlanSet): PlanSet {
 	return row.plan

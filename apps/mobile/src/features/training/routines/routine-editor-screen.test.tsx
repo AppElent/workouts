@@ -84,5 +84,6 @@ it("shows an existing routine in full, saves it and closes the editor", async ()
 				defaultWeight: 60,
 			},
 		],
+		loadSuggestions: true,
 	});
 });
