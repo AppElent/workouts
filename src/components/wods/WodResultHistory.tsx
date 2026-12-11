@@ -131,7 +131,9 @@ export function WodResultHistory({ type, results, timeCapSeconds }: Props) {
 			continue;
 		}
 		if (scoreRank(type, r) > scoreRank(type, prevBest)) {
-			prInfo.set(r._id, { improvement: prImprovement(type, r, prevBest) });
+			prInfo.set(r._id, {
+				improvement: prImprovement(type, r, prevBest, locale, t.improvement),
+			});
 			prevBest = r;
 		}
 	}

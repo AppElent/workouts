@@ -231,7 +231,8 @@ function LogResultForm({
 	const errorMessage = useWriteFailureMessage();
 	const styles = useThemedStyles(createStyles);
 	const toast = useToast();
-	const copy = useI18n().t.wods;
+	const { locale, t } = useI18n();
+	const copy = t.wods;
 	const logResult = useMutation(api.wodResults.log);
 	const draft = useWodScoreDraft(wod.type);
 	const [rx, setRx] = useState(true);
@@ -249,7 +250,7 @@ function LogResultForm({
 				...draft.score,
 			});
 			const improvement = best
-				? prImprovement(wod.type, draft.score, best)
+				? prImprovement(wod.type, draft.score, best, locale, copy.improvement)
 				: null;
 			if (improvement) toast.success(fmt(copy.newPr, { improvement }));
 			draft.reset();

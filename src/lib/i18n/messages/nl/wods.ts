@@ -70,6 +70,10 @@ export const wods: typeof wodsEn = {
 		personalBest: "Persoonlijk record",
 		pr: "PR",
 		result: "Resultaat",
+		improvement: {
+			rounds: { one: "{count} ronde", other: "{count} rondes" },
+			reps: { one: "{count} herh.", other: "{count} herh." },
+		},
 	},
 	create: {
 		title: "Nieuwe WOD",
