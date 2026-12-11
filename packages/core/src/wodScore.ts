@@ -1,4 +1,5 @@
 import { formatClock } from "./format";
+import { type Locale, plural } from "./i18n";
 import { type NumberRange, type RangeCode, rangeCode } from "./range";
 import { type RuleResult, ruleIssues } from "./rules";
 import { type DistanceUnit, KG_PER_LB, type LoadUnit } from "./units";
@@ -255,14 +256,24 @@ export function formatMovement(movement: WodMovement): string {
 		: `${text} @ ${movement.weight} ${movement.unit ?? "kg"}`;
 }
 
+/** The app's words for an improvement's units, such as "{count} rounds". */
+export type PrImprovementUnits = Record<
+	"rounds" | "reps",
+	{ one: string; other: string }
+>;
+
 /**
  * Improvement of `current` over `previousBest`, or null when it is not better
- * or the two are not comparable (a capped For-Time result).
+ * or the two are not comparable (a capped For-Time result). An AMRAP with more
+ * rounds but fewer extra reps shows its rounds only: the reps in a round are
+ * unknown, so the exact difference is too.
  */
 export function prImprovement(
 	type: WodType,
 	current: WodScoreInput,
 	previousBest: WodScoreInput,
+	locale: Locale,
+	units: PrImprovementUnits,
 ): string | null {
 	switch (type) {
 		case "forTime": {
@@ -273,7 +284,7 @@ export function prImprovement(
 		}
 		case "emom": {
 			const delta = (current.reps ?? 0) - (previousBest.reps ?? 0);
-			return delta > 0 ? `+${delta} reps` : null;
+			return delta > 0 ? `+${plural(locale, delta, units.reps)}` : null;
 		}
 		case "load": {
 			const delta = scoreRank(type, current) - scoreRank(type, previousBest);
@@ -282,13 +293,13 @@ export function prImprovement(
 			return delta > 0 ? `+${Math.round(shown * 10) / 10} ${unit}` : null;
 		}
 		case "amrap": {
-			const delta = scoreRank(type, current) - scoreRank(type, previousBest);
-			if (delta <= 0) return null;
-			const rounds = Math.floor(delta / AMRAP_ROUND_MULT);
-			const reps = delta % AMRAP_ROUND_MULT;
-			if (rounds > 0)
-				return `+${rounds} round${rounds > 1 ? "s" : ""}${reps ? ` ${reps}` : ""}`;
-			return `+${reps} reps`;
+			const rounds = (current.rounds ?? 0) - (previousBest.rounds ?? 0);
+			const reps = (current.reps ?? 0) - (previousBest.reps ?? 0);
+			if (rounds < 0 || (rounds === 0 && reps <= 0)) return null;
+			const parts: string[] = [];
+			if (rounds > 0) parts.push(plural(locale, rounds, units.rounds));
+			if (reps > 0) parts.push(plural(locale, reps, units.reps));
+			return `+${parts.join(" ")}`;
 		}
 	}
 }

@@ -7,6 +7,7 @@ import {
 import { fireEvent, screen, waitFor } from "expo-router/testing-library";
 import type { FetchLike } from "../../../data/open-food-facts";
 import { renderApp } from "../../../test-support/render-app";
+import { sheetRootOf } from "../../../test-support/sheet-root";
 
 function draft(
 	servings: PersonalFoodDraft["servings"] = [],
@@ -90,6 +91,14 @@ describe("personal food editor", () => {
 		expect(saved.nutrients.energy).toEqual({ kind: "value", amount: 63 });
 		expect(saved.nutrients.salt).toEqual({ kind: "absent" });
 		expect(saved.visual).toBeUndefined();
+	});
+
+	it("keeps its root view, which its sheet needs", async () => {
+		await renderApp("/personal-food-new");
+		expect(sheetRootOf(await screen.findByLabelText("Name"))).toHaveProp(
+			"collapsable",
+			false,
+		);
 	});
 
 	it("replaces a value on the first keystroke and keeps it when left empty", async () => {
