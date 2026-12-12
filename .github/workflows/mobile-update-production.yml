@@ -38,6 +38,10 @@ on:
         description: Hotfix branch to publish (release/<MAJOR>.<MINOR>.<PATCH>, only after Eric's card)
         type: string
         default: ""
+      sha:
+        description: Optional 40-char commit SHA approved on Eric's card (pins the hotfix branch head)
+        type: string
+        default: ""
       force:
         description: Publish even when no production build has this fingerprint (only after Eric's card)
         type: boolean
@@ -67,14 +71,13 @@ jobs:
       # convex-drift.mjs reads the production deployment records.
       deployments: read
     env:
-      EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
-      # Environment-scoped; publish-update.mjs refuses production without it.
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       CHANNEL: production
       PLATFORM: ${{ matrix.platform }}
       TAG: ota-production-${{ matrix.platform }}
     steps:
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::PREVIEW_EXPO_TOKEN is not set. Run pnpm env:apply preview --only github."
@@ -89,7 +92,9 @@ jobs:
       - name: Pick the candidate
         id: pick
         env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
           REF: ${{ inputs.ref }}
+          EXPECTED_SHA: ${{ inputs.sha }}
         run: node scripts/production-ota-candidate.mjs --platform "$PLATFORM" --tag "$TAG" --summary "$GITHUB_STEP_SUMMARY" --output "$GITHUB_OUTPUT"
 
       # Fails the run when production Convex lacks a Convex commit of it.
@@ -100,27 +105,39 @@ jobs:
           COMMIT: ${{ steps.pick.outputs.commit }}
         run: node scripts/convex-drift.mjs --target "$COMMIT"
 
-      # The gate scripts come from main, so a candidate from before they
-      # existed (or with an older copy) is still gated the current way. They
-      # are not bundled and not part of the fingerprint.
+      # The gate and publish scripts come from main, so a candidate from before
+      # they existed (or a hotfix branch) is still gated and published by
+      # protected main's scripts. They are not bundled and not part of the
+      # fingerprint. This step receives no Expo or Sentry tokens.
       - name: Check out the candidate
         if: steps.pick.outputs.commit != ''
         env:
           COMMIT: ${{ steps.pick.outputs.commit }}
         run: |
           git checkout --detach "$COMMIT"
-          git checkout origin/main -- apps/mobile/scripts/channel-runtime.mjs scripts/lib/ota-gates.mjs
+          git checkout origin/main -- \
+            apps/mobile/scripts/channel-runtime.mjs \
+            apps/mobile/scripts/fingerprint.mjs \
+            apps/mobile/scripts/ota-label.mjs \
+            apps/mobile/scripts/publish-update.mjs \
+            scripts/lib/ota-gates.mjs
           pnpm install --frozen-lockfile
 
       - name: Match fingerprint
         id: match
         if: steps.pick.outputs.commit != ''
         working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: node scripts/channel-runtime.mjs "$CHANNEL" --platform "$PLATFORM" --summary "$GITHUB_STEP_SUMMARY" --output "$GITHUB_OUTPUT" ${{ inputs.force && '--force' || '' }}
 
       - name: eas update
         if: steps.match.outputs.platforms != ''
         env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
+          # Environment-scoped; publish-update.mjs refuses production without it
+          # and passes it only to sentry-expo-upload-sourcemaps.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           COMMIT: ${{ steps.pick.outputs.commit }}
           REF: ${{ steps.pick.outputs.ref }}
         run: |

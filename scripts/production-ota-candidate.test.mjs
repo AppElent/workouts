@@ -112,6 +112,99 @@ describe("production OTA candidate selection", () => {
 		).toThrow('Hotfix branch "release/1.0.0" does not exist on origin.');
 	});
 
+	it("refuses a hotfix ref whose release tag v<version> is missing, off main, or not an ancestor", () => {
+		// 1. Missing v9.9.9 tag
+		git(work, "checkout", "-qb", "release/9.9.9", "v1.0.0");
+		commitFile(work, "apps/mobile/src/fix.ts", "hotfix", "fix: missing tag");
+		git(work, "push", "-q", "origin", "release/9.9.9");
+		expect(() =>
+			selectCandidate({
+				platform: "ios",
+				tag: "ota-production-ios",
+				ref: "release/9.9.9",
+				cwd: runner,
+			}),
+		).toThrow('Release tag "v9.9.9" does not exist');
+
+		// 2. Release tag v2.0.0 exists, but is NOT on origin/main
+		git(work, "checkout", "-qb", "release/2.0.0", "v1.0.0");
+		const offMainCommit = commitFile(
+			work,
+			"apps/mobile/src/off.ts",
+			"off",
+			"off main",
+		);
+		git(work, "tag", "v2.0.0", offMainCommit);
+		git(work, "push", "-q", "origin", "release/2.0.0", "refs/tags/v2.0.0");
+		git(runner, "fetch", "-q", "origin", "--tags");
+		expect(() =>
+			selectCandidate({
+				platform: "ios",
+				tag: "ota-production-ios",
+				ref: "release/2.0.0",
+				cwd: runner,
+			}),
+		).toThrow('Release tag "v2.0.0" is not on origin/main.');
+
+		// 3. Release tag v1.1.0 is on main, but release/1.1.0 does not descend from it
+		git(work, "checkout", "-q", "main");
+		git(work, "tag", "v1.1.0", mainTip);
+		git(work, "push", "-q", "origin", "refs/tags/v1.1.0");
+		git(work, "checkout", "-qb", "release/1.1.0", "v1.0.0");
+		commitFile(work, "apps/mobile/src/old.ts", "old", "cut from wrong tag");
+		git(work, "push", "-q", "origin", "release/1.1.0");
+		git(runner, "fetch", "-q", "origin", "--tags");
+		expect(() =>
+			selectCandidate({
+				platform: "ios",
+				tag: "ota-production-ios",
+				ref: "release/1.1.0",
+				cwd: runner,
+			}),
+		).toThrow(/does not descend from release tag "v1\.1\.0"/);
+	});
+
+	it("enforces optional expectedSha pinning and refuses sha without ref", () => {
+		expect(() =>
+			selectCandidate({
+				platform: "ios",
+				tag: "ota-production-ios",
+				expectedSha: v100,
+				cwd: runner,
+			}),
+		).toThrow("Input sha requires ref to be set");
+
+		git(work, "checkout", "-qb", "release/1.0.0", "v1.0.0");
+		const hotfixSha = commitFile(
+			work,
+			"apps/mobile/src/fix.ts",
+			"hotfix",
+			"fix: pinned",
+		);
+		git(work, "push", "-q", "origin", "release/1.0.0");
+
+		expect(() =>
+			selectCandidate({
+				platform: "ios",
+				tag: "ota-production-ios",
+				ref: "release/1.0.0",
+				expectedSha: v100,
+				cwd: runner,
+			}),
+		).toThrow(
+			`Hotfix branch "release/1.0.0" is at ${hotfixSha}, expected ${v100}.`,
+		);
+
+		const pinned = selectCandidate({
+			platform: "ios",
+			tag: "ota-production-ios",
+			ref: "release/1.0.0",
+			expectedSha: hotfixSha.toUpperCase(),
+			cwd: runner,
+		});
+		expect(pinned.commit).toBe(hotfixSha);
+	});
+
 	it("fetches and selects a valid hotfix branch head, skipping soak, on-main, and tag checks", () => {
 		git(work, "checkout", "-qb", "release/1.0.0", "v1.0.0");
 		const hotfixSha = commitFile(

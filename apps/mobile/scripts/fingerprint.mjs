@@ -23,12 +23,19 @@ export const PLATFORMS = ["ios", "android"];
 
 /** `{ hash, sources }` for one variant and platform of the app at `root`. */
 export function fingerprint(variant, platform, root = appRoot) {
+	// Fingerprint generation evaluates app.config.ts locally and needs no
+	// Expo or Sentry credentials; strip them before spawning.
+	const {
+		EXPO_TOKEN: _expoToken,
+		SENTRY_AUTH_TOKEN: _sentryAuthToken,
+		...cleanEnv
+	} = process.env;
 	const result = spawnSync(
 		"pnpm",
 		["exec", "expo-updates", "fingerprint:generate", "--platform", platform],
 		{
 			cwd: root,
-			env: { ...process.env, APP_VARIANT: variant },
+			env: { ...cleanEnv, APP_VARIANT: variant },
 			encoding: "utf8",
 			maxBuffer: 64 * 1024 * 1024,
 		},

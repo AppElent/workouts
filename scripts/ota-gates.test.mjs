@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	matchPlatforms,
+	parseExpectedSha,
 	parseHotfixRef,
 	soakedCommit,
 } from "./lib/ota-gates.mjs";
@@ -126,6 +127,31 @@ describe("parseHotfixRef", () => {
 	])("rejects invalid ref %j", (bad) => {
 		expect(() => parseHotfixRef(bad)).toThrow(
 			/Invalid ref .*: expected release\/<MAJOR>\.<MINOR>\.<PATCH>/,
+		);
+	});
+});
+
+describe("parseExpectedSha", () => {
+	it("returns null when unset or empty", () => {
+		expect(parseExpectedSha(undefined)).toBeNull();
+		expect(parseExpectedSha(null)).toBeNull();
+		expect(parseExpectedSha("")).toBeNull();
+	});
+
+	it("accepts a full 40-character hex SHA and normalizes to lowercase", () => {
+		const sha = "A".repeat(40);
+		expect(parseExpectedSha(sha)).toBe("a".repeat(40));
+	});
+
+	it.each([
+		" ",
+		"abc1234",
+		"g".repeat(40),
+		`${"a".repeat(40)}\n`,
+		"release/1.0.0",
+	])("rejects invalid sha %j", (bad) => {
+		expect(() => parseExpectedSha(bad)).toThrow(
+			/Invalid sha .*: expected a full 40-character commit SHA/,
 		);
 	});
 });

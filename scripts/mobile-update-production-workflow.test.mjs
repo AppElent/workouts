@@ -20,7 +20,7 @@ const stepIndex = (marker) => {
 };
 
 describe("Mobile Update (production) workflow", () => {
-	it("declares workflow_dispatch ref and force inputs alongside schedule", () => {
+	it("declares workflow_dispatch ref, sha, and force inputs alongside schedule", () => {
 		const on = workflow.slice(
 			workflow.indexOf("\non:"),
 			workflow.indexOf("\nconcurrency:"),
@@ -29,6 +29,9 @@ describe("Mobile Update (production) workflow", () => {
 		expect(on).toContain("workflow_dispatch:");
 		expect(on).toMatch(
 			/ref:\n\s+description: .+\n\s+type: string\n\s+default: ""/,
+		);
+		expect(on).toMatch(
+			/sha:\n\s+description: .+\n\s+type: string\n\s+default: ""/,
 		);
 		expect(on).toMatch(
 			/force:\n\s+description: .+\n\s+type: boolean\n\s+default: false/,
@@ -42,16 +45,38 @@ describe("Mobile Update (production) workflow", () => {
 		);
 	});
 
-	it("passes inputs.ref through env only (never interpolated in run)", () => {
+	it("passes inputs.ref and inputs.sha through env only (never interpolated in run)", () => {
 		expect(steps).toMatch(/REF: \$\{\{ inputs\.ref \}\}/);
+		expect(steps).toMatch(/EXPECTED_SHA: \$\{\{ inputs\.sha \}\}/);
 		for (const runBlock of steps.matchAll(
 			/run:\s*\|?([\s\S]*?)(?=\n\s+- |\s*$)/g,
 		)) {
 			expect(runBlock[1]).not.toContain("inputs.ref");
+			expect(runBlock[1]).not.toContain("inputs.sha");
 		}
 	});
 
-	it("picks candidate, checks Convex drift, checks out with gate scripts from main, matches fingerprint, and publishes", () => {
+	it("scopes Expo and Sentry tokens to individual steps (none job-wide, none on checkout/install)", () => {
+		const jobHeader = workflow.slice(
+			workflow.indexOf("  publish:"),
+			workflow.indexOf("    steps:"),
+		);
+		expect(jobHeader).not.toContain("EXPO_TOKEN");
+		expect(jobHeader).not.toContain("SENTRY_AUTH_TOKEN");
+
+		const checkoutStart = stepIndex("name: Check out the candidate");
+		const matchStart = stepIndex("name: Match fingerprint");
+		const publishStart = stepIndex("name: eas update");
+		const checkoutStep = steps.slice(checkoutStart, matchStart);
+		expect(checkoutStep).not.toContain("EXPO_TOKEN");
+		expect(checkoutStep).not.toContain("SENTRY_AUTH_TOKEN");
+
+		const beforePublish = steps.slice(0, publishStart);
+		expect(beforePublish).not.toContain("SENTRY_AUTH_TOKEN");
+		expect(steps.slice(publishStart)).toContain("SENTRY_AUTH_TOKEN");
+	});
+
+	it("picks candidate, checks Convex drift, checks out with gate and publish scripts from main, matches fingerprint, and publishes", () => {
 		const pick = stepIndex("name: Pick the candidate");
 		const drift = stepIndex("name: Production Convex has this commit");
 		const checkout = stepIndex("name: Check out the candidate");
@@ -66,9 +91,15 @@ describe("Mobile Update (production) workflow", () => {
 			'node scripts/production-ota-candidate.mjs --platform "$PLATFORM" --tag "$TAG"',
 		);
 		expect(steps).toContain('node scripts/convex-drift.mjs --target "$COMMIT"');
-		expect(steps).toContain(
-			"git checkout origin/main -- apps/mobile/scripts/channel-runtime.mjs scripts/lib/ota-gates.mjs",
-		);
+		for (const scriptPath of [
+			"apps/mobile/scripts/channel-runtime.mjs",
+			"apps/mobile/scripts/fingerprint.mjs",
+			"apps/mobile/scripts/ota-label.mjs",
+			"apps/mobile/scripts/publish-update.mjs",
+			"scripts/lib/ota-gates.mjs",
+		]) {
+			expect(steps).toContain(scriptPath);
+		}
 		expect(steps).toMatch(/\$\{\{ inputs\.force && '--force' \|\| '' \}\}/);
 		expect(steps).toContain('git tag -f "$TAG" "$COMMIT"');
 		expect(steps).toContain('git push -f origin "refs/tags/$TAG"');

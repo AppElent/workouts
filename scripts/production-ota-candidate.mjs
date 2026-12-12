@@ -6,19 +6,21 @@
 // that it is on `origin/main`, and skips when `ota-production-<platform>`
 // already contains it or nothing the app bundles changed since that tag.
 //
-// Hotfix runs (`REF` set): validates `release/<MAJOR>.<MINOR>.<PATCH>` before
-// any git call, verifies `refs/heads/<ref>` exists on `origin`, fetches that
-// branch, and outputs its head commit (skipping soak, on-main, and tag checks).
+// Hotfix runs (`REF` set): validates `release/<MAJOR>.<MINOR>.<PATCH>` (and
+// optional `EXPECTED_SHA`) before any git call, verifies `refs/heads/<ref>`
+// exists on `origin`, fetches that branch, confirms it descends from release
+// tag `v<version>` on `origin/main` (and matches `EXPECTED_SHA` when given),
+// and outputs its head commit (skipping soak, on-main, and tag checks).
 //
 // Usage: node scripts/production-ota-candidate.mjs --platform <ios|android>
 //   --tag <tag> [--summary <file>] [--output <file>]
-// Reads `REF` from `process.env.REF` (never interpolated in shell).
+// Reads `REF` and optional `EXPECTED_SHA` from `process.env` (never interpolated in shell).
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseHotfixRef } from "./lib/ota-gates.mjs";
+import { parseExpectedSha, parseHotfixRef } from "./lib/ota-gates.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PLATFORMS = ["ios", "android"];
@@ -83,20 +85,45 @@ function commitSubject(commit, cwd) {
 
 /**
  * Validates `ref`, confirms `refs/heads/<ref>` exists on `remote`, fetches it,
- * and returns its 40-character head commit SHA.
+ * confirms its head descends from release tag `v<version>` on `<remote>/main`
+ * (and matches `expectedSha` when given), and returns its 40-character head SHA.
  */
 export function resolveHotfixBranch(
 	ref,
-	{ cwd = ROOT, remote = "origin" } = {},
+	{ cwd = ROOT, remote = "origin", expectedSha = "" } = {},
 ) {
 	let validRef;
+	let pinnedSha;
 	try {
 		validRef = parseHotfixRef(ref);
+		pinnedSha = parseExpectedSha(expectedSha);
 	} catch (error) {
 		throw new CandidateError(error.message);
 	}
 	if (!validRef) {
 		throw new CandidateError("Hotfix ref must not be empty.");
+	}
+
+	const version = validRef.slice("release/".length);
+	const releaseTag = `v${version}`;
+	const releaseTagRef = `refs/tags/${releaseTag}`;
+	if (
+		runGit(["rev-parse", "-q", "--verify", `${releaseTagRef}^{commit}`], cwd)
+			.status !== 0
+	) {
+		throw new CandidateError(
+			`Release tag "${releaseTag}" does not exist; hotfix branch "${validRef}" must descend from "${releaseTag}".`,
+		);
+	}
+	if (
+		runGit(
+			["merge-base", "--is-ancestor", releaseTagRef, `${remote}/main`],
+			cwd,
+		).status !== 0
+	) {
+		throw new CandidateError(
+			`Release tag "${releaseTag}" is not on ${remote}/main.`,
+		);
 	}
 
 	const expectedRef = `refs/heads/${validRef}`;
@@ -132,6 +159,19 @@ export function resolveHotfixBranch(
 			`Resolved unexpected commit SHA ${JSON.stringify(commit)} for "${validRef}".`,
 		);
 	}
+	if (pinnedSha && commit.toLowerCase() !== pinnedSha) {
+		throw new CandidateError(
+			`Hotfix branch "${validRef}" is at ${commit}, expected ${pinnedSha}.`,
+		);
+	}
+	if (
+		runGit(["merge-base", "--is-ancestor", releaseTagRef, commit], cwd)
+			.status !== 0
+	) {
+		throw new CandidateError(
+			`Hotfix branch "${validRef}" (${commit.slice(0, 7)}) does not descend from release tag "${releaseTag}".`,
+		);
+	}
 	return commit;
 }
 
@@ -144,6 +184,7 @@ export function selectCandidate({
 	platform,
 	tag,
 	ref = "",
+	expectedSha = "",
 	cwd = ROOT,
 	remote = "origin",
 	findSoaked = defaultFindSoaked,
@@ -158,14 +199,26 @@ export function selectCandidate({
 	}
 
 	let hotfixRef;
+	let pinnedSha;
 	try {
 		hotfixRef = parseHotfixRef(ref);
+		pinnedSha = parseExpectedSha(expectedSha);
 	} catch (error) {
 		throw new CandidateError(error.message);
 	}
 
+	if (pinnedSha && !hotfixRef) {
+		throw new CandidateError(
+			"Input sha requires ref to be set (release/<MAJOR>.<MINOR>.<PATCH>).",
+		);
+	}
+
 	if (hotfixRef) {
-		const commit = resolveHotfixBranch(hotfixRef, { cwd, remote });
+		const commit = resolveHotfixBranch(hotfixRef, {
+			cwd,
+			remote,
+			expectedSha: pinnedSha ?? "",
+		});
 		const subject = commitSubject(commit, cwd);
 		return {
 			commit,
@@ -256,6 +309,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
 	const summary = option(argv, "--summary");
 	const output = option(argv, "--output");
 	const ref = deps.ref ?? process.env.REF ?? "";
+	const expectedSha = deps.expectedSha ?? process.env.EXPECTED_SHA ?? "";
 
 	if (!platform || !tag) {
 		console.error(
@@ -270,6 +324,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
 			platform,
 			tag,
 			ref,
+			expectedSha,
 			cwd: deps.cwd ?? ROOT,
 			remote: deps.remote ?? "origin",
 			findSoaked: deps.findSoaked ?? defaultFindSoaked,

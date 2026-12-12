@@ -61,14 +61,28 @@ const sha = spawnSync("git", ["rev-parse", "HEAD"], { cwd: appRoot, encoding: "u
 const { version } = JSON.parse(readFileSync(join(appRoot, "app.json"), "utf8")).expo;
 const label = formatOtaLabel(version, new Date(), sha);
 
-const env = {
-	...process.env,
+const {
+	EXPO_TOKEN: expoToken,
+	SENTRY_AUTH_TOKEN: sentryAuthToken,
+	...baseEnv
+} = process.env;
+
+const sharedEnv = {
+	...baseEnv,
 	APP_VARIANT: channel,
 	EXPO_PUBLIC_GIT_SHA: sha,
 	// Same project as the @sentry/react-native plugin in app.json.
 	SENTRY_ORG: "appelent",
 	SENTRY_PROJECT: "foundry",
 };
+
+// Keep each credential out of the other tool's subprocess: `eas update` runs
+// Expo/Metro config code and never needs SENTRY_AUTH_TOKEN; source-map upload
+// never needs EXPO_TOKEN.
+const easEnv = expoToken ? { ...sharedEnv, EXPO_TOKEN: expoToken } : sharedEnv;
+const sentryEnv = sentryAuthToken
+	? { ...sharedEnv, SENTRY_AUTH_TOKEN: sentryAuthToken }
+	: sharedEnv;
 
 /** `args` without `--message <text>`, `--message=<text>` and `-m <text>`. */
 function withoutMessage(args) {
@@ -80,10 +94,10 @@ function withoutMessage(args) {
 	return kept;
 }
 
-function run(command, args) {
+function run(command, args, childEnv) {
 	const result = spawnSync("pnpm", ["exec", command, ...args], {
 		cwd: appRoot,
-		env,
+		env: childEnv,
 		stdio: "inherit",
 	});
 	if (result.error) console.error(result.error.message);
@@ -118,7 +132,7 @@ function hasBuild(platform, runtime) {
 			"--json",
 			"--non-interactive",
 		],
-		{ cwd: appRoot, env, encoding: "utf8" },
+		{ cwd: appRoot, env: easEnv, encoding: "utf8" },
 	);
 	if (result.status !== 0) {
 		console.error(result.stderr);
@@ -145,7 +159,20 @@ if (!uploadOnly && !withoutBuild) {
 }
 
 if (!uploadOnly) {
-	run("eas", ["update", "--channel", channel, "--environment", channel, "--message", label, ...easArgs]);
+	run(
+		"eas",
+		[
+			"update",
+			"--channel",
+			channel,
+			"--environment",
+			channel,
+			"--message",
+			label,
+			...easArgs,
+		],
+		easEnv,
+	);
 	console.log(`OTA label: ${label}`);
 }
-if (upload) run("sentry-expo-upload-sourcemaps", ["dist"]);
+if (upload) run("sentry-expo-upload-sourcemaps", ["dist"], sentryEnv);

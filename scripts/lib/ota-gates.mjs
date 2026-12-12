@@ -7,6 +7,9 @@
 export const HOTFIX_REF_PATTERN =
 	/^release\/(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 
+/** Strict pattern for an immutable full 40-character git commit SHA. */
+export const EXPECTED_SHA_PATTERN = /^[0-9a-f]{40}$/i;
+
 /**
  * Validates the `workflow_dispatch` `ref` input for a production hotfix update.
  * Returns `null` when unset or empty (use the daily soaked commit on `main`),
@@ -21,6 +24,21 @@ export function parseHotfixRef(ref) {
 		);
 	}
 	return ref;
+}
+
+/**
+ * Validates the optional `workflow_dispatch` `sha` input used to pin a hotfix
+ * run to the exact commit approved by the owner. Returns `null` when unset or
+ * empty, a lowercase 40-character SHA when valid, and throws otherwise.
+ */
+export function parseExpectedSha(sha) {
+	if (sha == null || sha === "") return null;
+	if (typeof sha !== "string" || !EXPECTED_SHA_PATTERN.test(sha)) {
+		throw new Error(
+			`Invalid sha ${JSON.stringify(sha)}: expected a full 40-character commit SHA.`,
+		);
+	}
+	return sha.toLowerCase();
 }
 
 /**

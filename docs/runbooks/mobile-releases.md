@@ -369,15 +369,22 @@ first.
    the branch to `origin`.
 2. Start **Actions → Mobile Update (production) → Run workflow** from **`main`**
    (not from the hotfix branch: the `production` GitHub Environment only allows
-   `main`), with `ref` set to `release/<version>` (for example
-   `release/1.0.0`).
+   `main`), with `ref` set to `release/<version>` (for example `release/1.0.0`)
+   and `sha` set to the exact 40-character commit SHA Eric approved on the
+   decision card (optional in the workflow, recommended so the run fails if the
+   branch moves before dispatch).
 3. The workflow rejects any `ref` that does not match
-   `release/<MAJOR>.<MINOR>.<PATCH>` or does not exist as a branch on `origin`.
-   For a valid branch, it skips the 24-hour preview soak and on-`main` checks,
-   keeps the production Convex drift check (`scripts/convex-drift.mjs`) and the
-   runtime fingerprint match (`apps/mobile/scripts/channel-runtime.mjs`, using
-   gate scripts from `main`, with `force` honoured as usual), and publishes the
-   branch's head commit to `production`.
+   `release/<MAJOR>.<MINOR>.<PATCH>`, any branch that does not exist on
+   `origin` or does not descend from tag `v<version>` on `main`, and any head
+   commit that does not match `sha` when given. For a valid branch, it skips
+   the 24-hour preview soak and on-`main` checks, keeps the production Convex
+   drift check (`scripts/convex-drift.mjs`) and the runtime fingerprint match
+   (`apps/mobile/scripts/channel-runtime.mjs`, with `force` honoured as usual)
+   using gate and publish scripts from `main`, keeps `EXPO_TOKEN` and
+   `SENTRY_AUTH_TOKEN` out of checkout/`pnpm install` and `SENTRY_AUTH_TOKEN`
+   out of `eas update`, and publishes the branch's head commit to `production`.
+   (If non-admin collaborators are ever granted write access to this repository,
+   protect `release/*` with a GitHub branch ruleset matching `main`.)
 4. After publishing, the workflow moves `ota-production-<platform>` to the
    hotfix commit, so the next daily run diffs against what production actually
    runs and never replaces the hotfix with an older soaked commit.
