@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { matchPlatforms, soakedCommit } from "./lib/ota-gates.mjs";
+import {
+	matchPlatforms,
+	parseHotfixRef,
+	soakedCommit,
+} from "./lib/ota-gates.mjs";
 
 const now = new Date("2026-11-17T06:00:00Z");
 const update = (createdAt, gitCommitHash, extra = {}) => ({
@@ -88,5 +92,40 @@ describe("matchPlatforms", () => {
 			publish: ["ios"],
 			due: [],
 		});
+	});
+});
+
+describe("parseHotfixRef", () => {
+	it("returns null when ref is unset or empty", () => {
+		expect(parseHotfixRef(undefined)).toBeNull();
+		expect(parseHotfixRef(null)).toBeNull();
+		expect(parseHotfixRef("")).toBeNull();
+	});
+
+	it("accepts release/<MAJOR>.<MINOR>.<PATCH>", () => {
+		expect(parseHotfixRef("release/1.0.0")).toBe("release/1.0.0");
+		expect(parseHotfixRef("release/0.1.0")).toBe("release/0.1.0");
+		expect(parseHotfixRef("release/12.34.56")).toBe("release/12.34.56");
+	});
+
+	it.each([
+		" ",
+		"main",
+		"v1.0.0",
+		"release/1.0",
+		"release/1.0.0.1",
+		"release/v1.0.0",
+		"release/01.0.0",
+		"release/1.0.0-rc.1",
+		"refs/heads/release/1.0.0",
+		" release/1.0.0 ",
+		"release/1.0.0\n",
+		"release/1.0.0; rm -rf /",
+		"--upload-pack=evil",
+		"release/1.0.0/../../main",
+	])("rejects invalid ref %j", (bad) => {
+		expect(() => parseHotfixRef(bad)).toThrow(
+			/Invalid ref .*: expected release\/<MAJOR>\.<MINOR>\.<PATCH>/,
+		);
 	});
 });

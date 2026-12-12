@@ -12,8 +12,16 @@ name: Mobile Update (production)
 #   4. an earlier update or a finished build on `production` has the same
 #      runtime fingerprint (channel-runtime.mjs). Otherwise it publishes
 #      nothing and reports "store build due".
-# No decision card per daily update. A store build, or a forced publish on a
-# fingerprint mismatch, waits for Eric's card first.
+# No decision card per daily update. A store build, a hotfix-branch publish
+# (`ref`), or a forced publish on a fingerprint mismatch (`force`) waits for
+# Eric's card first.
+#
+# A manual run from `main` may pass `ref` (`release/<MAJOR>.<MINOR>.<PATCH>`)
+# to publish a hotfix branch's head commit while `main` has moved on natively.
+# That skips the soak, on-main, and tag-diff checks, keeps the production
+# Convex and fingerprint gates (using gate scripts from `main`), and moves
+# `ota-production-<platform>` to the published hotfix commit so the next daily
+# run diffs against what production runs.
 #
 # The `production` GitHub Environment supplies the Sentry token the publish
 # script needs for source maps; it has no required reviewer and allows main
@@ -26,6 +34,10 @@ on:
     - cron: "23 6 * * *"
   workflow_dispatch:
     inputs:
+      ref:
+        description: Hotfix branch to publish (release/<MAJOR>.<MINOR>.<PATCH>, only after Eric's card)
+        type: string
+        default: ""
       force:
         description: Publish even when no production build has this fingerprint (only after Eric's card)
         type: boolean
@@ -74,37 +86,19 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
 
-      - name: Pick the soaked commit
+      - name: Pick the candidate
         id: pick
         env:
+          REF: ${{ inputs.ref }}
+        run: node scripts/production-ota-candidate.mjs --platform "$PLATFORM" --tag "$TAG" --summary "$GITHUB_STEP_SUMMARY" --output "$GITHUB_OUTPUT"
+
+      # Fails the run when production Convex lacks a Convex commit of it.
+      - name: Production Convex has this commit
+        if: steps.pick.outputs.commit != ''
+        env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          commit=$(node apps/mobile/scripts/soaked-commit.mjs "$PLATFORM" preview 24)
-          if [ -z "$commit" ]; then
-            echo "$PLATFORM skipped: no preview update is 24 hours old yet." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          # A hand publish from a branch is not a release candidate.
-          if ! git merge-base --is-ancestor "$commit" origin/main; then
-            echo "::warning::Soaked $PLATFORM preview commit ${commit:0:7} is not on main; skipped."
-            echo "$PLATFORM skipped: the soaked preview update \`${commit:0:7}\` is not on main." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-            if git merge-base --is-ancestor "$commit" "$TAG"; then
-              echo "$PLATFORM skipped: \`$TAG\` already has the soaked commit \`${commit:0:7}\`." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            # convex/_generated: the app imports the API proxy from the root.
-            if git diff --quiet "$TAG" "$commit" -- apps/mobile packages/core convex/_generated pnpm-lock.yaml; then
-              echo "$PLATFORM skipped: nothing the app bundles changed between \`$TAG\` and \`${commit:0:7}\`." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          fi
-          # Fails the run when production Convex lacks a Convex commit of it.
-          node scripts/convex-drift.mjs --target "$commit"
-          echo "$PLATFORM candidate: \`${commit:0:7}\` ($(git log -1 --format=%s "$commit"))" >> "$GITHUB_STEP_SUMMARY"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          COMMIT: ${{ steps.pick.outputs.commit }}
+        run: node scripts/convex-drift.mjs --target "$COMMIT"
 
       # The gate scripts come from main, so a candidate from before they
       # existed (or with an older copy) is still gated the current way. They
@@ -128,13 +122,18 @@ jobs:
         if: steps.match.outputs.platforms != ''
         env:
           COMMIT: ${{ steps.pick.outputs.commit }}
+          REF: ${{ steps.pick.outputs.ref }}
         run: |
           message="$(git log -1 --format=%s) ($(jq -r .expo.version apps/mobile/app.json)+$(git rev-parse --short=7 HEAD))"
           EXPO_NO_DOTENV=1 node apps/mobile/scripts/publish-update.mjs "$CHANNEL" --without-build \
             --platform "$PLATFORM" --non-interactive --message "$message"
           git tag -f "$TAG" "$COMMIT"
           git push -f origin "refs/tags/$TAG"
-          echo "Published \`${COMMIT:0:7}\` to \`$CHANNEL\` for $PLATFORM. Check Sentry for the new release." >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$REF" ]; then
+            echo "Published \`${COMMIT:0:7}\` from \`$REF\` to \`$CHANNEL\` for $PLATFORM. Check Sentry for the new release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Published \`${COMMIT:0:7}\` to \`$CHANNEL\` for $PLATFORM. Check Sentry for the new release." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Store build due
         if: steps.match.outputs.due != ''

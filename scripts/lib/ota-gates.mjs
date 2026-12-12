@@ -1,6 +1,27 @@
 // Pure gates for the OTA workflows (developer-home standards/releases.md).
 // The CLIs that call EAS are apps/mobile/scripts/channel-runtime.mjs and
-// apps/mobile/scripts/soaked-commit.mjs; the logic lives here so it is tested.
+// apps/mobile/scripts/soaked-commit.mjs; candidate selection lives in
+// scripts/production-ota-candidate.mjs.
+
+/** Strict pattern for a production hotfix branch (`release/<MAJOR>.<MINOR>.<PATCH>`). */
+export const HOTFIX_REF_PATTERN =
+	/^release\/(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+
+/**
+ * Validates the `workflow_dispatch` `ref` input for a production hotfix update.
+ * Returns `null` when unset or empty (use the daily soaked commit on `main`),
+ * the validated branch name when it matches `release/<MAJOR>.<MINOR>.<PATCH>`,
+ * and throws otherwise so callers fail before touching git.
+ */
+export function parseHotfixRef(ref) {
+	if (ref == null || ref === "") return null;
+	if (typeof ref !== "string" || !HOTFIX_REF_PATTERN.test(ref)) {
+		throw new Error(
+			`Invalid ref ${JSON.stringify(ref)}: expected release/<MAJOR>.<MINOR>.<PATCH> (for example release/1.0.0).`,
+		);
+	}
+	return ref;
+}
 
 /**
  * The newest commit published to a channel for `platform` at least `hours`
