@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 2.4.0
+version: 2.5.0
 ---
 
 # iOS test builds and OTA updates
@@ -338,8 +338,9 @@ both publish through `publish-update.mjs` with `--without-build`, since the
 workflow already did the fingerprint check (`apps/mobile/scripts/channel-runtime.mjs`).
 The production run uploads source maps with the `production` Environment's
 Sentry token; preview updates publish without maps for now. Neither waits for a
-person. A forced production publish (dispatch with `force`, for a fingerprint
-mismatch) and every store build wait for Eric's decision card first.
+person. A hotfix-branch publish (dispatch with `ref`), a forced production
+publish (dispatch with `force`, for a fingerprint mismatch), and every store
+build wait for Eric's decision card first.
 
 "Soaked" means published to `preview` at least 24 hours ago. A commit whose
 preview update was replaced by a fix less than 24 hours ago still ships; the
@@ -353,6 +354,44 @@ Rollback: `pnpm exec eas update:rollback` (from `apps/mobile`) or republish the
 previous group, then fix forward. A local build (`eas build --local`) is not
 recorded on EAS; after installing one, run the matching workflow by hand with
 `force` to seed the channel.
+
+### Hotfix-branch production updates
+
+Cut a `release/<MAJOR>.<MINOR>.<PATCH>` branch from the store build's
+`v<version>` tag only when production needs a JavaScript hotfix while `main`
+has moved on natively, so an update from `main` no longer matches the store
+build's runtime fingerprint. In every other case, ship the fix from `main`.
+This runs outside the daily job, so it waits for Eric's yes on a decision card
+first.
+
+1. Cut `release/<version>` from `v<version>` (for example
+   `git checkout -b release/1.0.0 v1.0.0`), commit the JavaScript fix, and push
+   the branch to `origin`.
+2. The repository owner starts **Actions → Mobile Update (production) → Run workflow** from **`main`**
+   (not from the hotfix branch: the `production` GitHub Environment only allows
+   `main`), with `ref` set to `release/<version>` (for example `release/1.0.0`)
+   and `sha` set to the exact 40-character commit SHA Eric approved on the
+   decision card. Both inputs are required for hotfixes. A collaborator or a
+   rerun cannot authorize one. Start a fresh run if needed.
+3. The workflow rejects any `ref` that does not match
+   `release/<MAJOR>.<MINOR>.<PATCH>`, any branch that does not exist on
+   `origin` or does not descend from tag `v<version>` on `main`, and any head
+   commit that does not match `sha`. For a valid branch, it skips
+   the 24-hour preview soak and on-`main` checks, keeps the production Convex
+   drift check (`scripts/convex-drift.mjs`) and the runtime fingerprint match
+   (`apps/mobile/scripts/channel-runtime.mjs`, with `force` honoured as usual)
+   using gate and publish scripts from `main`, keeps `EXPO_TOKEN` and
+   `SENTRY_AUTH_TOKEN` out of checkout/`pnpm install` and `SENTRY_AUTH_TOKEN`
+   out of `eas update`, and publishes the branch's head commit to `production`.
+4. After publishing, the workflow moves `ota-production-<platform>` to the
+   hotfix commit, so the next daily run diffs against what production actually
+   runs and never replaces the hotfix with an older soaked commit.
+5. Check Sentry for the new release, delete the `release/<version>` branch from
+   `origin`, and land the same fix on `main` so the next store build does not
+   lose it. For a squash or cherry-pick, include `.github/landed-production-hotfix`
+   in that same fix PR with the full published hotfix SHA as its only line.
+   Daily updates skip divergent previews until the soaked commit contains
+   that acknowledgement or descends from the published commit.
 
 ## Versioning
 
