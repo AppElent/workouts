@@ -117,7 +117,12 @@ export function resolveHotfixBranch(
 	}
 	if (
 		runGit(
-			["merge-base", "--is-ancestor", releaseTagRef, `${remote}/main`],
+			[
+				"merge-base",
+				"--is-ancestor",
+				releaseTagRef,
+				`refs/remotes/${remote}/main`,
+			],
 			cwd,
 		).status !== 0
 	) {
@@ -242,7 +247,7 @@ export function selectCandidate({
 	}
 
 	const onMain = runGit(
-		["merge-base", "--is-ancestor", rawCommit, `${remote}/main`],
+		["merge-base", "--is-ancestor", rawCommit, `refs/remotes/${remote}/main`],
 		cwd,
 	);
 	if (onMain.status !== 0) {
@@ -271,6 +276,28 @@ export function selectCandidate({
 				ref: "",
 				summary: `${platform} skipped: \`${tag}\` already has the soaked commit \`${short}\`.`,
 			};
+		}
+		// A divergent preview may predate the hotfix. For squash merges,
+		// require the fix PR's acknowledgement in the soaked tree itself.
+		if (
+			runGit(["merge-base", "--is-ancestor", tagRef, commit], cwd).status !== 0
+		) {
+			const published = requireGit(
+				["rev-parse", "--verify", `${tagRef}^{commit}`],
+				cwd,
+				"Cannot resolve production tag",
+			);
+			const landed = runGit(
+				["show", `${commit}:.github/landed-production-hotfix`],
+				cwd,
+			);
+			if (landed.status !== 0 || landed.stdout.trim() !== published) {
+				return {
+					commit: null,
+					ref: "",
+					summary: `${platform} skipped: soaked commit ${short} does not include production hotfix ${published}.`,
+				};
+			}
 		}
 		const diff = runGit(
 			["diff", "--quiet", tagRef, commit, "--", ...BUNDLE_PATHS],

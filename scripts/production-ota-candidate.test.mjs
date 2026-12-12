@@ -330,6 +330,8 @@ describe("production OTA candidate selection", () => {
 
 		// Fresh daily runner clones main (with tags, without the deleted branch).
 		const nextRunner = cloneMainOnly();
+		// A single-branch clone omits tags unreachable from main.
+		git(nextRunner, "fetch", "-q", "origin", "--tags");
 
 		// Older soaked commit v1.0.0 is an ancestor of the hotfix tag -> skipped.
 		const older = selectCandidate({
@@ -341,14 +343,34 @@ describe("production OTA candidate selection", () => {
 		expect(older.commit).toBeNull();
 		expect(older.summary).toContain("already has the soaked commit");
 
-		// Newer soaked commit on main differs from hotfixSha -> selected.
+		// This divergent preview would otherwise undo the production fix.
 		const newer = selectCandidate({
 			platform: "ios",
 			tag: "ota-production-ios",
 			cwd: nextRunner,
 			findSoaked: () => mainTip,
 		});
-		expect(newer.commit).toBe(mainTip);
+		expect(newer.commit).toBeNull();
+		expect(newer.summary).toContain(hotfixSha);
+		git(work, "checkout", "-q", "main");
+		git(work, "cherry-pick", "--no-commit", hotfixSha);
+		const landed = commitFile(
+			work,
+			".github/landed-production-hotfix",
+			hotfixSha,
+			"fix: land production hotfix",
+		);
+		git(work, "push", "-q", "origin", "main");
+		git(nextRunner, "fetch", "-q", "origin", "main");
+		const daily = (sha) =>
+			selectCandidate({
+				platform: "ios",
+				tag: "ota-production-ios",
+				cwd: nextRunner,
+				findSoaked: () => sha,
+			});
+		expect(daily(mainTip).commit).toBeNull();
+		expect(daily(landed).commit).toBe(landed);
 	});
 
 	it("writes summary and output files through main() and exits 1 on invalid ref", () => {

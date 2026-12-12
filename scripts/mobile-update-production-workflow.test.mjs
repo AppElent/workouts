@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 // Production OTA update workflow (releases 2.0.0, APP-1566): daily soaked
@@ -54,6 +55,36 @@ describe("Mobile Update (production) workflow", () => {
 			expect(runBlock[1]).not.toContain("inputs.ref");
 			expect(runBlock[1]).not.toContain("inputs.sha");
 		}
+	});
+
+	it("requires owner approval of a pinned SHA on a fresh hotfix dispatch before secrets", () => {
+		const gate = steps.slice(
+			stepIndex("name: Authorize hotfix dispatch"),
+			stepIndex("name: Check Expo token"),
+		);
+		expect(gate).toContain("if: inputs.ref != ''");
+		expect(gate).toContain("ACTOR_ID: ${{ github.actor_id }}");
+		expect(gate).toContain("OWNER_ID: ${{ github.repository_owner_id }}");
+		expect(gate).toContain("EXPECTED_SHA: ${{ inputs.sha }}");
+		const check = (actor, sha, attempt = "1") =>
+			spawnSync(
+				"bash",
+				["-c", gate.split("run: |")[1].split("\n      - ")[0]],
+				{
+					env: {
+						ACTOR_ID: actor,
+						OWNER_ID: "123",
+						EXPECTED_SHA: sha,
+						GITHUB_RUN_ATTEMPT: attempt,
+					},
+				},
+			).status;
+		const sha = "a".repeat(40);
+		expect(check("123", sha)).toBe(0);
+		expect(check("456", sha)).toBe(1);
+		expect(check("123", "")).toBe(1);
+		expect(check("123", sha, "2")).toBe(1);
+		expect(steps).toContain('git checkout "$GITHUB_SHA" --');
 	});
 
 	it("scopes Expo and Sentry tokens to individual steps (none job-wide, none on checkout/install)", () => {

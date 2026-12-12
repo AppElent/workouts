@@ -39,7 +39,7 @@ on:
         type: string
         default: ""
       sha:
-        description: Optional 40-char commit SHA approved on Eric's card (pins the hotfix branch head)
+        description: Required for hotfixes, 40-char commit SHA approved on Eric's card (pins the hotfix branch head)
         type: string
         default: ""
       force:
@@ -75,6 +75,24 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
       TAG: ota-production-${{ matrix.platform }}
     steps:
+      # Only the repository owner can authorize an exact hotfix. Re-runs
+      # retain the original actor, so require a fresh dispatch every time.
+      - name: Authorize hotfix dispatch
+        if: inputs.ref != ''
+        env:
+          ACTOR_ID: ${{ github.actor_id }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+        run: |
+          if [[ -z "$OWNER_ID" || "$ACTOR_ID" != "$OWNER_ID" || "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo "::error::Hotfixes require a fresh dispatch by the repository owner."
+            exit 1
+          fi
+          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::Hotfixes require the approved 40-character commit SHA."
+            exit 1
+          fi
+
       - name: Check Expo token
         env:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
@@ -115,7 +133,7 @@ jobs:
           COMMIT: ${{ steps.pick.outputs.commit }}
         run: |
           git checkout --detach "$COMMIT"
-          git checkout origin/main -- \
+          git checkout "$GITHUB_SHA" -- \
             apps/mobile/scripts/channel-runtime.mjs \
             apps/mobile/scripts/fingerprint.mjs \
             apps/mobile/scripts/ota-label.mjs \
