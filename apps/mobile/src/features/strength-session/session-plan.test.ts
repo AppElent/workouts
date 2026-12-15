@@ -1206,6 +1206,46 @@ describe("reconcile", () => {
 		const links = (plan: SessionPlan) =>
 			rowsOf(plan, "squat").map((r) => r.setId ?? null);
 
+		it("keeps a free drop separate and reconciles the Watch target after a miss", () => {
+			const plan = plannedPlan({
+				squat: [
+					{ weight: 60, reps: 5 },
+					{ weight: 60, reps: 8 },
+				],
+			});
+			const remote = [
+				{ ...set("first", 1), plannedReps: 5 },
+				{ ...set("extra", 2), setType: "drop" as const },
+				set("repeat", 4),
+			];
+			const next = reconcilePlan(plan, [], remote, lookup);
+			expect(
+				rowsOf(next, "squat")
+					.filter((row) => !row.done)
+					.map((row) => row.plan?.reps),
+			).toEqual([8]);
+			const back = reconcilePlan(
+				next,
+				[],
+				[...remote, { ...set("watch", 3), reps: 5, plannedReps: 8 }],
+				lookup,
+			);
+			expect(
+				rowsOf(back, "squat").find((row) => row.setId === "watch"),
+			).toMatchObject({ reps: 5, plan: { reps: 8 } });
+		});
+
+		it("keeps a saved Watch target when reopening and logging a missed set again", () => {
+			const plan = seedPlan(
+				[],
+				[{ ...set("watch", 1), reps: 5, plannedReps: 8 }],
+				lookup,
+			);
+			const logged = rowsOf(plan, "squat")[0] as PlanSet;
+			expect(
+				payloadFor({ ...logged, done: false, setId: undefined }, 1),
+			).toMatchObject({ reps: 5, plannedReps: 8 });
+		});
 		it("fills the first open planned row and keeps its target", () => {
 			const plan = plannedPlan();
 			const next = reconcilePlan(
@@ -1218,6 +1258,7 @@ describe("reconcile", () => {
 						unit: "lbs",
 						reps: 4,
 						rpe: 8,
+						plannedReps: 5,
 						setType: "failure",
 					},
 				],

@@ -314,6 +314,59 @@ it("gives a next-load suggestion the last two other sessions and the routine's s
 	).rejects.toThrow();
 });
 
+it("preserves the web target across retries and corrections", async () => {
+	const t = convexTest(schema, modules);
+	const alice = t.withIdentity({ subject: "alice" });
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	const routineId = await alice.mutation(api.routines.create, {
+		name: "Push",
+		exercises: [{ exerciseId, defaultSets: 2, defaultReps: 5 }],
+	});
+	const start = () => alice.mutation(api.routines.startSession, { routineId });
+	const sessionId = await start();
+	await alice.mutation(api.workoutSessions.planExercise, {
+		sessionId,
+		exerciseId,
+		unit: "kg",
+		plannedSets: [5, 8].map((reps) => ({ weight: 60, reps })),
+	});
+	const values = {
+		sessionId,
+		exerciseId,
+		weight: 60,
+		reps: 5,
+		unit: "kg" as const,
+		setType: "working" as const,
+	};
+	await alice.mutation(api.sets.add, {
+		...values,
+		setNumber: 1,
+		operationId: "phone-first",
+		plannedReps: 5,
+	});
+	const web = {
+		...values,
+		setNumber: 2,
+		operationId: "web-second",
+		plannedReps: 8,
+	};
+	const id = await alice.mutation(api.sets.add, web);
+	expect(await alice.mutation(api.sets.add, web)).toEqual(id);
+	await expect(
+		alice.mutation(api.sets.add, { ...web, plannedReps: 5 }),
+	).rejects.toThrow();
+	await alice.mutation(api.sets.update, { id, reps: 4 });
+	await alice.mutation(api.workoutSessions.finish, { id: sessionId });
+	const { sessions } = await alice.query(api.sets.suggestionHistory, {
+		exerciseId,
+		sessionId: await start(),
+	});
+	expect(sessions[0]).toMatchObject({
+		targetReps: [5, 8],
+		sets: [{ reps: 5 }, { reps: 4 }],
+	});
+});
+
 it("judges next time against the planned reps a set stored", async () => {
 	const t = convexTest(schema, modules);
 	const alice = t.withIdentity({ subject: "alice" });

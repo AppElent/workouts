@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 2.5.0
+version: 2.6.0
 status: current
 ---
 
@@ -62,8 +62,10 @@ references. Studies: [training](../../designs/app/training_final.html),
   exercise offers steppers and last time's set.
 - Set counts and the progress strip count working sets. Planned sets are working
   sets: a logged warm-up never uses one up when the plan is rebuilt.
-- A set logged elsewhere (MCP or another device) fills the exercise's first open
-  set, alone or in a group; with none left it is added. It never fills a set that
+- A set logged elsewhere (MCP or another device) fills the first open row with
+  its planned rep target, alone or in a group. With no matching row it is added.
+  Once the exercise has stored targets, free repeats leave planned rows open.
+  Without stored targets, working sets advance the plan as before. It never fills a set that
   holds changes made here, a failed log, or a log still being sent, and a warm-up
   and a working set never fill each other.
 - A session finished elsewhere says it ended, even when the device's plan is
@@ -106,11 +108,11 @@ references. Studies: [training](../../designs/app/training_final.html),
   took over an earlier round's load, or a target that could not be logged (over
   the limits, or no load on a loaded exercise). It never changes a logged Set or
   a draft.
-  Every Set logged from a plan stores the reps it was planned at
+  Every non-warm-up Set logged from a plan stores the reps it was planned at
   (`sets.plannedReps`), so the next suggestion judges it against those, also
   when a drop or failure set took a planned slot. Sessions logged before the
   field fall back to the Planned Set at the same position among non-warm-up
-  sets, as the app maps them. Holds, and bodyweight without added load, grow
+  sets. Holds, and bodyweight without added load, grow
   from the count reached after a hit. The Now card
   offers it for all those sets of the exercise, each row, grouped or not, offers
   it for itself, and the set editor's plan line shows it ("On plan ·

@@ -7,6 +7,7 @@ import {
 	type PerformedSet,
 	percentOfOneRepMaxLoad,
 	RECORDED_TIME_TOLERANCE_MS,
+	remainingPlan,
 	repMaxCurve,
 	resolveStrengthReferences,
 	SET_NOTE_LENGTH,
@@ -19,6 +20,25 @@ import {
 	validateSetNote,
 	workingVolume,
 } from "./strength";
+
+it("reserves known slots across delayed logs and ignores untargeted special sets", () => {
+	const plan = [5, 8, 10].map((reps) => ({ reps }));
+	expect(
+		remainingPlan(plan, [
+			{ setType: "warmup" },
+			{ setType: "drop" },
+			{ setType: "working", plannedReps: 8 },
+			{ setType: "failure", plannedReps: 10 },
+		]),
+	).toEqual([{ reps: 5 }]);
+	expect(
+		remainingPlan(plan, [
+			{ setType: "working" },
+			{ setType: "drop", plannedReps: 8 },
+		]),
+	).toEqual([{ reps: 5 }, { reps: 10 }]);
+	expect(remainingPlan(plan, [{ setType: "working" }])).toEqual(plan.slice(1));
+});
 
 const errors = (result: { ok: boolean; errors?: unknown }) =>
 	result.ok ? [] : result.errors;

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing what a paired Apple Watch may call, its key, pairing, or the /watch/v1 routes.
-version: 1.2.0
+version: 1.3.0
 status: current
 ---
 
@@ -147,12 +147,13 @@ the watch's own `key` (8 to 64 characters, a fresh UUID per change):
 | `kind` | Fields | `ok` result |
 | --- | --- | --- |
 | `session.start` | `routineId?` (absent: empty session) | `{ key, ok: true, sessionId }` |
-| `set.log` | `sessionId`, `exerciseId`, `weight`, `reps`, `unit` (`kg`\|`lbs`), `setNumber?` (default: next for that exercise), `setType?` (default `working`), `rpe?`, `loggedAt?` (ms, when done offline) | `{ key, ok: true, setId }` |
+| `set.log` | `sessionId`, `exerciseId`, `weight`, `reps`, `unit` (`kg`\|`lbs`), `setNumber?` (default: next for that exercise), `setType?` (default `working`), `plannedReps?`, `rpe?`, `loggedAt?` (ms, when done offline) | `{ key, ok: true, setId }` |
 | `exercise.add` | `sessionId`, `exerciseId` | `{ key, ok: true, exerciseId }` |
 | `session.finish` | `sessionId`, `endTime?` (ms) | `{ key, ok: true, sessionId }` |
 
 - **Each change is its own transaction**, so a refused one never holds up
   the rest.
+- `plannedReps` is the positive rep target of the selected planned set. Keep it unchanged when editing actual reps or queuing a change offline. Omit it for warm-ups, free sets and previous-performance prefills. The session returns it on logged sets when present. A drop or failure uses a slot only with a target. Older payloads remain valid.
 - **A key counts once** per person: `set.log` through `strengthLogReceipts`,
   `session.start`, `exercise.add` and `session.finish` through `operationReceipts` (kind
   `watchChange`). The same key again answers what the first did and changes

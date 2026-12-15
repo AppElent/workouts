@@ -24,6 +24,31 @@ final class TrainingTests: XCTestCase {
       key: UUID().uuidString, sessionId: session, exerciseId: exercise, weight: 80, reps: 8, unit: .kg, waiting: waiting)
   }
 
+  func testOfflineTargetSurvivesActualEditAndFreeSetsDoNotAdvancePlan() throws {
+    let exercise = WatchSession.Exercise(
+      exerciseId: "bench", name: "Bench", planned: [.init(weight: 60, reps: 5), .init(weight: 60, reps: 8)],
+      logged: [
+        .init(weight: 20, reps: 10, setType: "warmup"),
+        .init(weight: 60, reps: 5, plannedReps: 5),
+        .init(weight: 40, reps: 6, setType: "drop"),
+        .init(weight: 60, reps: 5, setType: "working"),
+      ])
+    let workout = session([exercise])
+    let next = try XCTUnwrap(Training.next(workout, local: []))
+    XCTAssertEqual(next.plannedReps, 8)
+    let change = LocalSet.change(
+      sessionId: workout.id, exerciseId: next.exerciseId, weight: 60, reps: 5, unit: .kg,
+      loggedAt: Date(), plannedReps: next.plannedReps)
+    let queued = try JSONDecoder().decode(Change.self, from: JSONEncoder().encode(change))
+    let local = try XCTUnwrap(LocalSet.from(queued))
+    XCTAssertEqual(local.plannedReps, 8)
+    XCTAssertEqual(local.reps, 5)
+    XCTAssertNil(Training.next(workout, local: [local]))
+    let extra = try XCTUnwrap(Training.next(workout, local: [local], chosen: "bench"))
+    XCTAssertEqual(extra.reps, 5)
+    XCTAssertNil(extra.plannedReps)
+  }
+
   func testNextIsTheFirstOpenPlannedSet() throws {
     let next = try XCTUnwrap(Training.next(session([bench(), press]), local: []))
     XCTAssertEqual(next.exercise, "Bankdrukken")

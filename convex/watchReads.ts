@@ -326,6 +326,7 @@ export const session = internalQuery({
 					weight: inUnit(set.weight, set.unit, unit),
 					reps: set.reps,
 					setType: set.setType,
+					plannedReps: set.plannedReps,
 					loggedAt: set.loggedAt,
 				})),
 				lastTime: last.map((set) => ({

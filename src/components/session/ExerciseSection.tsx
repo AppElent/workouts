@@ -8,6 +8,7 @@ import {
 	isTimedExercise,
 	type LoadUnit,
 	plural,
+	remainingPlan,
 	SET_LIMITS,
 	SET_TYPES,
 	type SetType,
@@ -25,6 +26,7 @@ import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
 import { fmt, useI18n } from "#/lib/i18n";
 import { PlateSheet } from "./PlateSheet";
+import { plannedTarget } from "./plannedTarget";
 import { useRestTimer } from "./RestTimer";
 import { SetCard } from "./SetCard";
 import { SetRow } from "./SetRow";
@@ -77,14 +79,19 @@ export function ExerciseSection({
 
 	const handleEdit = (set: Doc<"sets">) => onEditSet(set, exercise, weightStep);
 
+	const open = remainingPlan(plannedSets, sets);
+	const next = open[0];
 	const [weight, setWeight] = useState(() => {
-		const previous = sets.at(-1);
+		const previous = next ?? sets.at(-1);
 		return previous ? convertLoad(previous.weight, previous.unit, "kg") : 0;
 	});
-	const [reps, setReps] = useState(defaultCount);
+	const [reps, setReps] = useState(next?.reps ?? defaultCount);
 	const [rpe, setRpe] = useState<number | undefined>(undefined);
 	const [setType, setSetType] = useState<SetType>("working");
-	const [weightInitialized, setWeightInitialized] = useState(sets.length > 0);
+	const [weightInitialized, setWeightInitialized] = useState(
+		!!next || sets.length > 0,
+	);
+	const [freeRepeat, setFreeRepeat] = useState(false);
 	const [expanded, setExpanded] = useState(false);
 	const [showPlates, setShowPlates] = useState(false);
 
@@ -94,6 +101,7 @@ export function ExerciseSection({
 	useEffect(() => {
 		if (!repeated || attempt || consumedRepeat.current === repeated) return;
 		consumedRepeat.current = repeated;
+		setFreeRepeat(true);
 		setWeight(convertLoad(repeated.weight, repeated.unit, "kg"));
 		setReps(repeated.reps);
 		setRpe(repeated.rpe);
@@ -104,18 +112,12 @@ export function ExerciseSection({
 
 	useEffect(() => {
 		if (!weightInitialized && lastExerciseSet !== undefined) {
-			const source = plannedSets[sets.length] ?? lastExerciseSet;
+			const source = next ?? lastExerciseSet;
 			setWeight(source ? convertLoad(source.weight, source.unit, "kg") : 0);
-			setReps(plannedSets[sets.length]?.reps ?? defaultCount);
+			setReps(next?.reps ?? defaultCount);
 			setWeightInitialized(true);
 		}
-	}, [
-		lastExerciseSet,
-		weightInitialized,
-		plannedSets,
-		sets.length,
-		defaultCount,
-	]);
+	}, [lastExerciseSet, weightInitialized, next, defaultCount]);
 
 	async function handleLogSet() {
 		if (!valid || busy) return;
@@ -129,6 +131,7 @@ export function ExerciseSection({
 			unit: "kg" as const,
 			rpe,
 			setType,
+			...plannedTarget(next, setType, freeRepeat),
 		};
 		try {
 			const saved = await write(() => {
@@ -136,6 +139,7 @@ export function ExerciseSection({
 				return addSet(payload);
 			});
 			if (!saved) return;
+			setFreeRepeat(false);
 			setAttempt(null);
 			if (payload.setType !== "warmup") startRest();
 		} catch (error) {
@@ -172,11 +176,10 @@ export function ExerciseSection({
 					})}
 				</p>
 			)}
-			{plannedSets.length > sets.length ? (
+			{next ? (
 				<p className="text-xs text-text-muted mb-3">
-					{plural(locale, plannedSets.length - sets.length, copy.planned)} ·{" "}
-					{plannedSets[sets.length]?.weight} {plannedSets[sets.length]?.unit} ×{" "}
-					{plannedSets[sets.length]?.reps}
+					{plural(locale, open.length, copy.planned)} · {next.weight}{" "}
+					{next.unit} × {next.reps}
 					{timed ? " s" : ""}
 				</p>
 			) : null}
