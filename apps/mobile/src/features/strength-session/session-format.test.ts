@@ -5,6 +5,7 @@ import {
 	formatRest,
 	formatSetFull,
 	formatSetShort,
+	formatSuggestionChange,
 	LOADED_FORMAT,
 } from "./session-format";
 
@@ -35,6 +36,23 @@ describe("set formats", () => {
 		expect(
 			formatSetFull({ kg: 95, unit: "kg", reps: 5 }, LOADED_FORMAT, "en"),
 		).toBe("95 kg × 5");
+	});
+});
+
+describe("suggestion change", () => {
+	it("signs the load in the locale, then the count", () => {
+		expect(
+			formatSuggestionChange({ load: 2.5, count: 0 }, LOADED_FORMAT, "nl"),
+		).toBe("+2,5");
+		expect(
+			formatSuggestionChange({ load: -5, count: 0 }, LOADED_FORMAT, "en"),
+		).toBe("−5");
+		expect(
+			formatSuggestionChange({ load: 0, count: 1 }, BODYWEIGHT, "en"),
+		).toBe("+1");
+		expect(formatSuggestionChange({ load: 0, count: 5 }, HOLD, "nl")).toBe(
+			"+5 s",
+		);
 	});
 });
 

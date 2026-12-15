@@ -10,6 +10,7 @@ export * from "./format";
 export * from "./i18n";
 export * from "./json";
 export * from "./legal";
+export * from "./nextLoad";
 export {
 	combinedNutrients,
 	type NutrientTotal,

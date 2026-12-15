@@ -20,8 +20,14 @@ import { GlassSurface } from "../../../ui/glass-surface";
 import { AppText } from "../../../ui/text";
 import { previousSetOf } from "../data/previous-session";
 import { useRestState, useRestTimer } from "../data/rest-timer";
-import { formatNumber, formatSetFull, formatSetShort } from "../session-format";
 import {
+	formatNumber,
+	formatSetFull,
+	formatSetShort,
+	formatSuggestionChange,
+} from "../session-format";
+import {
+	acceptSuggestions,
 	addSet,
 	findRow,
 	groupOfRow,
@@ -34,6 +40,7 @@ import {
 	type SessionPlan,
 	shownLoad,
 	stepLoad,
+	suggestionFor,
 	updateRow,
 } from "../session-plan";
 import { useSessionScreen } from "../session-screen-context";
@@ -411,6 +418,14 @@ export function NowCard() {
 	}
 	const plain = facts.bodyweight || facts.timed || large;
 	const bigVariant = compact ? "valueSmall" : "valueMedium";
+	// Next-load suggestion (APP-1223): one tap fills the exercise's open Planned Sets.
+	const suggestion = workspace.suggestionOf(row.exerciseId);
+	const suggested = now.warmup
+		? null
+		: suggestionFor(plan, row, suggestion, facts);
+	const suggestedRow = suggested
+		? { ...row, kg: suggested.kg, reps: suggested.reps, typedLbs: undefined }
+		: null;
 	return (
 		<DockCard>
 			<View style={styles.head}>
@@ -494,6 +509,49 @@ export function NowCard() {
 					</View>
 				) : null}
 			</View>
+			{suggested && suggestedRow ? (
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={fmt(copy.spokenSuggestion, {
+						load: formatSetFull(suggestedRow, facts, locale),
+					})}
+					accessibilityState={{ disabled: locked }}
+					disabled={locked}
+					onPress={() =>
+						actions.set(
+							acceptSuggestions(
+								actions.plan(),
+								row.exerciseId,
+								suggestion,
+								facts,
+							),
+						)
+					}
+					style={[styles.suggestion, locked && styles.off]}
+					testID="session-now-suggestion"
+				>
+					<SymbolView
+						name={
+							suggested.load < 0 || suggested.count < 0
+								? "arrow.down.right"
+								: "arrow.up.right"
+						}
+						size={14}
+						weight="bold"
+						tintColor={colors.accentInk}
+					/>
+					<AppText
+						variant="control"
+						numberOfLines={large ? undefined : 1}
+						style={[styles.suggestionText, { color: colors.accentInk }]}
+					>
+						{fmt(copy.suggestion, {
+							load: formatSetShort(suggestedRow, facts, locale),
+							change: formatSuggestionChange(suggested, facts, locale),
+						})}
+					</AppText>
+				</Pressable>
+			) : null}
 			{logButton}
 		</DockCard>
 	);
@@ -707,6 +765,17 @@ const createStyles = (colors: Tokens) =>
 			fontVariant: ["tabular-nums"],
 		},
 		flexText: { flex: 1, minWidth: 0 },
+		suggestion: {
+			alignSelf: "flex-start",
+			flexDirection: "row",
+			alignItems: "center",
+			gap: spacing.xs,
+			minHeight: 44,
+			paddingHorizontal: spacing.md,
+			borderRadius: 22,
+			backgroundColor: colors.accentDim,
+		},
+		suggestionText: { flexShrink: 1, fontVariant: ["tabular-nums"] },
 		labelRow: {
 			flexDirection: "row",
 			alignItems: "center",

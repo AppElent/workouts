@@ -312,6 +312,11 @@ export default defineSchema({
 		rpe: v.optional(v.number()),
 		notes: v.optional(v.string()),
 		setType,
+		// The reps the set was planned at (APP-1223), so a next-load suggestion can
+		// judge it. Absent: no plan, or logged before APP-1223; for a session
+		// where no set stored it, the Planned Set at the same position among
+		// non-warm-up sets says it.
+		plannedReps: v.optional(v.number()),
 		loggedAt: v.number(),
 		// Left by an earlier development schema; no new writes.
 		estimatedMax: v.optional(v.number()),
@@ -389,6 +394,8 @@ export default defineSchema({
 				defaultWeight: v.optional(v.number()),
 			}),
 		),
+		// Next-load suggestions (APP-1223). Absent means on; only `false` is stored.
+		loadSuggestions: v.optional(v.boolean()),
 	}).index("by_user", ["userId"]),
 
 	wods: defineTable({
