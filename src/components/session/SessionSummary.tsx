@@ -1,25 +1,30 @@
+import { Menu } from "@base-ui/react/menu";
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import {
+	exerciseDelta,
 	formatDuration,
 	formatScore,
+	pastRecord,
 	plural,
+	statDeltas,
 	timedLookup,
 	toKg,
-	workingVolume,
+	totalsOf,
 } from "@foundry/core";
 import type { Exercise } from "@foundry/core/exercises";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import {
 	CheckCircle2,
-	Clock,
 	Dumbbell,
+	Ellipsis,
 	LayoutDashboard,
 	ListChecks,
-	Trash2,
 	XCircle,
 } from "lucide-react";
+import { useState } from "react";
+import { Button } from "#/components/ui/button";
 import { useConfirm } from "#/components/ui/confirm-dialog";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
@@ -38,6 +43,11 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 	const copy = messages.session.summary;
 	const bodyweight = messages.exercise.history.bodyweight;
 	const navigate = useNavigate();
+	const rename = useMutation(api.workoutSessions.rename);
+	const repeat = useMutation(api.workoutSessions.repeat);
+	const previous = useQuery(api.workoutSessions.previous, { id: session._id });
+	const [name, setName] = useState<string | null>(null);
+	const [busy, setBusy] = useState(false);
 	const removeSession = useMutation(api.workoutSessions.remove);
 	const confirm = useConfirm();
 	const toast = useToast();
@@ -53,7 +63,38 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 		: null;
 
 	const isTimed = timedLookup([...exerciseMap.values()]);
-	const totalVolume = Math.round(workingVolume(sets, isTimed));
+	const today = totalsOf(
+		sets,
+		durationMs === null ? null : Math.round(durationMs / 1000),
+		isTimed,
+	);
+	const before = previous?.sets
+		? totalsOf(previous.sets, previous.durationSeconds, isTimed)
+		: null;
+	const recap = copy.recap;
+	const deltas = statDeltas(
+		today,
+		before,
+		recap,
+		locale,
+		messages.common.duration,
+	);
+	const stats = [
+		[
+			recap.statDuration,
+			durationMs === null
+				? "—"
+				: formatDuration(durationMs / 1000, messages.common.duration),
+			deltas.duration?.text,
+		],
+		[
+			recap.statVolume,
+			`${Math.round(today.volume).toLocaleString(locale)} kg`,
+			deltas.volume?.text,
+		],
+		[recap.statSets, String(today.workingSets), deltas.sets?.text],
+		[recap.statReps, String(today.reps), deltas.reps?.text],
+	] as const;
 
 	const exerciseIds: string[] = [];
 	for (const s of sets) {
@@ -74,9 +115,41 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 			name: exerciseMap.get(id)?.name ?? copy.unknownExercise,
 			sets: exerciseSets,
 			bestSet,
+			record: pastRecord(
+				exerciseSets,
+				exerciseMap.get(id),
+				session.exercises?.find((e) => e.exerciseId === id)?.references,
+			),
+			change: before?.top[id]
+				? exerciseDelta(id, isTimed(id), today, before, recap, locale)
+				: null,
 		};
 	});
 
+	async function submit() {
+		if (busy) return;
+		setBusy(true);
+		try {
+			if (name !== null) {
+				await rename({ id: session._id, name });
+				setName(null);
+				return;
+			}
+			const result = await repeat({ id: session._id });
+			if (
+				!result.existing ||
+				(await confirm({ title: copy.active, confirmLabel: copy.resume }))
+			)
+				void navigate({
+					to: "/log/$sessionId",
+					params: { sessionId: result.sessionId },
+				});
+		} catch (error) {
+			toast.error(copy.failed, errorMessage(error, messages.session.tryAgain));
+		} finally {
+			setBusy(false);
+		}
+	}
 	async function handleDelete() {
 		const ok = await confirm({
 			title: copy.deleteConfirm.title,
@@ -116,10 +189,69 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 							</span>
 						</>
 					)}
+
+					<Menu.Root>
+						<Menu.Trigger
+							aria-label={copy.more}
+							disabled={busy || name !== null}
+							className="ml-auto p-2 rounded-lg hover:bg-surface-2"
+						>
+							<Ellipsis size={20} />
+						</Menu.Trigger>
+						<Menu.Portal>
+							<Menu.Positioner align="end" className="z-50">
+								<Menu.Popup className="rounded-xl border border-border bg-surface-2 p-1 shadow-lg">
+									<Menu.Item
+										className="px-4 py-3 rounded-lg data-highlighted:bg-text/10"
+										onClick={() => setName(session.name ?? "")}
+									>
+										{copy.edit}
+									</Menu.Item>
+									<Menu.Item
+										className="px-4 py-3 rounded-lg text-danger data-highlighted:bg-text/10"
+										onClick={() => void handleDelete()}
+									>
+										{copy.delete}
+									</Menu.Item>
+								</Menu.Popup>
+							</Menu.Positioner>
+						</Menu.Portal>
+					</Menu.Root>
 				</div>
-				<h1 className="text-xl font-bold text-text">
-					{session.name ?? copy.untitled}
-				</h1>
+				{name === null ? (
+					<h1 className="text-xl font-bold text-text">
+						{session.name ?? copy.untitled}
+					</h1>
+				) : (
+					<form
+						className="flex flex-wrap gap-2"
+						onSubmit={(e) => {
+							e.preventDefault();
+							void submit();
+						}}
+					>
+						<input
+							aria-label={copy.name}
+							className="min-w-0 flex-1 border border-border rounded-lg px-2"
+							maxLength={200}
+							required
+							value={name}
+							disabled={busy}
+							onChange={(e) => setName(e.target.value)}
+						/>
+						<Button type="submit" disabled={!name.trim()} loading={busy}>
+							{copy.save}
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							disabled={busy}
+							onClick={() => setName(null)}
+						>
+							{copy.cancel}
+						</Button>
+					</form>
+				)}
 				<div className="flex items-center gap-3 mt-1 text-xs text-text-muted">
 					<span>
 						{fmt(copy.when, {
@@ -127,28 +259,73 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 							date: formatMediumDate(locale, session.startTime),
 						})}
 					</span>
-					{durationMs !== null && (
-						<span className="flex items-center gap-1">
-							<Clock size={11} />
-							{formatDuration(durationMs / 1000, messages.common.duration)}
-						</span>
-					)}
 				</div>
 			</div>
-
-			<div className="grid grid-cols-2 gap-3 mb-6">
-				<div className="rounded-xl bg-text/5 p-4">
-					<p className="text-xs text-text-muted mb-1">{copy.totalSets}</p>
-					<p className="text-2xl font-bold text-text">{sets.length}</p>
-				</div>
-				<div className="rounded-xl bg-text/5 p-4">
-					<p className="text-xs text-text-muted mb-1">{copy.volume}</p>
-					<p className="text-2xl font-bold text-text">
-						{totalVolume > 0 ? `${totalVolume.toLocaleString(locale)} kg` : "—"}
-					</p>
-				</div>
+			<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+				{stats.map(([label, value, delta]) => (
+					<div key={label} className="rounded-xl bg-text/5 p-4">
+						<p className="text-xs text-text-muted mb-1">{label}</p>
+						<p className="text-xl font-bold tabular-nums">{value}</p>
+						{delta && <p className="text-sm">{delta}</p>}
+					</div>
+				))}
 			</div>
-
+			{exerciseBreakdown.some((ex) => ex.record) && (
+				<section className="mb-6">
+					<h2 className="text-sm font-semibold mb-2">{recap.records}</h2>
+					{exerciseBreakdown.map(({ id, name, record }) => {
+						if (!record?.best || !record.topLoad) return null;
+						const { unit, kg, typedLbs, reps } = record.topLoad;
+						const set =
+							(typedLbs ?? kg).toLocaleString(locale) +
+							" " +
+							unit +
+							" × " +
+							reps;
+						return (
+							<div
+								key={id}
+								className="rounded-xl flex justify-between gap-2 bg-accent-dim p-4 mb-2"
+							>
+								<div>
+									<strong>{name}</strong>
+									<p className="text-sm">
+										{fmt(
+											record.best.measured
+												? recap.recordMeasured
+												: recap.recordEstimated,
+											{ set },
+										)}
+									</p>
+								</div>
+								<div className="shrink-0 text-right">
+									<strong className="text-accent-ink tabular-nums">
+										{record.best.measured ? "" : "≈ "}
+										{record.best.value.toLocaleString(locale, {
+											maximumFractionDigits: record.best.measured ? 1 : 0,
+										})}{" "}
+										kg
+									</strong>
+									{record.was !== null && (
+										<p className="text-xs text-text-muted">
+											{fmt(recap.heroWas, {
+												value: Math.round(record.was).toLocaleString(locale),
+											})}
+										</p>
+									)}
+								</div>
+							</div>
+						);
+					})}
+				</section>
+			)}
+			{previous?.sets && (
+				<h2 className="text-sm font-semibold mb-2">
+					{fmt(recap.exercisesVs, {
+						date: formatMediumDate(locale, previous.date),
+					})}
+				</h2>
+			)}
 			<div className="flex flex-col gap-3 mb-8">
 				{exerciseBreakdown.length === 0 ? (
 					<div className="rounded-xl bg-text/5 p-4 text-sm text-text-muted flex items-center gap-2">
@@ -160,7 +337,10 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 						<div key={ex.id} className="rounded-xl bg-text/5 p-4">
 							<div className="flex items-center justify-between mb-2">
 								<span className="text-sm font-semibold text-text">
-									{ex.name}
+									{ex.name}{" "}
+									{ex.change && (
+										<span className="ml-2 font-normal">{ex.change.text}</span>
+									)}
 								</span>
 								<span className="text-xs text-text-muted">
 									{plural(locale, ex.sets.length, copy.sets)}
@@ -177,15 +357,17 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 										}`}
 									>
 										{i + 1}.{" "}
-										{s.weight > 0 ? `${s.weight}${s.unit}` : bodyweight} ×{" "}
-										{setCount(s, isTimed(ex.id))}
+										{s.weight > 0
+											? `${s.weight.toLocaleString(locale)}${s.unit}`
+											: bodyweight}{" "}
+										× {setCount(s, isTimed(ex.id))}
 									</span>
 								))}
 							</div>
 							{ex.bestSet && ex.bestSet.weight > 0 && !isTimed(ex.id) && (
 								<p className="text-xs text-text-muted mt-2">
 									{fmt(copy.best, {
-										load: `${ex.bestSet.weight}${ex.bestSet.unit}`,
+										load: `${ex.bestSet.weight.toLocaleString(locale)}${ex.bestSet.unit}`,
 										reps: ex.bestSet.reps,
 									})}
 								</p>
@@ -219,10 +401,26 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 				</div>
 			)}
 
-			<div className="flex flex-col sm:flex-row gap-3">
+			<div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+				{sets.some(
+					(set) => set.setType !== "warmup" && !set.performanceVerified,
+				) && (
+					<p className="text-sm text-text-muted sm:basis-full">
+						{copy.unverified}
+					</p>
+				)}
+				{name === null && (
+					<Button
+						className="h-11 sm:flex-1"
+						loading={busy}
+						onClick={() => void submit()}
+					>
+						{copy.repeat}
+					</Button>
+				)}
 				<Link
 					to="/dashboard"
-					className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-accent-fill text-on-accent text-sm font-bold hover:bg-accent-pressed transition-colors"
+					className="sm:flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-text-muted text-sm hover:bg-surface-2 transition-colors"
 				>
 					<LayoutDashboard size={15} />
 					{copy.dashboard}
@@ -234,14 +432,6 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 					<ListChecks size={15} />
 					{copy.backToLog}
 				</Link>
-				<button
-					type="button"
-					onClick={() => void handleDelete()}
-					className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-border text-text-muted text-sm hover:text-danger hover:border-danger/30 transition-colors"
-				>
-					<Trash2 size={15} />
-					{copy.delete}
-				</button>
 			</div>
 		</div>
 	);

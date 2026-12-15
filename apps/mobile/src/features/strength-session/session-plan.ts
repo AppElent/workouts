@@ -15,6 +15,7 @@ import {
 	type LoadUnit,
 	type MeasuredExercise,
 	type NextLoadSuggestion,
+	recapBest,
 	roundLoad,
 	type SetType,
 	sessionOneRepMax,
@@ -2563,46 +2564,11 @@ export function recapOf(plan: SessionPlan, getFacts: PlanFacts) {
 		const facts = getFacts(exerciseId);
 		const mine = rows.filter((row) => row.exerciseId === exerciseId);
 		const today = bestToday(plan, exerciseId, facts);
-		const best =
-			today.measured !== null &&
-			(today.estimated === null || today.measured >= today.estimated)
-				? { value: today.measured, measured: true }
-				: today.estimated !== null
-					? { value: today.estimated, measured: false }
-					: null;
-		const newMeasured =
-			today.measured !== null &&
-			(facts.measured === null || today.measured > facts.measured);
-		const newEstimated =
-			!newMeasured &&
-			today.estimated !== null &&
-			facts.estimated !== null &&
-			Math.round(today.estimated) > Math.round(facts.estimated);
-		const was = newMeasured
-			? facts.measured
-			: best?.measured
-				? facts.measured
-				: facts.estimated;
-		const tag = newMeasured
-			? "newMeasured"
-			: newEstimated
-				? "newEstimated"
-				: best && was !== null
-					? Math.round(best.value) === Math.round(was)
-						? "same"
-						: "yourBest"
-					: null;
 		return {
 			exerciseId,
 			// Working sets, as the header and the progress strip count them.
 			sets: mine.filter((row) => row.kind !== "warmup").length,
-			best: newMeasured
-				? { value: today.measured as number, measured: true }
-				: newEstimated
-					? { value: today.estimated as number, measured: false }
-					: best,
-			was,
-			tag,
+			...recapBest(today, facts),
 			topLoad:
 				[...mine].sort((a, b) => b.kg - a.kg || b.reps - a.reps)[0] ?? null,
 		};

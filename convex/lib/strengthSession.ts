@@ -26,13 +26,32 @@ export type Prescription = {
 	unit: LoadUnit;
 };
 
+type SessionPrescription =
+	| Prescription
+	| {
+			exerciseId: string;
+			targets: { reps: number; weight: number; unit: LoadUnit }[];
+	  };
 export function validatePrescriptions(
-	prescriptions: readonly Prescription[],
+	prescriptions: readonly SessionPrescription[],
 	{ setsRequired = false } = {},
 ) {
 	if (prescriptions.length > SET_LIMITS.exercisesPerPrescription.max)
 		throw appError("tooLarge", "exercises");
-	for (const { sets, reps, weight } of prescriptions)
+	for (const item of prescriptions) {
+		if ("targets" in item) {
+			if (item.targets.length > SET_LIMITS.plannedSets.max)
+				throw appError("tooLarge", "plannedSets");
+			for (const target of item.targets)
+				checked(
+					validatePlannedExercise({
+						plannedReps: target.reps,
+						plannedWeight: target.weight,
+					}),
+				);
+			continue;
+		}
+		const { sets, reps, weight } = item;
 		checked(
 			validatePlannedExercise({
 				...(sets === 0 && !setsRequired ? {} : { plannedSets: sets }),
@@ -40,6 +59,7 @@ export function validatePrescriptions(
 				plannedWeight: weight,
 			}),
 		);
+	}
 }
 
 export async function getActiveSession(
@@ -76,7 +96,7 @@ export async function startSession(
 		 */
 		endTime?: number;
 		routineId?: Id<"routines">;
-		prescriptions: readonly Prescription[];
+		prescriptions: readonly SessionPrescription[];
 	},
 ) {
 	const now = Date.now();
@@ -111,6 +131,12 @@ export async function startSession(
 				plannedSets: [],
 			};
 			exercises.push(entry);
+		}
+		if ("targets" in prescription) {
+			for (const target of prescription.targets) {
+				entry.plannedSets.push({ ...target, percentOfOneRepMax: null });
+			}
+			continue;
 		}
 		const { reps, weight, unit } = prescription;
 		for (let set = 0; set < prescription.sets; set++)
