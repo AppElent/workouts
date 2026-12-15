@@ -542,7 +542,6 @@ export function NowCard() {
 					/>
 					<AppText
 						variant="control"
-						numberOfLines={large ? undefined : 1}
 						style={[styles.suggestionText, { color: colors.accentInk }]}
 					>
 						{fmt(copy.suggestion, {
@@ -772,6 +771,7 @@ const createStyles = (colors: Tokens) =>
 			gap: spacing.xs,
 			minHeight: 44,
 			paddingHorizontal: spacing.md,
+			paddingVertical: spacing.sm,
 			borderRadius: 22,
 			backgroundColor: colors.accentDim,
 		},

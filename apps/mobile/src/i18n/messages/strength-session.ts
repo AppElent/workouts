@@ -426,8 +426,10 @@ export const strengthSessionEn = {
 		quickSearch: "Search or create an exercise",
 		openOverview: "{name}, overview",
 		nowBadge: "Now",
-		suggestion: "Suggested {load} ({change})",
-		spokenSuggestion: "Accept suggestion: {load}",
+		suggestion:
+			"This set · {load} ({change})\nApply all suggestions for open sets of this exercise",
+		spokenSuggestion:
+			"This set: {load}. Apply all suggestions for open sets of this exercise",
 		rpe: "RPE {value}",
 		adhocLabel: "Set {number} · {name}",
 		previousSet: "Last set {load}",
@@ -978,8 +980,10 @@ export const strengthSessionNl: typeof strengthSessionEn = {
 		quickSearch: "Zoek of maak een oefening",
 		openOverview: "{name}, overzicht",
 		nowBadge: "Nu",
-		suggestion: "Voorstel {load} ({change})",
-		spokenSuggestion: "Voorstel overnemen: {load}",
+		suggestion:
+			"Deze set · {load} ({change})\nNeem alle voorstellen voor open sets van deze oefening over",
+		spokenSuggestion:
+			"Deze set: {load}. Neem alle voorstellen voor open sets van deze oefening over",
 		rpe: "RPE {value}",
 		adhocLabel: "Set {number} · {name}",
 		previousSet: "Vorige set {load}",
