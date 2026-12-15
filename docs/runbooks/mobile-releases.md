@@ -10,13 +10,15 @@ For error reporting configuration, see
 [mobile Sentry](sentry.md). New builds need the Sentry environment
 values there; OTA updates also need their source maps uploaded.
 
-Run these commands from `apps/mobile`. Use the `preview` profile for a
-standalone TestFlight app. It uses the EAS `preview` environment and update
-channel. The `development` profile is a Metro development client; it does not
-provide the same automatic update flow.
+Run these commands from `apps/mobile`. Foundry has three builds: Development,
+Preview and Production. TestFlight testers get the `production` build; there
+is no TestFlight preview app. `preview-internal` is the ad hoc Preview build
+for registered devices, on the EAS `preview` environment and update channel.
+The `development` profile is a Metro development client; it does not provide
+the same automatic update flow.
 
 The EAS profile name does not determine the backend environment. As verified
-on 2026-09-29, `preview` points to the live Convex deployment `fine-akita-444`,
+on 2026-09-29, the EAS `preview` environment points to the live Convex deployment `fine-akita-444`,
 also used by the production web app. Check the target before deploying backend
 changes.
 
@@ -25,8 +27,7 @@ changes.
 Preview and production builds both call production Convex, so deploy any Convex
 change a release needs before the release ships. These scripts run
 `node scripts/convex-drift.mjs --target HEAD` first and stop when this checkout has
-Convex commits that production lacks: `pnpm preview:ios:build`,
-`pnpm preview:ios:build:local`, `pnpm production:ios:build:local`, and
+Convex commits that production lacks: `pnpm production:ios:build:local`,
 `pnpm mobile:update:<channel>`, and the CI `preview-internal` build in
 [CI builds](#ci-builds). Development builds use the dev deployment and skip
 it. It checks commits only, so commit Convex edits before building.
@@ -50,7 +51,7 @@ device. `app.config.ts` picks the identity from `APP_VARIANT`, which
 | Variant | Profiles | Bundle ID / package | Home screen | Scheme | Distribution |
 |---|---|---|---|---|---|
 | Production | `production` | `com.appelent.foundry` | Foundry | `foundry` | App Store |
-| Preview | `preview`, `preview-internal` | `com.appelent.foundry.preview` | Foundry Preview | `foundry-preview` | TestFlight (own ASC app) |
+| Preview | `preview-internal` | `com.appelent.foundry.preview` | Foundry Preview | `foundry-preview` | Ad hoc (registered devices), no TestFlight |
 | Development | `development` | `com.appelent.foundry.dev` | Foundry Dev | `foundry-dev` | Internal dev client |
 
 An unset `APP_VARIANT` means development, so local `expo run` builds never
@@ -64,26 +65,29 @@ Each bundle ID needs its own App ID (with Sign in with Apple, grouped under
 [social sign-in](social-sign-in.md#install-variants). Account deletion revokes
 the Apple grant against the bundle ID of the build that asks.
 
-## Build and install
+## Build for TestFlight
 
-From macOS (zsh), in `apps/mobile`:
+TestFlight takes the `production` build. Only the owner starts one. From macOS
+(zsh), in `apps/mobile`:
 
 ```sh
 # Stops before building when production Convex lags; see "Production Convex first".
 node ../../scripts/convex-drift.mjs --target HEAD &&
-  EXPO_NO_DOTENV=1 pnpm exec eas build --platform ios --profile preview --clear-cache --auto-submit
+  EXPO_NO_DOTENV=1 pnpm exec eas build --platform ios --profile production --clear-cache --auto-submit
 ```
 
 The environment setting prevents local `.env.local` values from entering the
 release configuration. EAS supplies `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` and
-`EXPO_PUBLIC_CONVEX_URL` from its `preview` environment.
+`EXPO_PUBLIC_CONVEX_URL` from its `production` environment.
 
-The first submission may ask for Apple credentials and the App Store Connect
-app. After Apple processes the build, install it through TestFlight.
+The first submission may ask for Apple credentials. After Apple processes the
+build, install it through TestFlight.
 `eas submission:view` does not reliably report whether the upload arrived. Check
-App Store Connect instead with `asc builds list --app 6824221239 --limit 1` (the
-Foundry Preview app; production builds go to `6811609419`, see `submit` in
-`apps/mobile/eas.json`).
+App Store Connect instead with `asc builds list --app 6811609419 --limit 1` (the
+Foundry app, `submit.production` in `apps/mobile/eas.json`).
+
+The Preview variant is not on TestFlight: build `preview-internal` (ad hoc) in
+[CI builds](#ci-builds) or locally, and install it on a registered device.
 Allow about 30 minutes before re-submitting. Apple rejects a second upload of
 the same build number, so an early retry fails as a duplicate. Native
 compilation, signing, and submission are verified by that cloud build; local
@@ -111,12 +115,22 @@ The build and `expo prebuild` run `pod install`, which fails with a Ruby
 export (or the same line in your shell profile) prevents it.
 
 This compiles and installs the development client and starts Metro. JavaScript
-changes then use Fast Refresh. If another checkout already uses port 8081,
-append `--port 8084` (or another free port). A bare `--device` takes the one
-paired iPhone; name one with `--device "<name|udid>"`, or leave `--device` out
-for the booted iPhone simulator. `--no-bundler` skips Metro.
+changes then use Fast Refresh. Metro listens on `runMobile.port` from
+`apps/mobile/package.json` (8090), the port `scripts/run-mobile.mjs` also uses;
+pass `--port <port>` for another one. The build bakes that port in, even with
+`--no-bundler`, which skips Metro; Expo then does not reconnect the app to a
+Metro that already runs. When `run-mobile.mjs` owns Metro, build with
+`--no-bundler` and then run `node scripts/run-mobile.mjs up`, which installs the
+new build and opens it on its own Metro ([mobile run](../standards/mobile-run.md#dev-client)). A bare `--device` takes the one connected iPhone; name a simulator
+or iPhone with `--device "<name|udid>"`. Without `--device` it takes the first
+booted iPhone simulator, whatever its name (else the first available one), which
+can be another thread's: agents pass their own with
+`--device "$(node scripts/run-mobile.mjs udid)"` from the repo root.
+`APP_VARIANT` defaults to `development`.
 
-`devbuild:ios` (and `pnpm ios`) runs `scripts/devbuild-ios.mjs`, not plain
+`devbuild:ios` (and `pnpm ios`) runs `scripts/devbuild-ios.mjs`, a copy of the
+toolkit's [`devbuild-ios.mjs` template](../standards/mobile-baseline/templates/devbuild-ios.mjs);
+change the template in developer-home, not this copy. It does not run plain
 `expo run:ios`: since the watch target, `@expo/cli` picks the shortest build
 folder (`Debug-watchsimulator`) and installs the watch app instead of the phone
 app (APP-1305). The script runs prebuild, builds with `xcodebuild`, and hands the
@@ -232,14 +246,14 @@ xcrun simctl io <watch udid> screenshot watch.png
 
 ## Build a TestFlight app locally
 
-When the EAS cloud build allowance runs low, build the same profile on this
-Mac. `eas build --local` does not use cloud builds; EAS still provides the
+When the EAS cloud build allowance runs low, build the `production` profile on
+this Mac. `eas build --local` does not use cloud builds; EAS still provides the
 project, managed signing credentials, and non-secret environment variables.
 Once, install `brew install fastlane` and run `infisical login`. Then, from
 `apps/mobile`:
 
 ```sh
-pnpm preview:ios:build:local      # or production:ios:build:local
+pnpm production:ios:build:local
 ```
 
 [`scripts/eas-local-build.mjs`](../../scripts/eas-local-build.mjs) reads the
@@ -295,7 +309,8 @@ a warning that lists the missing commits. Development builds skip the check and
 the history fetch. The calling jobs grant `deployments: read` for that job only;
 the build job keeps `contents: read`. The `.ipa` or
 `.apk` is a workflow artifact for 14 days, linked from the run summary. Nothing
-is submitted to a store; TestFlight stays on the cloud flow above.
+is submitted to a store; TestFlight stays on the `production` flow in
+[Build for TestFlight](#build-for-testflight).
 
 The `PREVIEW_EXPO_TOKEN` repository secret (written by `pnpm env:apply preview --only github`) authenticates with EAS. It is needed for the
 project, the profile's EAS environment variables and managed credentials. The

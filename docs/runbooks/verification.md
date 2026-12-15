@@ -65,7 +65,7 @@ Use [mobile releases](mobile-releases.md) for a compatible development client.
 To launch, sign in, drive and screenshot the app on an iOS simulator, use
 `node scripts/run-mobile.mjs` ([mobile run](../standards/mobile-run.md)), the
 same script every app uses. `up` claims a simulator, starts Metro on port 8090
-and stops when the bundle is not on the backend in `apps/mobile/.env.local`;
+(or the next free one) and stops when the bundle is not on the backend in `apps/mobile/.env.local`;
 `down` releases the simulator. Expo Go does not supply this app's custom
 native modules.
 

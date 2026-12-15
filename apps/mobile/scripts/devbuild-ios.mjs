@@ -1,13 +1,19 @@
-// Build, install and open the Foundry dev client on an iOS simulator or iPhone (APP-1305).
+// Copy to <mobile target>/scripts/devbuild-ios.mjs, and its test example to
+// scripts/devbuild-ios.test.mjs. Nothing to fill in. In the mobile package.json:
+//
+//   "ios": "node scripts/devbuild-ios.mjs",
+//   "devbuild:ios": "node scripts/devbuild-ios.mjs"
+//
+// Builds, installs and opens the app's dev client on an iOS simulator or iPhone:
 //
 //   pnpm devbuild:ios [--device [<name|udid>]] [--port <port>] [--no-bundler] [--configuration <c>]
 //
-// Why not plain `expo run:ios`: since the Foundry watch target (APP-1178), the
-// build also writes `Debug-watchsimulator` (or `Debug-watchos`). @expo/cli
-// (58.1.x, `getAppBinaryPath`) picks the app to install from the build log by
-// the *shortest* CONFIGURATION_BUILD_DIR and the *last* product name, so it
-// lands on the watch product instead of the phone app (same bug as Fairway,
-// AppElent/golf-app#205).
+// Why not plain `expo run:ios`: in an app with a watch target, the build also
+// writes `Debug-watchsimulator` (or `Debug-watchos`). @expo/cli (58.1.x,
+// `getAppBinaryPath`) picks the app to install from the build log by the
+// *shortest* CONFIGURATION_BUILD_DIR and the *last* product name, so it lands on
+// a watch product or an extension (`watch.app`, `widgets.app`) and installs
+// that, or stops with ENOENT on its Info.plist.
 //
 // This script runs the same xcodebuild (default DerivedData, so
 // `scripts/run-mobile.mjs up` finds the result), asks Xcode for the phone app's
@@ -15,14 +21,26 @@
 // starts Metro as usual. It never passes `-sdk`: the watch target would then
 // compile against the iOS SDK and fail. `expo prebuild --platform ios` runs
 // first, every time: it creates a missing `ios/`, re-applies config plugins and
-// runs `pod install`, so a new or upgraded native module is in the build.
+// runs `pod install`, so a new or upgraded native module is in the build. The
+// scheme is the one workspace prebuild writes.
 //
-// `--device` with no value picks the one connected iPhone (like `expo run:ios
-// --device` did, without its prompt); with a value it takes a simulator or
-// iPhone name or UDID. Without `--device` it uses the booted iPhone simulator,
-// else the first available one.
+// - Without `--device`: the first booted iPhone simulator, else the first
+//   available one, by device type and whatever its name. With more threads on
+//   one Mac that can be another thread's, so agents pass their own:
+//   `--device "$(node scripts/run-mobile.mjs udid)"` (from the repo root).
+//   An empty value (no simulator claimed yet) is refused, never read as bare.
+// - `--device` with no value: the one connected iPhone. With a value: a
+//   simulator or iPhone by name or UDID.
+// - The Metro port defaults to `runMobile.port` in the mobile package.json.
+// - APP_VARIANT defaults to `development`.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,9 +74,10 @@ export function phoneAppPath(entries) {
 /**
  * Split our arguments into the device to build for and the rest, which go to
  * `expo run:ios` unchanged. `device` is `undefined` without `--device`, `""`
- * for a bare `--device`, else the name or UDID given.
+ * for a bare `--device`, else the name or UDID given. The port goes to expo
+ * only when expo starts Metro: it refuses `--port` with `--no-bundler`.
  */
-export function parseArgs(argv) {
+export function parseArgs(argv, defaultPort = "") {
 	const rest = [];
 	let device;
 	let port = "";
@@ -71,23 +90,50 @@ export function parseArgs(argv) {
 		const value = () => inline ?? argv[++i] ?? "";
 		if (flag === "--device" || flag === "-d") {
 			const next = argv[i + 1];
+			// `--device "$(run-mobile.mjs udid)"` with no claimed simulator passes
+			// an empty value; reading it as a bare --device would pick the iPhone.
+			if (inline === "" || (inline === undefined && next === ""))
+				throw new Error(
+					`${flag} got an empty value; run \`node scripts/run-mobile.mjs up\` first, or pass ${flag} alone for the connected iPhone`,
+				);
 			device =
 				inline ?? (next !== undefined && !next.startsWith("-") ? value() : "");
 		} else if (flag === "--configuration") configuration = value();
-		else if (flag === "--port" || flag === "-p") {
-			port = value();
-			rest.push("--port", port);
-		} else if (flag === "--binary")
+		else if (flag === "--port" || flag === "-p") port = value();
+		else if (flag === "--binary")
 			throw new Error("--binary: use `expo run:ios --binary` directly");
 		else rest.push(arg);
 	}
+	port ||= defaultPort;
+	if (port && !rest.includes("--no-bundler")) rest.push("--port", port);
 	return { device, port, configuration, rest };
 }
 
 /**
+ * The `expo run:ios` call that installs and opens the built app. Debug is
+ * expo's default and is left out: expo starts Metro whenever
+ * `--configuration Debug` is passed, even with `--no-bundler`.
+ */
+export function expoRunArgs(app, udid, configuration, rest) {
+	return [
+		"exec",
+		"expo",
+		"run:ios",
+		"--binary",
+		app,
+		"--device",
+		udid,
+		...(configuration === "Debug" ? [] : ["--configuration", configuration]),
+		...rest,
+	];
+}
+
+/**
  * The simulator named or with that UDID, else the first booted iPhone
- * simulator, else the first available one (expo boots it). Returns `undefined`
- * when `wanted` names no simulator, so the caller can look for an iPhone.
+ * simulator, else the first available one (expo boots it). iPhones are told
+ * apart by device type: pool and agent simulators have other names. Returns
+ * `undefined` when `wanted` names no simulator, so the caller can look for an
+ * iPhone.
  */
 export function pickSimulator(simctlDevices, wanted) {
 	const ios = Object.entries(simctlDevices)
@@ -95,7 +141,9 @@ export function pickSimulator(simctlDevices, wanted) {
 		.flatMap(([, list]) => list)
 		.filter((d) => d.isAvailable);
 	if (wanted) return ios.find((d) => d.udid === wanted || d.name === wanted);
-	const iphones = ios.filter((d) => d.name.startsWith("iPhone"));
+	const iphones = ios.filter((d) =>
+		d.deviceTypeIdentifier?.includes(".SimDeviceType.iPhone"),
+	);
 	const pick = iphones.find((d) => d.state === "Booted") ?? iphones[0];
 	if (!pick)
 		throw new Error(
@@ -169,14 +217,25 @@ function listSimulators() {
 }
 
 function listPhysicalDevices() {
-	const out = join(mkdtempSync(join(tmpdir(), "devbuild-ios-")), "devices.json");
-	const r = spawnSync(
-		"xcrun",
-		["devicectl", "list", "devices", "--json-output", out],
-		{ encoding: "utf8" },
-	);
-	if (r.status !== 0) throw new Error(`devicectl list failed: ${r.stderr}`);
-	return JSON.parse(readFileSync(out, "utf8"));
+	const dir = mkdtempSync(join(tmpdir(), "devbuild-ios-"));
+	try {
+		const out = join(dir, "devices.json");
+		const r = spawnSync(
+			"xcrun",
+			["devicectl", "list", "devices", "--json-output", out],
+			{ encoding: "utf8" },
+		);
+		if (r.status !== 0) throw new Error(`devicectl list failed: ${r.stderr}`);
+		return JSON.parse(readFileSync(out, "utf8"));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+/** The app's own Metro port, the one run-mobile.mjs uses. */
+function runMobilePort() {
+	const pkg = JSON.parse(readFileSync(join(appRoot, "package.json"), "utf8"));
+	return String(pkg.runMobile?.port ?? "");
 }
 
 /** The simulator or iPhone to build for, from `--device`. */
@@ -185,15 +244,24 @@ function resolveTarget(device) {
 		return { ...pickSimulator(listSimulators()), physical: false };
 	const sim = device ? pickSimulator(listSimulators(), device) : undefined;
 	if (sim) return { ...sim, physical: false };
-	return { ...pickPhysicalDevice(listPhysicalDevices(), device), physical: true };
+	return {
+		...pickPhysicalDevice(listPhysicalDevices(), device),
+		physical: true,
+	};
 }
 
 function main() {
 	const { device, port, configuration, rest } = parseArgs(
 		process.argv.slice(2),
+		runMobilePort(),
 	);
-	// pod install (prebuild) crashes on a non-UTF-8 locale (docs/runbooks/mobile-releases.md).
-	const env = { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" };
+	// pod install (prebuild) crashes on a non-UTF-8 locale (mobile-baseline standard).
+	const env = {
+		...process.env,
+		APP_VARIANT: process.env.APP_VARIANT || "development",
+		LANG: "en_US.UTF-8",
+		LC_ALL: "en_US.UTF-8",
+	};
 
 	run("pnpm", ["exec", "expo", "prebuild", "--platform", "ios"], { env });
 	const workspace = workspaceName();
@@ -245,6 +313,7 @@ function main() {
 		[...xcodeArgs, "-showBuildSettings", "-json"],
 		{
 			cwd: iosDir,
+			env,
 			encoding: "utf8",
 			maxBuffer: 256 * 1024 * 1024,
 		},
@@ -256,22 +325,7 @@ function main() {
 		throw new Error(`built app not found at ${app}`);
 	console.log(`devbuild:ios: installing ${app}`);
 
-	run(
-		"pnpm",
-		[
-			"exec",
-			"expo",
-			"run:ios",
-			"--binary",
-			app,
-			"--device",
-			target.udid,
-			"--configuration",
-			configuration,
-			...rest,
-		],
-		{ env },
-	);
+	run("pnpm", expoRunArgs(app, target.udid, configuration, rest), { env });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

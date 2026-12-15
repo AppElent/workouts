@@ -10,7 +10,7 @@ describe("CI EAS build Convex guard", () => {
 		const checked = Object.keys(easJson.build).filter((profile) =>
 			needsDriftCheck(easJson, profile),
 		);
-		expect(checked).toEqual(["preview", "preview-internal", "production"]);
+		expect(checked).toEqual(["preview-internal", "production"]);
 	});
 
 	it("follows extends to the profile's EAS environment", () => {

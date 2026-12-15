@@ -165,9 +165,9 @@ Production, preview and development builds are separate apps
 In Apple Developer, register `com.appelent.foundry.preview` and
 `com.appelent.foundry.dev` with Sign in with Apple, **grouped with**
 `com.appelent.foundry`. EAS registers missing App IDs on the first build, but
-does not group them. The preview variant has its own App Store Connect app, "Foundry Preview"
-(`6824221239`, `submit.preview.ios.ascAppId` in `eas.json`); development
-needs none. TestFlight testers must accept that app's invite separately.
+does not group them. Only the production variant has an App Store Connect app;
+TestFlight testers get the production build. Preview (`preview-internal`, ad
+hoc) and development builds need none.
 
 ### 6. Ship a native build
 
