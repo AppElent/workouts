@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { TextInput } from "react-native";
 import { LocaleProvider } from "../i18n";
+import { renderScreen } from "../test-support/render-screen";
 import { renderThemed } from "../test-support/render-themed";
 import { SignInScreen } from "./sign-in-screen";
 import { SignUpScreen } from "./sign-up-screen";
@@ -113,7 +114,7 @@ describe("SignInScreen", () => {
 
 	it("keeps the data-only choice after signing out to reverify", async () => {
 		leaveSignedOutNotice("signInToDeleteData");
-		await render(<SignInScreen />);
+		await renderScreen(<SignInScreen />);
 		expect(
 			screen.getByText(
 				"Then open Profile, Account and choose Delete Foundry data only.",

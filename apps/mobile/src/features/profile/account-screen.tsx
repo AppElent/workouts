@@ -55,6 +55,7 @@ export function AccountScreen() {
 		ACCOUNT_TASKS.find((task) => screenWrite.isPending(task)) ?? null;
 	const deletionPending = useRef(false);
 
+	const [checking, setChecking] = useState<DeletionMode | null>(null);
 	const [signInNeeded, setSignInNeeded] = useState<DeletionMode | null>(null);
 	const [signingOut, setSigningOut] = useState(false);
 
@@ -145,6 +146,7 @@ export function AccountScreen() {
 				destructive: true,
 			});
 			if (!confirmed) return;
+			setChecking(mode);
 			setSignInNeeded(null);
 			async function recentSignIn() {
 				try {
@@ -173,6 +175,7 @@ export function AccountScreen() {
 			if (apple !== "notLinked" && !(await recentSignIn())) return;
 			deleteAccountData({ ...account, mode, apple });
 		} finally {
+			setChecking(null);
 			deletionPending.current = false;
 		}
 	}
@@ -210,7 +213,11 @@ export function AccountScreen() {
 		</>
 	);
 	const deletionDisabled =
-		signingOut || !online || blocker !== null || busy !== null;
+		checking !== null ||
+		signingOut ||
+		!online ||
+		blocker !== null ||
+		busy !== null;
 	return (
 		<FormScreen>
 			<FormSection>
@@ -330,6 +337,9 @@ export function AccountScreen() {
 					disabled={deletionDisabled}
 					onPress={() => void requestDeletion("deleteData")}
 				/>
+				{checking === "deleteData" ? (
+					<ActivityIndicator accessibilityLabel={c.deleteData} />
+				) : null}
 				{signInNeeded === "deleteData" ? recovery : null}
 			</FormSection>
 
@@ -346,6 +356,9 @@ export function AccountScreen() {
 					disabled={deletionDisabled || !user.deleteSelfEnabled}
 					onPress={() => void requestDeletion("deleteAccount")}
 				/>
+				{checking === "deleteAccount" ? (
+					<ActivityIndicator accessibilityLabel={c.deleteAccount} />
+				) : null}
 				{signInNeeded === "deleteAccount" ? recovery : null}
 			</FormSection>
 		</FormScreen>
