@@ -170,7 +170,12 @@ jobs:
             echo "Published \`${COMMIT:0:7}\` to \`$CHANNEL\` for $PLATFORM. Check Sentry for the new release." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          # A failed map upload must not hide a live update from the next daily run.
+      # The changelog reads the eas update step's own result.
+      - name: Upload source maps
+        if: steps.match.outputs.platforms != ''
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
           EXPO_NO_DOTENV=1 node apps/mobile/scripts/publish-update.mjs "$CHANNEL" --upload-only
 
       - name: Store build due

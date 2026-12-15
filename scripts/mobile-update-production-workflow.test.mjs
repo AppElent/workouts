@@ -145,10 +145,18 @@ describe("Mobile Update (production) workflow", () => {
 	});
 
 	it("records a successful publish before maps can fail, and never tags a failed publish", () => {
-		const script = steps
-			.slice(stepIndex("name: eas update"), stepIndex("name: Store build due"))
-			.split("run: |")[1]
-			.split("\n      - ")[0];
+		const publish = steps.slice(
+			stepIndex("name: eas update"),
+			stepIndex("name: Upload source maps"),
+		);
+		const upload = steps.slice(
+			stepIndex("name: Upload source maps"),
+			stepIndex("name: Store build due"),
+		);
+		expect(upload).toContain("if: steps.match.outputs.platforms != ''");
+		expect(upload).not.toContain("EXPO_TOKEN");
+		const shell = (step) => step.split("run: |")[1].split("\n      - ")[0];
+		const script = [shell(publish), shell(upload)].join("\n");
 		const bin = mkdtempSync(join(tmpdir(), "ota-order-"));
 		try {
 			// Isolate PATH so neither git nor pnpm can reach a real remote.
