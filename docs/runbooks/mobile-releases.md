@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 2.4.0
+version: 2.5.0
 ---
 
 # iOS test builds and OTA updates
