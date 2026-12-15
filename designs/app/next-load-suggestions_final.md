@@ -37,12 +37,16 @@ a plan a hit repeats the reps reached. Only working sets are judged.
 
 ## Reading the switch
 
-- A session started from a routine (`workoutSessions.routineId`) reads that
-  routine's `loadSuggestions` when the session plan is seeded.
+- During an active session, the phone subscribes to `sets.suggestionHistory`
+  for each exercise. The query reads `loadSuggestions` from the Routine
+  referenced by `workoutSessions.routineId`. The session stores no snapshot
+  of the switch.
+- When another device turns suggestions off, the query returns
+  `{ enabled: false, sessions: [] }`. The phone hides outstanding offers
+  on receipt without reseeding the plan. Accepted targets stay in place
+  ([Training contract](../../docs/contracts/training.md#strength-session)).
 - Train now (no `routineId`) always suggests.
 - A session whose routine was deleted suggests, as Train now does.
-- No snapshot on the session: switching it off during a session takes effect the
-  next time the plan is seeded.
 
 ## Writing the switch
 
