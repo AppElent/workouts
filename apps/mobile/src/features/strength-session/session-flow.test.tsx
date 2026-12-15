@@ -1541,12 +1541,12 @@ describe("a set's note (APP-690)", () => {
 });
 
 describe("next-load suggestions (APP-1223)", () => {
-	const lastTime = (reps: number[], weight = 60, target = 8) => ({
+	const lastTime = (reps: number[], weights = [60, 60], target = 8) => ({
 		enabled: true,
 		sessions: [
 			{
-				sets: reps.map((count) => ({
-					weight,
+				sets: reps.map((count, index) => ({
+					weight: weights[index],
 					unit: "kg",
 					reps: count,
 					rpe: null,
@@ -1557,24 +1557,56 @@ describe("next-load suggestions (APP-1223)", () => {
 		],
 	});
 
-	it("offers +2.5 on the Now card and the rows, and one tap plans it", async () => {
-		suggestionHistory = lastTime([8, 8]);
+	const ramp = (secondPercent: number | null = null) => {
+		suggestionHistory = lastTime([8, 8], [60, 70]);
+		currentSession = {
+			...currentSession,
+			exercises: session.exercises.map((exercise) => ({
+				...exercise,
+				plannedSets: [
+					{ weight: 60, reps: 8, unit: "kg", percentOfOneRepMax: null },
+					{
+						weight: 70,
+						reps: 8,
+						unit: "kg",
+						percentOfOneRepMax: secondPercent,
+					},
+				],
+			})),
+		};
+	};
+	const rows = () => allRows(workspaceStore.plan(planKey()) as SessionPlan);
+
+	it("shows the current target and applies each open set’s own suggestion", async () => {
+		ramp();
 		await mount();
-		const now = await screen.findByTestId("session-now-suggestion");
-		expect(screen.getByText("Suggested 62.5 × 8 (+2.5)")).toBeTruthy();
-		expect(
-			screen.getAllByRole("button", {
-				name: "Accept suggestion: 62.5 kilograms, 8 reps",
-			}),
-		).toHaveLength(2);
+		const now = await screen.findByRole("button", {
+			name: "This set: 62.5 kg × 8. Apply all suggestions for open sets of this exercise",
+		});
+		expect(now).toHaveTextContent(
+			"This set · 62.5 × 8 (+2.5) Apply all suggestions for open sets of this exercise",
+		);
+		for (const name of [
+			"Accept suggestion: 62.5 kilograms, 8 reps",
+			"Accept suggestion: 72.5 kilograms, 8 reps",
+		]) {
+			expect(screen.getByRole("button", { name })).toBeEnabled();
+		}
 		await fireEvent.press(now);
 		expect(
-			await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"),
-		).toHaveLength(2);
+			await screen.findByLabelText("Log Barbell Back Squat 62.5 × 8"),
+		).toBeTruthy();
+		expect(
+			screen.getByLabelText("Log Barbell Back Squat 72.5 × 8"),
+		).toBeTruthy();
+		expect(rows().map((row) => row.plan)).toMatchObject([
+			{ kg: 62.5, reps: 8, accepted: true },
+			{ kg: 72.5, reps: 8, accepted: true },
+		]);
 		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
 		expect(
 			screen.queryAllByRole("button", {
-				name: "Accept suggestion: 62.5 kilograms, 8 reps",
+				name: /^Accept suggestion:/,
 			}),
 		).toHaveLength(0);
 		await fireEvent.press(
@@ -1585,6 +1617,31 @@ describe("next-load suggestions (APP-1223)", () => {
 			reps: 8,
 			plannedReps: 8,
 		});
+	});
+
+	it("names the current target and scope in Dutch with one eligible set", async () => {
+		writeLocal(PREFERENCE_KEYS.locale, "nl");
+		try {
+			ramp(70);
+			await mount();
+			const now = await screen.findByRole("button", {
+				name: "Deze set: 62,5 kg × 8. Neem alle voorstellen voor open sets van deze oefening over",
+			});
+			expect(now).toHaveTextContent(
+				"Deze set · 62,5 × 8 (+2,5) Neem alle voorstellen voor open sets van deze oefening over",
+			);
+			const protectedRow = rows()[1];
+			expect(protectedRow?.plan).toMatchObject({ percent: 70, kg: 70 });
+			await fireEvent.press(now);
+			expect(rows()[0]?.plan).toMatchObject({
+				kg: 62.5,
+				reps: 8,
+				accepted: true,
+			});
+			expect(rows()[1]).toEqual(protectedRow);
+		} finally {
+			writeLocal(PREFERENCE_KEYS.locale, "en");
+		}
 	});
 
 	it("accepts one row from its own pill", async () => {
@@ -1689,7 +1746,7 @@ describe("next-load suggestions (APP-1223)", () => {
 				const previousReps = exercise === "plank" ? 30 : 8;
 				suggestionHistory = lastTime(
 					[previousReps],
-					weight ? 60 : 0,
+					[weight ? 60 : 0],
 					previousReps,
 				);
 				currentSession = {
