@@ -42,7 +42,8 @@ if (!CHANNELS.includes(channel)) {
 	);
 	process.exit(1);
 }
-const OWN_FLAGS = ["--upload-only", "--without-build"];
+// Production CI records the live commit before uploading the same dist with --upload-only.
+const OWN_FLAGS = ["--upload-only", "--without-build", "--defer-upload"];
 const uploadOnly = rest.includes("--upload-only");
 const withoutBuild = rest.includes("--without-build");
 const easArgs = withoutMessage(rest.filter((arg) => !OWN_FLAGS.includes(arg)));
@@ -175,4 +176,6 @@ if (!uploadOnly) {
 	);
 	console.log(`OTA label: ${label}`);
 }
-if (upload) run("sentry-expo-upload-sourcemaps", ["dist"], sentryEnv);
+if (upload && (uploadOnly || !rest.includes("--defer-upload"))) {
+	run("sentry-expo-upload-sourcemaps", ["dist"], sentryEnv);
+}

@@ -368,8 +368,8 @@ first.
    `git checkout -b release/1.0.0 v1.0.0`), commit the JavaScript fix, and push
    the branch to `origin`.
 2. The repository owner starts **Actions → Mobile Update (production) → Run workflow** from **`main`**
-   (not from the hotfix branch: the `production` GitHub Environment only allows
-   `main`), with `ref` set to `release/<version>` (for example `release/1.0.0`)
+   (the workflow skips other branches), with `ref` set to `release/<version>`
+   (for example `release/1.0.0`)
    and `sha` set to the exact 40-character commit SHA Eric approved on the
    decision card. Both inputs are required for hotfixes. A collaborator or a
    rerun cannot authorize one. Start a fresh run if needed.
@@ -384,8 +384,9 @@ first.
    `SENTRY_AUTH_TOKEN` out of checkout/`pnpm install` and `SENTRY_AUTH_TOKEN`
    out of `eas update`, and publishes the branch's head commit to `production`.
 4. After publishing, the workflow moves `ota-production-<platform>` to the
-   hotfix commit, so the next daily run diffs against what production actually
-   runs and never replaces the hotfix with an older soaked commit.
+   hotfix commit before uploading source maps. If the upload fails, the
+   update is live and the tag protects it. Do not republish. If the tag push
+   fails, verify the live SHA in EAS and repair the tag before the next daily run.
 5. Check Sentry for the new release, delete the `release/<version>` branch from
    `origin`, and land the same fix on `main` so the next store build does not
    lose it. For a squash or cherry-pick, include `.github/landed-production-hotfix`

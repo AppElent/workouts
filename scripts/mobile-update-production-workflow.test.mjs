@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // Production OTA update workflow (releases 2.0.0, APP-1566): daily soaked
 // updates from main plus manual hotfix-branch (`release/<version>`) publishes
@@ -134,6 +142,47 @@ describe("Mobile Update (production) workflow", () => {
 		expect(steps).toMatch(/\$\{\{ inputs\.force && '--force' \|\| '' \}\}/);
 		expect(steps).toContain('git tag -f "$TAG" "$COMMIT"');
 		expect(steps).toContain('git push -f origin "refs/tags/$TAG"');
+	});
+
+	it("records a successful publish before maps can fail, and never tags a failed publish", () => {
+		const script = steps
+			.slice(stepIndex("name: eas update"), stepIndex("name: Store build due"))
+			.split("run: |")[1]
+			.split("\n      - ")[0];
+		const bin = mkdtempSync(join(tmpdir(), "ota-order-"));
+		try {
+			// Isolate PATH so neither git nor pnpm can reach a real remote.
+			symlinkSync(process.execPath, join(bin, "node"));
+			const stub = (name, body) =>
+				writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+			stub("jq", "echo 1.0.0");
+			stub("git", 'case "$1" in tag|push) echo "$1";; *) echo abc1234;; esac');
+			stub("pnpm", 'echo "$2"; [ "$2" != "$FAIL" ]');
+			const run = (fail) =>
+				spawnSync("/bin/bash", ["-e", "-c", script], {
+					encoding: "utf8",
+					env: {
+						PATH: bin,
+						FAIL: fail,
+						CHANNEL: "production",
+						PLATFORM: "ios",
+						SENTRY_AUTH_TOKEN: "stub",
+						EXPO_TOKEN: "stub",
+						GITHUB_STEP_SUMMARY: join(bin, "summary"),
+					},
+				});
+			const failed = run("eas");
+			expect(failed.status).toBe(1);
+			expect(failed.stdout.trim()).toBe("eas");
+			const maps = run("sentry-expo-upload-sourcemaps");
+			expect(maps.status).toBe(1);
+			expect(maps.stdout).toMatch(
+				/eas\nOTA label: .*\ntag\npush\nsentry-expo-upload-sourcemaps\n$/,
+			);
+			expect(run("").status).toBe(0);
+		} finally {
+			rmSync(bin, { recursive: true, force: true });
+		}
 	});
 
 	it("pins every third-party action to a commit", () => {

@@ -24,8 +24,8 @@ name: Mobile Update (production)
 # run diffs against what production runs.
 #
 # The `production` GitHub Environment supplies the Sentry token the publish
-# script needs for source maps; it has no required reviewer and allows main
-# only. `deployment: false` records no deployment, so convex-drift.mjs keeps
+# script needs for source maps. The job guard restricts runs to main.
+# `deployment: false` records no deployment, so convex-drift.mjs keeps
 # reading the web deploy's commit. A regression is rolled back with
 # `eas update:rollback` and fixed forward. See docs/runbooks/mobile-releases.md.
 on:
@@ -160,7 +160,7 @@ jobs:
           REF: ${{ steps.pick.outputs.ref }}
         run: |
           message="$(git log -1 --format=%s) ($(jq -r .expo.version apps/mobile/app.json)+$(git rev-parse --short=7 HEAD))"
-          EXPO_NO_DOTENV=1 node apps/mobile/scripts/publish-update.mjs "$CHANNEL" --without-build \
+          EXPO_NO_DOTENV=1 node apps/mobile/scripts/publish-update.mjs "$CHANNEL" --without-build --defer-upload \
             --platform "$PLATFORM" --non-interactive --message "$message"
           git tag -f "$TAG" "$COMMIT"
           git push -f origin "refs/tags/$TAG"
@@ -169,6 +169,9 @@ jobs:
           else
             echo "Published \`${COMMIT:0:7}\` to \`$CHANNEL\` for $PLATFORM. Check Sentry for the new release." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+          # A failed map upload must not hide a live update from the next daily run.
+          EXPO_NO_DOTENV=1 node apps/mobile/scripts/publish-update.mjs "$CHANNEL" --upload-only
 
       - name: Store build due
         if: steps.match.outputs.due != ''
