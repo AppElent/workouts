@@ -86,6 +86,7 @@ export * from "./observability";
 export * from "./oneRepMax";
 export * from "./plates";
 export * from "./rules";
+export * from "./sessionRecap";
 export * from "./strength";
 export * from "./units";
 export * from "./wodScore";

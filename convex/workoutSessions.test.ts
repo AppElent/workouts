@@ -396,3 +396,104 @@ describe("return shapes", () => {
 			});
 	});
 });
+
+describe("past session", () => {
+	it("compares against the preceding match, never a later session", async () => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const first = await session(athlete, 0, { name: "Push" });
+		await session(athlete, 1, { name: "Pull" });
+		const middle = await session(athlete, 2, { name: "Push" });
+		await session(athlete, 3, { name: "Push" });
+		expect(
+			await athlete.query(api.workoutSessions.previous, { id: first }),
+		).toBeNull();
+		expect(
+			await athlete.query(api.workoutSessions.previous, { id: middle }),
+		).toMatchObject({ date: start, sets: [{ sessionId: first }] });
+	});
+	it("repeats interleaved exercises in membership order with suggested seconds and loads, no warm-ups or performance", async () => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const id = await session(athlete, 0, {
+			name: "Push",
+			sets: [],
+			end: "keep",
+		});
+		const plank = "shipped:exercise:plank";
+		await athlete.mutation(api.workoutSessions.addExercise, {
+			sessionId: id,
+			exerciseId: plank,
+		});
+		for (const [exerciseId, setNumber, reps, weight, setType] of [
+			[bench, 1, 6, 20, "warmup"],
+			[plank, 1, 30, 0, "working"],
+			[bench, 2, 5, 60, "working"],
+			[plank, 2, 30, 0, "working"],
+			[bench, 3, 5, 50, "drop"],
+		] as const) {
+			await athlete.mutation(api.sets.add, {
+				sessionId: id,
+				operationId: crypto.randomUUID(),
+				exerciseId,
+				setNumber,
+				reps,
+				weight,
+				unit: "kg",
+				setType,
+			});
+		}
+		await athlete.mutation(api.workoutSessions.finish, { id });
+		const result = await athlete.mutation(api.workoutSessions.repeat, { id });
+		expect(result.existing).toBe(false);
+		expect(
+			await athlete.query(api.workoutSessions.getActive, {}),
+		).toMatchObject({
+			name: "Push",
+			exercises: [
+				{ exerciseId: plank, plannedSets: [{ reps: 35 }, { reps: 35 }] },
+				{
+					exerciseId: bench,
+					plannedSets: [
+						{ reps: 5, weight: 62.5 },
+						{ reps: 5, weight: 50 },
+					],
+				},
+			],
+		});
+		expect(
+			await athlete.query(api.sets.listForSession, {
+				sessionId: result.sessionId,
+			}),
+		).toEqual([]);
+		expect(await athlete.mutation(api.workoutSessions.repeat, { id })).toEqual({
+			...result,
+			existing: true,
+		});
+		expect(
+			await athlete.query(api.workoutSessions.listRecent, {}),
+		).toHaveLength(2);
+	});
+	it("allows only the owner to rename or repeat and requires login for comparison", async () => {
+		const t = convexTest(schema, modules);
+		const athlete = t.withIdentity({ subject: "alice" });
+		const id = await session(athlete, 0, { name: "Push" });
+		for (const other of [t, t.withIdentity({ subject: "bob" })]) {
+			await expect(
+				other.mutation(api.workoutSessions.repeat, { id }),
+			).rejects.toThrow();
+			await expect(
+				other.mutation(api.workoutSessions.rename, { id, name: "Pull" }),
+			).rejects.toThrow();
+		}
+		await expect(
+			t.query(api.workoutSessions.previous, { id }),
+		).rejects.toThrow();
+		await athlete.mutation(api.workoutSessions.rename, { id, name: "Upper" });
+		expect(
+			await athlete.query(api.workoutSessions.getById, { id }),
+		).toMatchObject({ name: "Upper" });
+	});
+});

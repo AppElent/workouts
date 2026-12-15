@@ -1,4 +1,12 @@
 import {
+	getWeightStep,
+	isLoadedExercise,
+	isTimedExercise,
+	SET_LIMITS,
+	suggestedSetAt,
+	suggestNextLoad,
+} from "@foundry/core";
+import {
 	paginationOptsValidator,
 	paginationResultValidator,
 } from "convex/server";
@@ -6,8 +14,9 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getOwned, requireOwned, requireUserId } from "./lib/auth";
-import { workoutSessionDocument } from "./lib/documents";
+import { setDocument, workoutSessionDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
+import { resolveExercise } from "./lib/exerciseCatalog";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
 import { sessionSummary, sessionSummaryValidator } from "./lib/sessionHistory";
 import { recalcStrengthReferences } from "./lib/strengthReferences";
@@ -20,6 +29,8 @@ import {
 	startSession,
 } from "./lib/strengthSession";
 import { exerciseReference, loadUnit, plannedSet } from "./lib/validators";
+import { MAX_ROUTINE_EXERCISES, MAX_ROUTINE_TOTAL_SETS } from "./routines";
+import { loadSuggestionHistory, type SuggestionCache } from "./sets";
 
 export const getActive = query({
 	args: {},
@@ -250,5 +261,152 @@ export const remove = mutation({
 		for (const exerciseId of new Set(sets.map((set) => set.exerciseId)))
 			await recalcStrengthReferences(ctx, userId, exerciseId);
 		await ctx.db.delete(id);
+	},
+});
+
+/** Anchor the recap at the selected date, even deep in history. */
+export const previous = query({
+	args: { id: v.id("workoutSessions") },
+	returns: v.union(
+		v.null(),
+		v.object({
+			date: v.number(),
+			durationSeconds: v.union(v.number(), v.null()),
+			sets: v.array(setDocument),
+		}),
+	),
+	handler: async (ctx, { id }) => {
+		const userId = await requireUserId(ctx);
+		const source = await getOwned(ctx, userId, id);
+		if (!source || !(source.routineId || source.name)) return null;
+		const recent = await ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_status_date", (q) =>
+				q
+					.eq("userId", userId)
+					.eq("status", "completed")
+					.lt("date", source.date),
+			)
+			.order("desc")
+			.take(50);
+		const prior = recent.find((s) =>
+			source.routineId
+				? s.routineId === source.routineId
+				: !s.routineId && s.name === source.name,
+		);
+		if (!prior) return null;
+		const sets = await ctx.db
+			.query("sets")
+			.withIndex("by_session", (q) => q.eq("sessionId", prior._id))
+			.collect();
+		return {
+			date: prior.startTime,
+			durationSeconds:
+				prior.endTime === undefined
+					? null
+					: Math.round((prior.endTime - prior.startTime) / 1000),
+			sets: sets.filter(
+				(s) => s.userId === userId && s.performanceVerified === true,
+			),
+		};
+	},
+});
+
+export const rename = mutation({
+	args: { id: v.id("workoutSessions"), name: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { id, name }) => {
+		const source = await requireOwned(ctx, await requireUserId(ctx), id);
+		if (source.status === "active" || !name.trim() || name.trim().length > 200)
+			throw appError("invalid", "name");
+		await ctx.db.patch(id, { name: name.trim() });
+		return null;
+	},
+});
+
+export const repeat = mutation({
+	args: { id: v.id("workoutSessions") },
+	returns: v.object({
+		sessionId: v.id("workoutSessions"),
+		existing: v.boolean(),
+	}),
+	handler: async (ctx, { id }) => {
+		const userId = await requireUserId(ctx);
+		const source = await requireOwned(ctx, userId, id);
+		const active = await getActiveSession(ctx, userId);
+		if (active) return { sessionId: active._id, existing: true };
+		const sets = (
+			await ctx.db
+				.query("sets")
+				.withIndex("by_session", (q) => q.eq("sessionId", id))
+				.collect()
+		)
+			.filter((s) => s.userId === userId)
+			.sort((a, b) => a.loggedAt - b.loggedAt);
+		const ids = new Set([
+			...(source.exercises ?? []).map((e) => e.exerciseId),
+			...sets.map((s) => s.exerciseId),
+		]);
+		const work = sets.filter(
+			(s) => s.setType !== "warmup" && s.performanceVerified === true,
+		);
+		if (
+			ids.size > MAX_ROUTINE_EXERCISES ||
+			work.length > MAX_ROUTINE_TOTAL_SETS
+		)
+			throw appError("tooLarge", "exercises");
+		const cache: SuggestionCache = new Map([[id, [source, sets]]]);
+		const prescriptions = [];
+		for (const exerciseId of ids) {
+			const exercise = await resolveExercise(ctx, exerciseId, userId);
+			if (!exercise) throw appError("notFound", "exerciseId");
+			const mine = work
+				.filter((s) => s.exerciseId === exerciseId)
+				.sort((a, b) => a.setNumber - b.setNumber);
+			if (mine.length > SET_LIMITS.plannedSets.max)
+				throw appError("tooLarge", "plannedSets");
+			const { sessions } = mine.some((s) => s.setType === "working")
+				? await loadSuggestionHistory(
+						ctx,
+						userId,
+						exerciseId,
+						undefined,
+						source.routineId,
+						cache,
+					)
+				: { sessions: [] };
+			const timed = isTimedExercise(exercise);
+			const loaded = isLoadedExercise(exercise);
+			const suggestion = suggestNextLoad({
+				last: sessions[0] ?? null,
+				before: sessions[1] ?? null,
+				timed,
+				bodyweight: !loaded,
+				stepKg: getWeightStep(exercise.equipment, exercise.weightIncrement),
+			});
+			let index = 0;
+			const targets = mine.map(({ setType, weight, reps, unit }) => {
+				const next =
+					setType === "working" && suggestion
+						? suggestedSetAt(suggestion, index++)
+						: undefined;
+				if (
+					next &&
+					suggestion &&
+					next.reps <= SET_LIMITS.plannedReps.max &&
+					next.weight <= SET_LIMITS.plannedWeight.max &&
+					(!loaded || next.weight > 0)
+				)
+					return { ...next, unit: suggestion.unit };
+				return { weight, reps, unit };
+			});
+			prescriptions.push({ exerciseId, targets });
+		}
+		const sessionId = await startSession(ctx, userId, {
+			name: source.name,
+			routineId: source.routineId,
+			prescriptions,
+		});
+		return { sessionId, existing: false };
 	},
 });

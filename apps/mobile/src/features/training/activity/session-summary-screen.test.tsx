@@ -1,14 +1,16 @@
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { PREFERENCE_KEYS, writeLocal } from "../../../local-store/local-store";
 import { renderScreen } from "../../../test-support/render-screen";
 import { SessionSummaryScreen } from "./session-summary-screen";
 
+const mockReplace = jest.fn();
+const mockRepeat = jest.fn();
 jest.mock("expo-router", () => ({
-	useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+	useRouter: () => ({ back: jest.fn(), replace: mockReplace, push: jest.fn() }),
 	useLocalSearchParams: () => ({ id: "session-1" }),
 	Stack: { Screen: () => null },
 }));
-jest.mock("convex/react", () => ({ useMutation: () => jest.fn() }));
+jest.mock("convex/react", () => ({ useMutation: () => mockRepeat }));
 jest.mock("../../../convex/query-cache", () => ({
 	useQuery: () => [],
 }));
@@ -169,4 +171,18 @@ describe.each([
 		await renderScreen(<SessionSummaryScreen />);
 		expect(screen.getByLabelText(expected.bodyweight)).toBeTruthy();
 	});
+});
+
+it("repeats from the stored session id and replaces the summary with the new session", async () => {
+	mockSets.mockReturnValue([set("a", 1)]);
+	mockRepeat.mockResolvedValueOnce({ existing: false, sessionId: "new" });
+	await renderScreen(<SessionSummaryScreen />);
+	await fireEvent.press(screen.getByRole("button", { name: "Repeat" }));
+	expect(mockRepeat).toHaveBeenCalledWith({ id: "session-1" });
+	await waitFor(() =>
+		expect(mockReplace).toHaveBeenCalledWith({
+			pathname: "/session",
+			params: { id: "new" },
+		}),
+	);
 });

@@ -119,6 +119,23 @@ references. Studies: [training](../../designs/app/training_final.html),
   (`routines.loadSuggestions`: absent means on, only `false` is stored, and an
   absent argument leaves it alone).
 
+### Past session and Repeat
+
+- A past session uses its start-of-session strength references for records.
+  Compare against the last matching session among the 50 earlier completed
+  sessions (same Routine, otherwise same non-empty name without a Routine).
+  An exercise missing there has no change row. Edit in the options menu
+  changes the name. Delete still asks for confirmation.
+- Repeat creates a fresh Strength Session in the saved exercise order, including
+  exercises without work. Each verified non-warm-up Set becomes one Planned
+  Set, in set-number order. Apply the current next-load suggestion to working
+  positions when available and valid, otherwise keep the original load and
+  count. Holds use seconds. Drop and failure sets retain their targets.
+  No logged Sets, notes, RPE, timers, scores or device-local group layout
+  transfer. The same 50-exercise and 500-target bounds as Routines apply.
+- If a session is active, offer to resume it. Declining leaves it unchanged.
+  The server checks for an active session atomically with creation.
+
 ### Train now
 
 - The phone's exercise page offers **Train now** under its header (not in the

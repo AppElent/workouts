@@ -504,7 +504,7 @@ export const strengthSessionEn = {
 		deltaReps: { one: "+1 rep", other: "+{count} reps" },
 		deltaEqual: "Equal",
 		deltaNew: "New",
-		save: "Save workout",
+		save: "Done",
 		back: "Back to session",
 		saved: "{name} is in History.",
 		failedBlocked: {
@@ -1053,7 +1053,7 @@ export const strengthSessionNl: typeof strengthSessionEn = {
 		deltaReps: { one: "+1 rep", other: "+{count} reps" },
 		deltaEqual: "Gelijk",
 		deltaNew: "Nieuw",
-		save: "Workout opslaan",
+		save: "Klaar",
 		back: "Terug naar sessie",
 		saved: "{name} staat in Geschiedenis.",
 		failedBlocked: {
