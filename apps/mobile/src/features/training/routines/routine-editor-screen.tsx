@@ -217,6 +217,7 @@ function RoutineEditorForm({
 					<View style={styles.switchRow}>
 						<AppText style={styles.switchLabel}>{copy.loadSuggestions}</AppText>
 						<Switch
+							style={styles.suggestionSwitch}
 							accessibilityLabel={copy.loadSuggestions}
 							value={suggestions}
 							onValueChange={setSuggestions}
@@ -274,4 +275,6 @@ const styles = StyleSheet.create({
 		paddingHorizontal: spacing.md,
 	},
 	switchLabel: { flex: 1 },
+	// React Native's iOS Switch defaults to alignSelf: "flex-start".
+	suggestionSwitch: { alignSelf: "center" },
 });
