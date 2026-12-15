@@ -36,6 +36,8 @@ const mocks = vi.hoisted(() => ({
 	staleAfterReload: false,
 	// Another tab signs in to another account while the session reloads.
 	switchOnReload: false,
+	sessionId: "sess_1" as string | null,
+	reload: vi.fn(),
 	checkAuthorization: vi.fn(),
 	forgetGuestKey: vi.fn(),
 }));
@@ -53,10 +55,12 @@ vi.mock("@clerk/react", () => ({
 	useAuth: () => ({ userId: "user_1" }),
 	useClerk: () => ({
 		get session() {
+			if (!mocks.sessionId) return null;
 			return {
-				id: "sess_1",
+				id: mocks.sessionId,
 				checkAuthorization: mocks.checkAuthorization,
 				reload: async () => {
+					await mocks.reload();
 					if (mocks.switchOnReload) mocks.clerkUserId = "user_2";
 					if (mocks.staleAfterReload) {
 						mocks.staleAfterReload = false;
@@ -125,6 +129,7 @@ beforeEach(() => {
 	mocks.clerkUserId = "user_1";
 	mocks.staleAfterReload = false;
 	mocks.switchOnReload = false;
+	mocks.sessionId = "sess_1";
 	mocks.checkAuthorization.mockImplementation(() => mocks.recentSignIn);
 	mocks.deleteData.mockResolvedValue({ done: true });
 	mocks.revokeApple.mockResolvedValue("notLinked");
@@ -228,13 +233,50 @@ it("deletes Foundry data in batches, keeps the login, and signs out this session
 	// The shared AppElent login is untouched.
 	expect(mocks.revokeApple).not.toHaveBeenCalled();
 	expect(mocks.deleteUser).not.toHaveBeenCalled();
-	expect(mocks.checkAuthorization).not.toHaveBeenCalled();
+	expect(mocks.checkAuthorization).toHaveBeenCalledWith({
+		reverification: { level: "second_factor", afterMinutes: 5 },
+	});
+	expect(mocks.reload.mock.invocationCallOrder[0]).toBeLessThan(
+		mocks.checkAuthorization.mock.invocationCallOrder[0],
+	);
+	expect(mocks.checkAuthorization.mock.invocationCallOrder[0]).toBeLessThan(
+		mocks.deleteData.mock.invocationCallOrder[0],
+	);
 	// Leaves the signed-in pages before signing out.
 	expect(mocks.navigate).toHaveBeenCalledWith({ to: "/", replace: true });
 	expect(mocks.navigate.mock.invocationCallOrder[0]).toBeLessThan(
 		mocks.signOut.mock.invocationCallOrder[0],
 	);
 });
+
+it.each(["cancel", "stale", "missing", "reload", "user", "session"])(
+	"refuses data-only deletion on %s",
+	async (reason) => {
+		const name = "Delete Foundry data only";
+		setup();
+		fireEvent.click(button(name));
+		if (reason === "missing") mocks.sessionId = null;
+		if (reason === "session") mocks.sessionId = "sess_2";
+		if (reason === "user") mocks.switchOnReload = true;
+		if (reason === "reload")
+			mocks.reload.mockRejectedValueOnce(new Error("offline"));
+		mocks.staleAfterReload = reason === "cancel" || reason === "stale";
+		mocks.verifies = reason !== "cancel";
+		mocks.verifyRefreshes = false;
+		fireEvent.click(dialog().getByRole("button", { name }));
+		await waitFor(() => expect(button(name).disabled).toBe(false));
+		if (reason === "cancel" || reason === "stale")
+			expect(mocks.verifyPrompts).toBe(1);
+		if (reason === "reload" || reason === "stale")
+			expect(
+				await notifications().findByText(/Try Delete Foundry data only again/),
+			).toBeTruthy();
+		expect(mocks.deleteData).not.toHaveBeenCalled();
+		expect(mocks.signOut).not.toHaveBeenCalled();
+		expect(mocks.revokeApple).not.toHaveBeenCalled();
+		expect(mocks.deleteUser).not.toHaveBeenCalled();
+	},
+);
 
 it("says so when signing out fails after the Foundry data is gone", async () => {
 	mocks.signOut.mockRejectedValue(new Error("network"));

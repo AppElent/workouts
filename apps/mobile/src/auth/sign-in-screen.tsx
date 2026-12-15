@@ -110,6 +110,11 @@ export function SignInScreen() {
 					title={deletion.dataDeleted}
 					detail={deletion.dataDeletedDetail}
 				/>
+			) : notice === "signInToDeleteData" ? (
+				<AuthNotice
+					title={deletion.signInToDeleteData}
+					detail={deletion.signInToDeleteDataDetail}
+				/>
 			) : notice === "signInToDelete" ? (
 				<AuthNotice
 					title={deletion.signInToDelete}

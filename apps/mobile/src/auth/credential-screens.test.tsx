@@ -111,6 +111,17 @@ describe("SignInScreen", () => {
 		).toBeTruthy();
 	});
 
+	it("keeps the data-only choice after signing out to reverify", async () => {
+		leaveSignedOutNotice("signInToDeleteData");
+		await render(<SignInScreen />);
+		expect(
+			screen.getByText(
+				"Then open Profile, Account and choose Delete Foundry data only.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/whole AppElent account/)).toBeNull();
+	});
+
 	it("shows no confirmation on an ordinary sign-in", async () => {
 		await render(<SignInScreen />);
 		expect(screen.queryByTestId("auth-notice")).toBeNull();

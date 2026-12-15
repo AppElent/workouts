@@ -65,6 +65,11 @@ export const accountEn = {
 			"Your sign-in could not be checked. Nothing was deleted. Reconnect and try again.",
 		signInFirst:
 			"Deleting your account needs a recent sign-in. Nothing was deleted. Sign in again, then choose Delete my whole AppElent account.",
+		dataSignInFirst:
+			"Deleting Foundry data needs a recent sign-in. Nothing was deleted. Sign in again, then choose Delete Foundry data only.",
+		signInToDeleteData: "Sign in to delete only your Foundry data",
+		signInToDeleteDataDetail:
+			"Then open Profile, Account and choose Delete Foundry data only.",
 		signInAgain: "Sign in again",
 		signInToDelete: "Sign in to continue deleting your account",
 		signInToDeleteDetail:
@@ -152,6 +157,11 @@ export const accountNl: typeof accountEn = {
 			"Je login kon niet worden gecontroleerd. Er is niets verwijderd. Maak opnieuw verbinding en probeer het nogmaals.",
 		signInFirst:
 			"Voor het verwijderen van je account moet je kort geleden zijn ingelogd. Er is niets verwijderd. Log opnieuw in en kies daarna Mijn hele AppElent-account verwijderen.",
+		dataSignInFirst:
+			"Voor het verwijderen van je Foundry-gegevens moet je kort geleden zijn ingelogd. Er is niets verwijderd. Log opnieuw in en kies daarna Alleen Foundry-gegevens verwijderen.",
+		signInToDeleteData: "Log in om alleen je Foundry-gegevens te verwijderen",
+		signInToDeleteDataDetail:
+			"Open daarna Profiel, Account en kies Alleen Foundry-gegevens verwijderen.",
 		signInAgain: "Opnieuw inloggen",
 		signInToDelete:
 			"Log in om verder te gaan met het verwijderen van je account",

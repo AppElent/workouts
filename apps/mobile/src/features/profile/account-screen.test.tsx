@@ -39,6 +39,7 @@ const mockUser = {
 };
 const mockSignOut = jest.fn();
 const mockSession = {
+	id: "s1",
 	reload: jest.fn(),
 	checkAuthorization: jest.fn(),
 };
@@ -52,7 +53,14 @@ jest.mock("@clerk/expo", () => ({
 		signOut: mockSignOut,
 	}),
 	useUser: () => ({ user: mockCurrentUser() }),
-	useClerk: () => ({ session: mockSession }),
+	useClerk: () => ({
+		get user() {
+			return mockCurrentUser();
+		},
+		get session() {
+			return mockSession.id ? mockSession : null;
+		},
+	}),
 }));
 
 const mockPush = jest.fn();
@@ -85,6 +93,8 @@ afterEach(() => {
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockSession.id = "s1";
+	deleteData.mockReset();
 	clearSignedOutNotice();
 	mockSignOut.mockResolvedValue(undefined);
 	mockSession.reload.mockResolvedValue(undefined);
@@ -196,6 +206,18 @@ it("offers Foundry data only first, and names every app the whole account covers
 	).toBeTruthy();
 });
 
+it("cancels data-only deletion before checking or changing anything", async () => {
+	await renderAccount();
+	await fireEvent.press(
+		screen.getByRole("button", { name: "Delete Foundry data only" }),
+	);
+	await fireEvent.press(await screen.findByRole("button", { name: "Cancel" }));
+	expect(mockSession.reload).not.toHaveBeenCalled();
+	expect(deleteData).not.toHaveBeenCalled();
+	expect(deviceData).not.toHaveBeenCalled();
+	expect(mockSignOut).not.toHaveBeenCalled();
+});
+
 it("deletes Foundry data in batches and this device's data, keeps the login, then signs out", async () => {
 	await renderAccount();
 	expect(screen.getAllByText(/Export your data first/)).toHaveLength(2);
@@ -203,6 +225,16 @@ it("deletes Foundry data in batches and this device's data, keeps the login, the
 	await waitFor(() => expect(mockSignOut).toHaveBeenCalledTimes(1));
 	// Signing out unmounts the toasts; the sign-in screen confirms instead.
 	expect(signedOutNotice()).toBe("dataDeleted");
+	expect(mockSignOut).toHaveBeenCalledWith({ sessionId: "s1" });
+	expect(mockSession.checkAuthorization).toHaveBeenCalledWith({
+		reverification: { level: "second_factor", afterMinutes: 5 },
+	});
+	expect(mockSession.reload.mock.invocationCallOrder[0]).toBeLessThan(
+		mockSession.checkAuthorization.mock.invocationCallOrder[0],
+	);
+	expect(
+		mockSession.checkAuthorization.mock.invocationCallOrder[0],
+	).toBeLessThan(deleteData.mock.invocationCallOrder[0]);
 	expect(deleteData).toHaveBeenCalledTimes(2);
 	expect(deleteData).toHaveBeenCalledWith({ expectedSubject: "test-user" });
 	expect(deviceData).toHaveBeenCalledWith("test-user");
@@ -255,17 +287,17 @@ it("keeps the user signed in with no confirmation when deleting the login fails"
 	expect(signedOutNotice()).toBeNull();
 });
 
-it("leaves no confirmation when there is no Clerk user to delete", async () => {
-	await renderAccount();
-	mockUserLoaded = false;
-	await confirmAction("Delete my whole AppElent account");
-	expect(
-		await screen.findByText(
-			"Your data was deleted, but the account could not be deleted. Try Delete my whole AppElent account again.",
-		),
-	).toBeTruthy();
-	expect(signedOutNotice()).toBeNull();
-});
+it.each(["Delete Foundry data only", "Delete my whole AppElent account"])(
+	"refuses %s if the user disappears",
+	async (label) => {
+		await renderAccount();
+		mockUserLoaded = false;
+		await confirmAction(label);
+		expect(deleteData).not.toHaveBeenCalled();
+		expect(deviceData).not.toHaveBeenCalled();
+		expect(signedOutNotice()).toBeNull();
+	},
+);
 
 describe("the recent sign-in Clerk needs to delete the account", () => {
 	it("checks a freshly reloaded sign-in before deleting anything", async () => {
@@ -319,14 +351,36 @@ describe("the recent sign-in Clerk needs to delete the account", () => {
 		expect(signedOutNotice()).toBeNull();
 	});
 
-	it("does not check the sign-in for Foundry data only, which keeps the login", async () => {
-		mockSession.checkAuthorization.mockReturnValue(false);
-		await renderAccount();
-		await confirmAction("Delete Foundry data only");
-		await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
-		expect(mockSession.checkAuthorization).not.toHaveBeenCalled();
-		expect(deleteData).toHaveBeenCalled();
-	});
+	it.each(["stale", "missing", "switch", "offline"])(
+		"stops data-only deletion on %s",
+		async (reason) => {
+			await renderAccount();
+			if (reason === "stale")
+				mockSession.checkAuthorization.mockReturnValue(false);
+			if (reason === "missing") mockSession.id = "";
+			if (reason === "switch")
+				mockSession.reload.mockImplementationOnce(async () => {
+					mockSession.id = "s2";
+				});
+			if (reason === "offline")
+				mockSession.reload.mockRejectedValueOnce(new Error("offline"));
+			await confirmAction("Delete Foundry data only");
+			expect(await screen.findByText(/Nothing was deleted/)).toBeTruthy();
+			expect(deleteData).not.toHaveBeenCalled();
+			expect(deviceData).not.toHaveBeenCalled();
+			expect(mockUser.delete).not.toHaveBeenCalled();
+			expect(mockSignOut).not.toHaveBeenCalled();
+			if (reason === "stale") {
+				expect(
+					screen.getByText(/then choose Delete Foundry data only/),
+				).toBeTruthy();
+				await fireEvent.press(
+					screen.getByRole("button", { name: "Sign in again" }),
+				);
+				expect(signedOutNotice()).toBe("signInToDeleteData");
+			}
+		},
+	);
 
 	it("deletes nothing when the sign-in cannot be checked", async () => {
 		mockSession.reload.mockRejectedValue(new Error("offline"));

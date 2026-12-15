@@ -44,6 +44,8 @@ export const account = {
 		offline: "Connect to delete your data.",
 		accountError:
 			"Your data was deleted, but the account could not be deleted. Try Delete my whole AppElent account again.",
+		dataSignInCheckError:
+			"Your sign-in could not be confirmed. Nothing was deleted. Try Delete Foundry data only again.",
 		signInCheckError:
 			"Your sign-in could not be confirmed. Nothing was deleted. Try Delete my whole AppElent account again.",
 		signInCheckAfterApple:
