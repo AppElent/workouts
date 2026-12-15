@@ -58,7 +58,7 @@ export function AccountDataMaintenanceProvider({
 	const deleting =
 		request?.mode === "deleteData" || request?.mode === "deleteAccount";
 	const c = deleting ? t.account.deletion : t.testData;
-	const [cleanupFailed, setCleanupFailed] = useState(false);
+	const [failedCleanup, setFailedCleanup] = useState<Request | null>(null);
 	const running = useRef(false);
 	const processed = useRef<Request | null>(null);
 	const owner = useRef(userId);
@@ -66,6 +66,7 @@ export function AccountDataMaintenanceProvider({
 	const finishCleanup = useCallback(
 		async (subject: string) => {
 			if (request && "isCurrent" in request && !request.isCurrent()) {
+				setFailedCleanup(null);
 				toast.error(t.account.deletion.error);
 				setRequest(null);
 				return;
@@ -74,10 +75,10 @@ export function AccountDataMaintenanceProvider({
 				clearAccountStores(subject);
 			} catch {
 				// clearAccountStores reported what failed; the screen offers a retry.
-				setCleanupFailed(true);
+				setFailedCleanup(request);
 				return;
 			}
-			setCleanupFailed(false);
+			setFailedCleanup(null);
 			if (request?.mode === "deleteData") {
 				// Delete Foundry data only: the shared AppElent login stays, so no
 				// `user.delete()` and no Apple revocation; this device signs out.
@@ -162,7 +163,7 @@ export function AccountDataMaintenanceProvider({
 		return (
 			<FormScreen>
 				<AppText variant="heading">{c.title}</AppText>
-				{cleanupFailed ? (
+				{failedCleanup === request ? (
 					<>
 						<AppText accessibilityRole="alert">{c.cleanupError}</AppText>
 						<PrimaryButton

@@ -278,6 +278,29 @@ it.each(["cancel", "stale", "missing", "reload", "user", "session"])(
 	},
 );
 
+it.each(["last batch", "navigation"])(
+	"leaves a replacement session alone during %s",
+	async (step) => {
+		const switchSession = async () => {
+			mocks.sessionId = "sess_2";
+			return { done: true };
+		};
+		(step === "last batch"
+			? mocks.deleteData
+			: mocks.navigate
+		).mockImplementationOnce(switchSession);
+		setup();
+		const name = "Delete Foundry data only";
+		fireEvent.click(button(name));
+		fireEvent.click(dialog().getByRole("button", { name }));
+		expect(
+			await notifications().findByText(/signed in to a different account now/),
+		).toBeTruthy();
+		expect(mocks.navigate).toHaveBeenCalledTimes(step === "last batch" ? 0 : 1);
+		expect(mocks.signOut).not.toHaveBeenCalled();
+	},
+);
+
 it("says so when signing out fails after the Foundry data is gone", async () => {
 	mocks.signOut.mockRejectedValue(new Error("network"));
 	setup();

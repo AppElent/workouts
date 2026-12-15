@@ -246,6 +246,35 @@ it("deletes Foundry data in batches and this device's data, keeps the login, the
 	expect(mockUser.delete).not.toHaveBeenCalled();
 });
 
+it("does not offer a previous session's cleanup retry during another deletion", async () => {
+	deviceData.mockImplementationOnce(() => {
+		throw new Error("storage");
+	});
+	await renderAccount();
+	const name = "Delete Foundry data only";
+	await confirmAction(name);
+	const retry = await screen.findByRole("button", {
+		name: "Retry device cleanup",
+	});
+	mockSession.id = "s2";
+	await fireEvent.press(retry);
+	expect(mockSignOut).not.toHaveBeenCalled();
+	mockSession.id = "s1";
+	let finish!: () => void;
+	const pending = new Promise<{ done: boolean }>((resolve) => {
+		finish = () => resolve({ done: true });
+	});
+	deleteData.mockReturnValueOnce(pending);
+	await confirmAction(name);
+	await waitFor(() => expect(deleteData).toHaveBeenCalledTimes(3));
+	expect(
+		screen.queryByRole("button", { name: "Retry device cleanup" }),
+	).toBeNull();
+	expect(deviceData).toHaveBeenCalledTimes(1);
+	finish();
+	await waitFor(() => expect(mockSignOut).toHaveBeenCalledTimes(1));
+});
+
 it("says so when signing out fails after the Foundry data is gone", async () => {
 	mockSignOut.mockRejectedValue(new Error("network"));
 	await renderAccount();

@@ -273,8 +273,16 @@ export function DeleteAccountCard() {
 			// The AppElent login stays: no `user.delete()`, no Apple revocation.
 			// Leave the signed-in pages first, so their redirect to sign-in does
 			// not race Clerk's navigation after signing out.
+			if (!sameAccount(account)) {
+				toast.error(c.deletion.accountChanged);
+				return;
+			}
 			await navigate({ to: "/", replace: true });
 			try {
+				if (!sameAccount(account)) {
+					toast.error(c.deletion.accountChanged);
+					return;
+				}
 				// A full load of the signed-out start, which confirms the deletion.
 				await clerk.signOut({
 					sessionId,
