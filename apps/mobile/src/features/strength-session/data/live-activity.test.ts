@@ -190,7 +190,8 @@ describe("nextSetOf", () => {
 					weight: 100,
 					unit: "kg",
 					reps: 5,
-				} as never,
+					setType: "working",
+				},
 			],
 			facts,
 		);
