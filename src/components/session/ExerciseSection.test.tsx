@@ -38,14 +38,23 @@ const first = {
 	unit: "kg",
 	setType: "working",
 } as Doc<"sets">;
-function editor(repeated: Doc<"sets"> | null, targets = [5, 8]) {
+function editor(
+	repeated: Doc<"sets"> | null,
+	targets = [5, 8],
+	plannedWeight = 60,
+	equipment = exercise.equipment,
+) {
 	return (
 		<LocaleProvider initialLocale="en">
 			<ExerciseSection
-				exercise={exercise}
+				exercise={{ ...exercise, equipment }}
 				sessionId={"session" as Id<"workoutSessions">}
 				sets={[first]}
-				plannedSets={targets.map((reps) => ({ reps, weight: 60, unit: "kg" }))}
+				plannedSets={targets.map((reps) => ({
+					reps,
+					weight: plannedWeight,
+					unit: "kg",
+				}))}
 				repeated={repeated}
 				busy={false}
 				onEditSet={vi.fn()}
@@ -84,3 +93,21 @@ it("leaves a repeated set free and restores the target after saving it", async (
 	await waitFor(() => expect(rest).toHaveBeenCalledTimes(2));
 	expect(add.mock.calls[1]?.[0]).toMatchObject({ plannedReps: 8 });
 });
+
+it.each([
+	["barbell", 0, 60],
+	["barbell", 70, 70],
+	["bodyweight", 0, 0],
+] as const)(
+	"reopens %s with planned load %i at %i kg and keeps the rep target",
+	async (equipment, plannedWeight, weight) => {
+		render(editor(null, [5, 8], plannedWeight, equipment));
+		log();
+		await waitFor(() => expect(rest).toHaveBeenCalled());
+		expect(add.mock.calls[0]?.[0]).toMatchObject({
+			weight,
+			reps: 8,
+			plannedReps: 8,
+		});
+	},
+);

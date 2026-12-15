@@ -82,7 +82,8 @@ export function ExerciseSection({
 	const open = remainingPlan(plannedSets, sets);
 	const next = open[0];
 	const [weight, setWeight] = useState(() => {
-		const previous = next ?? sets.at(-1);
+		const previous =
+			next && (isBodyweight || next.weight > 0) ? next : sets.at(-1);
 		return previous ? convertLoad(previous.weight, previous.unit, "kg") : 0;
 	});
 	const [reps, setReps] = useState(next?.reps ?? defaultCount);
