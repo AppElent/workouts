@@ -132,8 +132,21 @@ jobs:
           message="$(git log -1 --format=%s) ($(jq -r .expo.version apps/mobile/app.json)+$(git rev-parse --short=7 HEAD))"
           EXPO_NO_DOTENV=1 node apps/mobile/scripts/publish-update.mjs "$CHANNEL" --without-build \
             --platform "$PLATFORM" --non-interactive --message "$message"
-          git tag -f "$TAG" "$COMMIT"
-          git push -f origin "refs/tags/$TAG"
+          # Retry only the write. Keep the checkout's lease even if a reply was lost.
+          ref="refs/tags/$TAG"
+          previous=$(git rev-parse -q --verify "$ref" || true)
+          for attempt in 1 2 3; do
+            if git push --force-with-lease="$ref:$previous" origin "$COMMIT:$ref"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              error="EAS published $COMMIT for $PLATFORM but could not confirm $TAG (expected ${previous:-absent}). Do not republish. Verify EAS and the remote tag before the next daily run."
+              echo "::error::$error"
+              echo "$error" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            sleep "$((attempt * 5))"
+          done
           echo "Published \`${COMMIT:0:7}\` to \`$CHANNEL\` for $PLATFORM. Check Sentry for the new release." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Store build due

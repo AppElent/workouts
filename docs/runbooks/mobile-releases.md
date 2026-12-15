@@ -341,6 +341,18 @@ Sentry token; preview updates publish without maps for now. Neither waits for a
 person. A forced production publish (dispatch with `force`, for a fingerprint
 mismatch) and every store build wait for Eric's decision card first.
 
+If Git rejects the production tag push or loses the reply, the job retries
+twice with the same expected tag value. A concurrent change is protected.
+If the job still fails, **do not rerun the publish**. Before the next daily
+run, compare the summary's full commit with the latest EAS production update
+for that platform and check the remote tag with `git ls-remote --refs origin
+refs/tags/ota-production-ios` (substitute Android as needed). If it already
+points to that commit, no repair is needed. If EAS differs or the tag has
+moved since checkout, stop and reconcile the newer release. Otherwise get
+approval for a tag-only repair and repeat the workflow's leased push with
+the recorded commit and expected value (empty for an absent tag). Verify
+the remote again before the next run.
+
 "Soaked" means published to `preview` at least 24 hours ago. A commit whose
 preview update was replaced by a fix less than 24 hours ago still ships; the
 fix follows the next day. To hold a bad commit back, roll back the production
