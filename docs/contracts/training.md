@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 2.6.0
+version: 2.6.1
 status: current
 ---
 
@@ -82,7 +82,7 @@ references. Studies: [training](../../designs/app/training_final.html),
   and scores rounds plus sets, with no rest. Group classes are out of scope.
 - Finish confirms leaving unfinished targets or drafts and counts only logged Sets;
   with none, it offers to delete the session. Then a recap shows what was done: the
-  session saves at Gereed, "Terug naar sessie" reopens it, and closing the app there
+  session saves at "Klaar", "Terug naar sessie" reopens it, and closing the app there
   keeps it open behind the resume bar. Work volume excludes warm-ups. Cancel keeps
   logged Sets but is not a completed Activity. Both clear drafts and wait for pending
   set writes.
