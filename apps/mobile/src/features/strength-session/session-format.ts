@@ -6,7 +6,12 @@ import {
 	roundLoad,
 } from "@foundry/core";
 import { fmt, plural } from "../../i18n";
-import { type ExerciseFacts, type PlanSet, shownLoad } from "./session-plan";
+import {
+	type ExerciseFacts,
+	type PlanSet,
+	type RowSuggestion,
+	shownLoad,
+} from "./session-plan";
 
 export function formatNumber(value: number, locale: string, digits = 2) {
 	return value.toLocaleString(locale, { maximumFractionDigits: digits });
@@ -26,17 +31,8 @@ export function formatSeconds(seconds: number, locale: string) {
 export function formatRest(seconds: number, units: DurationUnits) {
 	return formatDuration(seconds, units, "second");
 }
-/**
- * The gap between two session durations: whole minutes from 60 s ("2 min"),
- * matching the minute-rounded duration tile, and seconds below that ("40 s").
- */
-export function formatDurationGap(seconds: number, units: DurationUnits) {
-	return formatDuration(
-		Math.abs(seconds),
-		units,
-		Math.abs(seconds) >= 60 ? "minute" : "second",
-	);
-}
+export { formatDurationGap } from "@foundry/core";
+
 function countOf(row: Pick<PlanSet, "reps">, kind: SetFormat, locale: string) {
 	return kind.timed ? formatSeconds(row.reps, locale) : String(row.reps);
 }
@@ -73,6 +69,33 @@ export function formatLoadOnly(
 ) {
 	const load = formatNumber(shownLoad(row), locale, row.unit === "lbs" ? 1 : 2);
 	return `${kind.bodyweight ? "+" : ""}${load} ${row.unit}`;
+}
+const signed = (value: number, text: string) =>
+	`${value < 0 ? "−" : "+"}${text}`;
+/**
+ * How far a next-load suggestion moves a set from its plan: "+2,5" for the
+ * load (in the set's unit), "+1" for reps, "+5 s" for a hold; both when both
+ * change.
+ */
+export function formatSuggestionChange(
+	change: Pick<RowSuggestion, "load" | "count">,
+	kind: SetFormat,
+	locale: string,
+) {
+	const parts = [
+		change.load === 0
+			? null
+			: signed(change.load, formatNumber(Math.abs(change.load), locale)),
+		change.count === 0
+			? null
+			: signed(
+					change.count,
+					kind.timed
+						? formatSeconds(Math.abs(change.count), locale)
+						: String(Math.abs(change.count)),
+				),
+	];
+	return parts.filter(Boolean).join(" ");
 }
 /** Reads a 1RM in the same unit as the set it came from. */
 export function formatOneRm(valueKg: number, unit: LoadUnit, locale: string) {

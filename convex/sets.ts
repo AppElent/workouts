@@ -1,12 +1,13 @@
 import {
 	type LoadUnit,
 	type SetType,
+	validatePlannedExercise,
 	validateRecordedTime,
 	validateSetInput,
 	validateSetNote,
 } from "@foundry/core";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
@@ -46,6 +47,8 @@ export const add = mutation({
 		/** Stored trimmed; empty means no note. */
 		notes: v.optional(v.string()),
 		setType,
+		/** The reps the set was planned at, when it came from a plan. */
+		plannedReps: v.optional(v.number()),
 		/** When it was performed, for a session logged afterwards; defaults to now. */
 		loggedAt: v.optional(v.number()),
 	},
@@ -82,12 +85,14 @@ export async function logSet(
 		rpe?: number;
 		notes?: string;
 		setType: SetType;
+		plannedReps?: number;
 		loggedAt?: number;
 	},
 ) {
 	// A coded rejection tells the client this operation did not commit, so it
 	// may unlock the input; a transport failure keeps the operation id frozen.
 	checked(validateSetInput(input));
+	checked(validatePlannedExercise({ plannedReps: input.plannedReps }));
 	const note = checked(validateSetNote(notes));
 	// Left out without a note, so receipts from before notes still match.
 	const values = note === undefined ? input : { ...input, notes: note };
@@ -194,6 +199,137 @@ export const getLastForExercise = query({
 		return latestSetForExercise(ctx, userId, exerciseId, excludeSessionId);
 	},
 });
+
+/** How many previous sessions a next-load suggestion looks at: last time, and the one before for the two-miss reset. */
+const SUGGESTION_SESSIONS = 2;
+
+/**
+ * What a next-load suggestion for this exercise in this session is computed
+ * from (APP-1223, `suggestNextLoad` in `@foundry/core`): whether the session's
+ * routine allows suggestions, and the exercise's sets and planned reps in the
+ * last two other sessions that logged a working set for it, newest first.
+ * `targetReps` holds one count per working set, 0 when it had no plan. A session without a routine, or whose routine was deleted,
+ * suggests.
+ */
+export const suggestionHistory = query({
+	args: { exerciseId: exerciseReference, sessionId: v.id("workoutSessions") },
+	returns: v.object({
+		enabled: v.boolean(),
+		sessions: v.array(
+			v.object({
+				sets: v.array(
+					v.object({
+						weight: v.number(),
+						unit: loadUnit,
+						reps: v.number(),
+						rpe: v.union(v.number(), v.null()),
+						setType,
+					}),
+				),
+				targetReps: v.union(v.array(v.number()), v.null()),
+			}),
+		),
+	}),
+	handler: async (ctx, { exerciseId, sessionId }) => {
+		const userId = await requireUserId(ctx);
+		const session = await requireOwned(ctx, userId, sessionId);
+		return loadSuggestionHistory(
+			ctx,
+			userId,
+			exerciseId,
+			sessionId,
+			session.routineId,
+		);
+	},
+});
+
+/** A repeat can need the same two sessions for many exercises. Read each once. */
+export type SuggestionCache = Map<
+	Id<"workoutSessions">,
+	[Doc<"workoutSessions"> | null, Doc<"sets">[]]
+>;
+export async function loadSuggestionHistory(
+	ctx: QueryCtx,
+	userId: string,
+	exerciseId: string,
+	sessionId?: Id<"workoutSessions">,
+	routineId?: Id<"routines">,
+	cache?: SuggestionCache,
+) {
+	const routine = routineId ? await ctx.db.get(routineId) : null;
+	const enabled = !(
+		routine?.userId === userId && routine.loadSuggestions === false
+	);
+	if (!enabled) return { enabled, sessions: [] };
+	const history = ctx.db
+		.query("sets")
+		.withIndex("by_user_exercise_logged_at", (q) =>
+			q.eq("userId", userId).eq("exerciseId", exerciseId),
+		)
+		.order("desc");
+	const ids: Id<"workoutSessions">[] = [];
+	for await (const set of history) {
+		// Before ADR 0012 routine targets could look like working sets.
+		// Require verified performance, including zero-rep misses.
+		if (
+			set.performanceVerified !== true ||
+			set.setType !== "working" ||
+			set.sessionId === sessionId ||
+			ids.includes(set.sessionId)
+		)
+			continue;
+		ids.push(set.sessionId);
+		if (ids.length === SUGGESTION_SESSIONS) break;
+	}
+	const sessions = await Promise.all(
+		ids.map(async (id) => {
+			const [previous, sets] =
+				cache?.get(id) ??
+				(await Promise.all([
+					ctx.db.get(id),
+					ctx.db
+						.query("sets")
+						.withIndex("by_session", (q) => q.eq("sessionId", id))
+						.collect(),
+				]));
+			cache?.set(id, [previous, sets]);
+			const planned = previous?.exercises?.find(
+				(item) => item.exerciseId === exerciseId,
+			)?.plannedSets;
+			const own = sets
+				.filter(
+					(set) =>
+						set.performanceVerified === true &&
+						set.userId === userId &&
+						set.exerciseId === exerciseId,
+				)
+				.sort((a, b) => a.setNumber - b.setNumber);
+			// Sets logged before APP-1223 carry no planned reps: fall back to
+			// the Planned Set at the same position among sets that are not
+			// warm-ups, as the app maps them when it reopens a session. Once
+			// any set of the session stored its planned reps, one without came
+			// from no plan.
+			const work = own.filter((set) => set.setType !== "warmup");
+			const stored = work.some((set) => set.plannedReps !== undefined);
+			const targetReps = work.flatMap((set, index) =>
+				set.setType === "working"
+					? [set.plannedReps ?? (stored ? 0 : (planned?.[index]?.reps ?? 0))]
+					: [],
+			);
+			return {
+				sets: own.map(({ weight, unit, reps, rpe, setType }) => ({
+					weight,
+					unit,
+					reps,
+					rpe: rpe ?? null,
+					setType,
+				})),
+				targetReps: targetReps.some((reps) => reps > 0) ? targetReps : null,
+			};
+		}),
+	);
+	return { enabled, sessions };
+}
 
 /**
  * Sets of the last other session that logged this exercise, by set number.

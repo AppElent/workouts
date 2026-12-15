@@ -3,45 +3,50 @@
  * numbers shown are the ones actually stored.
  */
 import {
-	formatDuration,
+	exerciseDelta,
 	formatScore,
+	isLoadedExercise,
+	pastRecord,
 	timedLookup,
 	toKg,
-	workingVolume,
+	totalsOf,
 } from "@foundry/core";
 import type { ExerciseId } from "@foundry/core/exercises";
 import { useMutation } from "convex/react";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api, type Doc, type Id } from "../../../convex/api";
+import { useOnline } from "../../../convex/online";
 import { useQuery } from "../../../convex/query-cache";
 import { useExercises } from "../../../data/exercises";
 import {
 	formatSessionDate,
 	orderExercisesByFirstSet,
+	useActiveSession,
 	useSession,
 	useSessionSets,
 } from "../../../data/session-data";
-import { fmt, useI18n } from "../../../i18n";
-import {
-	opacity,
-	type Tokens,
-	type,
-	useThemedStyles,
-	useTokens,
-} from "../../../theme";
-import { Eyebrow, StatBox } from "../../../ui/coach";
+import { fmt, localizeDecimal, useI18n } from "../../../i18n";
+import { type Tokens, type, useThemedStyles } from "../../../theme";
+import { PrimaryButton } from "../../../ui/button";
+import { Eyebrow } from "../../../ui/coach";
 import { useConfirm } from "../../../ui/confirm-dialog";
+import { FormTextField } from "../../../ui/form";
 import { RowNote } from "../../../ui/row-note";
+import { SelectionMenu } from "../../../ui/selection-menu";
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
 import { useWriteFailureMessage } from "../../../ui/use-screen-write";
+import {
+	ExerciseChange,
+	RecapHighlights,
+} from "../../strength-session/components/session-recap";
 import { spokenSet } from "../set-speech";
 
 export function SessionSummaryScreen() {
 	const errorMessage = useWriteFailureMessage();
-	const colors = useTokens();
+
 	const styles = useThemedStyles(createStyles);
 	const router = useRouter();
 	const toast = useToast();
@@ -51,9 +56,18 @@ export function SessionSummaryScreen() {
 	const params = useLocalSearchParams<{ id?: string }>();
 	const sessionId = params.id as Id<"workoutSessions"> | undefined;
 
+	const online = useOnline();
+	const active = useActiveSession();
 	const session = useSession(sessionId);
 	const sets = useSessionSets(sessionId);
 	const exercises = useExercises();
+	const previous = useQuery(
+		api.workoutSessions.previous,
+		sessionId ? { id: sessionId } : "skip",
+	);
+	const repeat = useMutation(api.workoutSessions.repeat);
+	const rename = useMutation(api.workoutSessions.rename);
+	const [name, setName] = useState<string | null>(null);
 	const removeSession = useMutation(api.workoutSessions.remove);
 	const [busy, setBusy] = useState(false);
 
@@ -119,82 +133,205 @@ export function SessionSummaryScreen() {
 	}
 
 	const cancelled = session.status === "cancelled";
-	const duration = session.endTime
-		? formatDuration(
-				(session.endTime - session.startTime) / 1000,
-				t.common.duration,
-			)
+	const today = totalsOf(
+		sets,
+		session.endTime
+			? Math.round((session.endTime - session.startTime) / 1000)
+			: null,
+		isTimed,
+	);
+	const before = previous?.sets
+		? totalsOf(previous.sets, previous.durationSeconds, isTimed)
 		: null;
-	const volume = workingVolume(sets, isTimed);
+	const finish = t.strength.plan.finish;
+	const exerciseOf = (id: string) => exercises?.find((e) => e._id === id);
+	const records = groups.flatMap((group) => {
+		const record = pastRecord(
+			group.sets,
+			exerciseOf(group.exerciseId),
+			session.exercises?.find((e) => e.exerciseId === group.exerciseId)
+				?.references,
+		);
+		return record ? [{ ...record, exerciseId: group.exerciseId }] : [];
+	});
+	const submit = async () => {
+		if (busy || !sessionId) return;
+		setBusy(true);
+		try {
+			if (!online && (name !== null || !active)) {
+				toast.error(t.training.onlineRequired);
+				return;
+			}
+			if (name !== null) {
+				await rename({ id: sessionId, name });
+				setName(null);
+				return;
+			}
+			const result = active
+				? { existing: true, sessionId: active._id }
+				: await repeat({ id: sessionId });
+			if (
+				!result.existing ||
+				(await confirm({
+					title: copy.active,
+					confirmLabel: copy.resume,
+					cancelLabel: copy.cancel,
+				}))
+			)
+				router.replace({
+					pathname: "/session",
+					params: { id: result.sessionId },
+				});
+		} catch (error) {
+			toast.error(errorMessage(error, copy.failed));
+		} finally {
+			setBusy(false);
+		}
+	};
 
 	return (
-		<ScrollView
-			style={styles.root}
-			contentContainerStyle={styles.content}
-			showsVerticalScrollIndicator={false}
-		>
-			<View style={styles.badgeRow}>
-				<View style={[styles.badge, cancelled ? styles.badgeMuted : null]}>
-					<AppText style={cancelled ? styles.badgeMutedText : styles.badgeText}>
-						{cancelled ? copy.cancelled : copy.complete}
-					</AppText>
-				</View>
-			</View>
-
-			<AppText style={styles.h1}>{session.name ?? copy.freeSession}</AppText>
-			<AppText style={styles.muted}>
-				{formatSessionDate(session.date, locale)}
-			</AppText>
-
-			<View style={styles.statRow}>
-				<StatBox value={duration ?? "—"} label={copy.duration} />
-				<StatBox value={String(sets.length)} label={copy.sets} />
-				<StatBox
-					value={volume > 0 ? Math.round(volume).toLocaleString(locale) : "—"}
-					unit={volume > 0 ? "kg" : undefined}
-					label={copy.volume}
-					color={colors.accent}
-				/>
-			</View>
-
-			{groups.length === 0 ? (
-				<AppText style={styles.muted}>{copy.noSets}</AppText>
-			) : (
-				<>
-					<Eyebrow>{copy.exercises}</Eyebrow>
-					<View style={styles.list}>
-						{groups.map((group) => (
-							<ExerciseRecap
-								key={group.exerciseId}
-								name={group.name}
-								sets={group.sets}
-								timed={isTimed(group.exerciseId)}
-							/>
-						))}
+		<>
+			<Stack.Screen
+				options={{
+					headerRight: () => (
+						<SelectionMenu
+							trigger="ellipsis"
+							label={copy.more}
+							accessibilityLabel={copy.more}
+							disabled={busy || name !== null}
+							groups={[
+								{
+									options: [
+										{ id: "edit", label: copy.edit },
+										{ id: "delete", label: copy.delete, destructive: true },
+									],
+								},
+							]}
+							onSelect={(action) =>
+								action === "edit" ? setName(session.name ?? "") : void remove()
+							}
+						/>
+					),
+				}}
+			/>
+			<ScrollView
+				contentInsetAdjustmentBehavior="automatic"
+				style={styles.root}
+				contentContainerStyle={styles.content}
+				keyboardShouldPersistTaps="handled"
+				showsVerticalScrollIndicator={false}
+			>
+				<View style={styles.badgeRow}>
+					<View style={[styles.badge, cancelled ? styles.badgeMuted : null]}>
+						<AppText
+							style={cancelled ? styles.badgeMutedText : styles.badgeText}
+						>
+							{cancelled ? copy.cancelled : copy.complete}
+						</AppText>
 					</View>
-				</>
-			)}
+				</View>
+				{name === null ? (
+					<AppText style={styles.h1}>
+						{session.name ?? copy.freeSession}
+					</AppText>
+				) : (
+					<>
+						<FormTextField
+							autoFocus
+							label={copy.name}
+							value={name}
+							onChangeText={setName}
+							maxLength={200}
+							editable={!busy}
+						/>
+						<PrimaryButton
+							label={copy.save}
+							disabled={!name.trim()}
+							loading={busy}
+							onPress={() => void submit()}
+						/>
+						<Pressable
+							accessibilityRole="button"
+							disabled={busy}
+							style={styles.ghostBtn}
+							onPress={() => setName(null)}
+						>
+							<AppText>{copy.cancel}</AppText>
+						</Pressable>
+					</>
+				)}
+				<AppText style={styles.muted}>
+					{formatSessionDate(session.date, locale)}
+				</AppText>
+				<RecapHighlights
+					today={today}
+					before={before}
+					records={records}
+					nameOf={(id) => nameById.get(id as ExerciseId) ?? copy.exercise}
+					getFacts={(id) => {
+						const exercise = exerciseOf(id);
+						return {
+							timed: isTimed(id),
+							bodyweight: exercise ? !isLoadedExercise(exercise) : false,
+						};
+					}}
+				/>
+				{groups.length === 0 ? (
+					<AppText style={styles.muted}>{copy.noSets}</AppText>
+				) : (
+					<>
+						<Eyebrow>
+							{previous?.sets
+								? fmt(finish.exercisesVs, {
+										date: formatSessionDate(previous.date, locale),
+									})
+								: copy.exercises}
+						</Eyebrow>
+						<View style={styles.list}>
+							{groups.map((group) => (
+								<ExerciseRecap
+									key={group.exerciseId}
+									name={group.name}
+									change={
+										<ExerciseChange
+											delta={
+												before?.top[group.exerciseId]
+													? exerciseDelta(
+															group.exerciseId,
+															isTimed(group.exerciseId),
+															today,
+															before,
+															finish,
+															locale,
+														)
+													: null
+											}
+										/>
+									}
+									sets={group.sets}
+									timed={isTimed(group.exerciseId)}
+								/>
+							))}
+						</View>
+					</>
+				)}
 
-			<SessionWodResults sessionId={sessionId} />
+				<SessionWodResults sessionId={sessionId} />
+				{sets.some(
+					(set) => set.setType !== "warmup" && !set.performanceVerified,
+				) ? (
+					<AppText style={styles.muted}>{copy.unverified}</AppText>
+				) : null}
 
-			<Pressable
-				accessibilityRole="button"
-				onPress={() => router.back()}
-				style={styles.doneBtn}
-			>
-				<AppText style={styles.doneText}>{copy.done}</AppText>
-			</Pressable>
-
-			<Pressable
-				accessibilityRole="button"
-				accessibilityState={{ disabled: busy }}
-				onPress={() => void remove()}
-				disabled={busy}
-				style={[styles.deleteBtn, busy && styles.dimmed]}
-			>
-				<AppText style={styles.deleteText}>{copy.delete}</AppText>
-			</Pressable>
-		</ScrollView>
+				{name === null ? (
+					<PrimaryButton
+						label={copy.repeat}
+						loading={busy}
+						onPress={() => void submit()}
+					/>
+				) : null}
+			</ScrollView>
+		</>
 	);
 }
 
@@ -238,10 +375,12 @@ function SessionWodResults({
 }
 
 function ExerciseRecap({
+	change,
 	name,
 	sets,
 	timed,
 }: {
+	change: React.ReactNode;
 	name: string;
 	sets: Doc<"sets">[];
 	/** A hold: each set's count is seconds. */
@@ -264,12 +403,15 @@ function ExerciseRecap({
 
 	return (
 		<View style={styles.card}>
-			<AppText style={styles.rowTitle}>{name}</AppText>
+			<View style={styles.exerciseHeader}>
+				<AppText style={[styles.rowTitle, { flexShrink: 1 }]}>{name}</AppText>
+				{change}
+			</View>
 			<View style={styles.chipWrap}>
 				{sets.map((s, index) => {
 					const warmup = s.setType === "warmup";
 					const note = s.notes?.trim() ?? "";
-					const load = `${s.weight} ${unitLabel[s.unit]}`;
+					const load = `${localizeDecimal(String(s.weight), locale)} ${unitLabel[s.unit]}`;
 					const text = timed
 						? s.weight > 0
 							? `+${load} × ${fmt(copy.secondsOnly, { seconds: s.reps })}`
@@ -312,7 +454,7 @@ function ExerciseRecap({
 			{best && best.weight > 0 && !timed ? (
 				<AppText style={styles.rowSub}>
 					{fmt(copy.best, {
-						weight: best.weight,
+						weight: localizeDecimal(String(best.weight), locale),
 						unit: unitLabel[best.unit],
 						reps: best.reps,
 					})}
@@ -327,7 +469,11 @@ const createStyles = (colors: Tokens) =>
 		root: { flex: 1, backgroundColor: colors.bg },
 		content: { padding: 20, paddingTop: 16, gap: 12, paddingBottom: 60 },
 		centered: { alignItems: "center", justifyContent: "center", gap: 12 },
-		badgeRow: { flexDirection: "row" },
+		badgeRow: {
+			flexDirection: "row",
+			alignItems: "center",
+			justifyContent: "space-between",
+		},
 		badge: {
 			paddingVertical: 6,
 			paddingHorizontal: 12,
@@ -356,7 +502,7 @@ const createStyles = (colors: Tokens) =>
 			color: colors.text,
 		},
 		muted: { fontSize: type.footnote.fontSize, color: colors.textMuted },
-		statRow: { flexDirection: "row", gap: 8, marginTop: 4 },
+
 		list: { gap: 8 },
 		card: {
 			gap: 6,
@@ -370,6 +516,12 @@ const createStyles = (colors: Tokens) =>
 			color: colors.text,
 		},
 		rowSub: { fontSize: type.caption.fontSize, color: colors.textMuted },
+		exerciseHeader: {
+			flexDirection: "row",
+			alignItems: "center",
+			justifyContent: "space-between",
+			gap: 8,
+		},
 		chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
 		noteSet: { width: "100%", gap: 4 },
 		chipNote: { paddingHorizontal: 9 },
@@ -387,30 +539,6 @@ const createStyles = (colors: Tokens) =>
 		},
 		warmupChip: { backgroundColor: colors.warnSoft },
 		warmupChipText: { color: colors.warn },
-		doneBtn: {
-			height: 48,
-			marginTop: 8,
-			borderRadius: 9999,
-			backgroundColor: colors.accentFill,
-			alignItems: "center",
-			justifyContent: "center",
-		},
-		doneText: {
-			fontSize: type.body.fontSize,
-			fontWeight: "800",
-			color: colors.onAccent,
-		},
-		deleteBtn: {
-			minHeight: 44,
-			alignItems: "center",
-			justifyContent: "center",
-		},
-		deleteText: {
-			fontSize: type.footnote.fontSize,
-			fontWeight: "700",
-			color: colors.danger,
-		},
-		dimmed: { opacity: opacity.disabled },
 		ghostBtn: {
 			minHeight: 44,
 			paddingHorizontal: 20,

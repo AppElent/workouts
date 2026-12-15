@@ -10,6 +10,7 @@ export * from "./format";
 export * from "./i18n";
 export * from "./json";
 export * from "./legal";
+export * from "./nextLoad";
 export {
 	combinedNutrients,
 	type NutrientTotal,
@@ -85,6 +86,7 @@ export * from "./observability";
 export * from "./oneRepMax";
 export * from "./plates";
 export * from "./rules";
+export * from "./sessionRecap";
 export * from "./strength";
 export * from "./units";
 export * from "./wodScore";

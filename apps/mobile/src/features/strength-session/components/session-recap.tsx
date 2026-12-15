@@ -1,7 +1,9 @@
 import {
-	type DurationUnits,
+	type RecapDelta as Delta,
+	exerciseDelta,
 	formatDuration,
 	primaryMuscleGroup,
+	statDeltas,
 } from "@foundry/core";
 import type { Exercise } from "@foundry/core/exercises";
 import { useRouter } from "expo-router";
@@ -36,12 +38,7 @@ import {
 	totalsOf,
 	usePreviousSession,
 } from "../data/previous-session";
-import {
-	formatDurationGap,
-	formatNumber,
-	formatScore,
-	formatSetFull,
-} from "../session-format";
+import { formatNumber, formatScore, formatSetFull } from "../session-format";
 import {
 	allRows,
 	type PlanFacts,
@@ -50,120 +47,13 @@ import {
 	type SessionPlan,
 } from "../session-plan";
 
-/** Under this many seconds apart, two sessions took as long. */
-const SAME_SECONDS = 30;
 /** Below this height, the stats share a row and the buttons do too. */
 const COMPACT_HEIGHT = 700;
-type Copy = ReturnType<typeof useI18n>["t"]["strength"]["plan"]["finish"];
-/** `short` fits a quarter-width tile on a small phone. */
-type Delta = {
-	text: string;
-	short?: string;
-	tone: "up" | "flat" | "down";
-} | null;
-
 function oneRm(value: number, measured: boolean, locale: string) {
 	return formatNumber(
 		measured ? Math.round(value * 10) / 10 : Math.round(value),
 		locale,
 	);
-}
-
-function statDeltas(
-	today: SessionTotals,
-	before: SessionTotals | null,
-	copy: Copy,
-	locale: string,
-	units: DurationUnits,
-): Record<"duration" | "volume" | "sets" | "reps", Delta> {
-	if (!before) return { duration: null, volume: null, sets: null, reps: null };
-	const signed = (diff: number, text: string, short?: string): Delta =>
-		diff === 0
-			? { text: copy.sameAsLast, short: "=", tone: "flat" }
-			: {
-					text: fmt(diff > 0 ? copy.up : copy.down, { value: text }),
-					short: fmt(diff > 0 ? copy.up : copy.down, { value: short ?? text }),
-					tone: diff > 0 ? "up" : "down",
-				};
-	let duration: Delta = null;
-	if (today.durationSeconds !== null && before.durationSeconds !== null) {
-		const diff = today.durationSeconds - before.durationSeconds;
-		const time = formatDurationGap(Math.abs(diff), units);
-		duration =
-			Math.abs(diff) < SAME_SECONDS
-				? { text: copy.sameAsLast, short: "=", tone: "flat" }
-				: diff < 0
-					? { text: fmt(copy.faster, { time }), short: `−${time}`, tone: "up" }
-					: {
-							text: fmt(copy.slower, { time }),
-							short: `+${time}`,
-							tone: "flat",
-						};
-	}
-	// The delta rule (APP-1219): the absolute change in kg, never a percentage.
-	const volumeDiff = Math.round(today.volume) - Math.round(before.volume);
-	return {
-		duration,
-		volume:
-			today.volume > 0 || before.volume > 0
-				? signed(volumeDiff, `${formatNumber(Math.abs(volumeDiff), locale)} kg`)
-				: null,
-		sets: signed(
-			today.workingSets - before.workingSets,
-			String(Math.abs(today.workingSets - before.workingSets)),
-		),
-		reps: signed(
-			today.reps - before.reps,
-			String(Math.abs(today.reps - before.reps)),
-		),
-	};
-}
-
-function exerciseDelta(
-	exerciseId: string,
-	timed: boolean,
-	today: SessionTotals,
-	before: SessionTotals | null,
-	copy: Copy,
-	locale: string,
-): Delta {
-	if (!before) return null;
-	const now = today.top[exerciseId];
-	const was = before.top[exerciseId];
-	if (!now) return null;
-	if (!was) return { text: copy.deltaNew, tone: "flat" };
-	// A timed set's reps are seconds; a "+n reps" chip would misread them.
-	if (timed) return null;
-	const kg = Math.round((now.kg - was.kg) * 100) / 100;
-	if (kg > 0)
-		return {
-			text: fmt(copy.deltaKg, { value: formatNumber(kg, locale, 2) }),
-			tone: "up",
-		};
-	if (kg === 0 && now.reps > was.reps)
-		return {
-			text: plural(locale, now.reps - was.reps, copy.deltaReps),
-			tone: "up",
-		};
-	// Same top set: more work still counts.
-	const sum = today.byExercise[exerciseId];
-	const prior = before.byExercise[exerciseId];
-	if (kg === 0 && now.reps === was.reps && sum && prior) {
-		if (sum.sets > prior.sets)
-			return {
-				text: plural(locale, sum.sets - prior.sets, copy.deltaSets),
-				tone: "up",
-			};
-		const volume = Math.round(sum.volume - prior.volume);
-		if (volume > 0)
-			return {
-				text: fmt(copy.deltaVolume, { value: formatNumber(volume, locale) }),
-				tone: "up",
-			};
-	}
-	if (kg === 0 && now.reps === was.reps)
-		return { text: copy.deltaEqual, tone: "flat" };
-	return null;
 }
 
 export function SessionRecap({
@@ -218,43 +108,9 @@ export function SessionRecap({
 	const before = previous
 		? totalsOf(previous.sets, previous.durationSeconds, isTimed)
 		: null;
-	const deltas = statDeltas(today, before, copy, locale, t.common.duration);
 	const records = recap.heroes;
 	const scoreText = (rounds: number, sets: number) =>
 		formatScore(groupCopy, locale, { rounds, sets });
-	const stats: {
-		key: string;
-		label: string;
-		value: string;
-		unit?: string;
-		delta: Delta;
-	}[] = [
-		{
-			key: "duration",
-			label: copy.statDuration,
-			value: formatDuration(elapsedSeconds, t.common.duration),
-			delta: deltas.duration,
-		},
-		{
-			key: "volume",
-			label: copy.statVolume,
-			value: formatNumber(Math.round(today.volume), locale),
-			unit: " kg",
-			delta: deltas.volume,
-		},
-		{
-			key: "sets",
-			label: compact ? copy.statSetsShort : copy.statSets,
-			value: String(today.workingSets),
-			delta: deltas.sets,
-		},
-		{
-			key: "reps",
-			label: copy.statReps,
-			value: String(today.reps),
-			delta: deltas.reps,
-		},
-	];
 	const subtitle = [
 		formatSessionDate(session.startTime, locale),
 		records.length > 0
@@ -296,78 +152,7 @@ export function SessionRecap({
 					</AppText>
 				</View>
 
-				<View style={styles.grid}>
-					{stats.map((stat) => (
-						<View
-							key={stat.key}
-							style={[styles.stat, compact && styles.statCompact]}
-							accessible
-							accessibilityLabel={[
-								stat.label,
-								`${stat.value}${stat.unit ?? ""}`,
-								stat.delta?.text,
-							]
-								.filter(Boolean)
-								.join(", ")}
-						>
-							<AppText
-								variant="eyebrow"
-								numberOfLines={1}
-								adjustsFontSizeToFit
-								style={{ color: colors.textMuted }}
-							>
-								{stat.label}
-							</AppText>
-							<AppText
-								variant={compact ? "heading" : "metric"}
-								numberOfLines={1}
-								adjustsFontSizeToFit
-								style={styles.tabular}
-							>
-								{stat.value}
-								{stat.unit ? (
-									<AppText variant="label" style={{ color: colors.textMuted }}>
-										{stat.unit}
-									</AppText>
-								) : null}
-							</AppText>
-							{stat.delta ? (
-								<AppText
-									variant={compact ? "caption" : "label"}
-									numberOfLines={compact ? 2 : undefined}
-									// A delta is neutral (APP-1219): the arrow and words carry it.
-									style={[styles.tabular, { color: colors.text }]}
-								>
-									{compact ? stat.delta.short : stat.delta.text}
-								</AppText>
-							) : null}
-						</View>
-					))}
-				</View>
-
-				{records.length > 0 ? (
-					<View style={styles.section}>
-						<AppText
-							variant="eyebrow"
-							accessibilityRole="header"
-							style={styles.sectionHead}
-						>
-							{copy.records}
-						</AppText>
-						<View style={[styles.card, styles.recordCard]}>
-							{records.map((row, index) => (
-								<RecordRow
-									key={row.exerciseId}
-									row={row}
-									first={index === 0}
-									name={nameOf(row.exerciseId)}
-									getFacts={getFacts}
-								/>
-							))}
-						</View>
-					</View>
-				) : null}
-
+				<RecapHighlights {...{ today, before, records, nameOf, getFacts }} />
 				<View style={styles.section}>
 					<AppText
 						variant="eyebrow"
@@ -444,25 +229,7 @@ export function SessionRecap({
 											{line}
 										</AppText>
 									</View>
-									{delta ? (
-										// A delta is neutral (APP-1219): accent is for records.
-										<View style={styles.chip}>
-											<AppText
-												variant="label"
-												style={[
-													styles.tabular,
-													{
-														color:
-															delta.tone === "up"
-																? colors.text
-																: colors.textMuted,
-													},
-												]}
-											>
-												{delta.text}
-											</AppText>
-										</View>
-									) : null}
+									<ExerciseChange delta={delta} />
 									<AppText variant="row" style={{ color: colors.textFaint }}>
 										›
 									</AppText>
@@ -522,16 +289,178 @@ export function SessionRecap({
 	);
 }
 
+type RecordData = Pick<RecapRow, "exerciseId" | "best" | "tag" | "was"> & {
+	topLoad: Pick<
+		NonNullable<RecapRow["topLoad"]>,
+		"kg" | "unit" | "typedLbs" | "reps"
+	> | null;
+};
+type FormatFacts = (id: string) => { timed: boolean; bodyweight: boolean };
+export function RecapHighlights({
+	today,
+	before,
+	records,
+	nameOf,
+	getFacts,
+}: {
+	today: SessionTotals;
+	before: SessionTotals | null;
+	records: RecordData[];
+	nameOf: (id: string) => string;
+	getFacts: FormatFacts;
+}) {
+	const { t, locale } = useI18n();
+	const copy = t.strength.plan.finish;
+	const colors = useTokens();
+	const styles = useThemedStyles(createStyles);
+	const compact = useWindowDimensions().height < COMPACT_HEIGHT;
+	const deltas = statDeltas(today, before, copy, locale, t.common.duration);
+	const stats: {
+		key: string;
+		label: string;
+		value: string;
+		unit?: string;
+		delta: Delta;
+	}[] = [
+		{
+			key: "duration",
+			label: copy.statDuration,
+			value:
+				today.durationSeconds === null
+					? "—"
+					: formatDuration(today.durationSeconds, t.common.duration),
+			delta: deltas.duration,
+		},
+		{
+			key: "volume",
+			label: copy.statVolume,
+			value: formatNumber(Math.round(today.volume), locale),
+			unit: " kg",
+			delta: deltas.volume,
+		},
+		{
+			key: "sets",
+			label: compact ? copy.statSetsShort : copy.statSets,
+			value: String(today.workingSets),
+			delta: deltas.sets,
+		},
+		{
+			key: "reps",
+			label: copy.statReps,
+			value: String(today.reps),
+			delta: deltas.reps,
+		},
+	];
+	return (
+		<>
+			<View style={styles.grid}>
+				{stats.map((stat) => (
+					<View
+						key={stat.key}
+						style={[styles.stat, compact && styles.statCompact]}
+						accessible
+						accessibilityLabel={[
+							stat.label,
+							`${stat.value}${stat.unit ?? ""}`,
+							stat.delta?.text,
+						]
+							.filter(Boolean)
+							.join(", ")}
+					>
+						<AppText
+							variant="eyebrow"
+							numberOfLines={1}
+							adjustsFontSizeToFit
+							style={{ color: colors.textMuted }}
+						>
+							{stat.label}
+						</AppText>
+						<AppText
+							variant={compact ? "heading" : "metric"}
+							numberOfLines={1}
+							adjustsFontSizeToFit
+							style={styles.tabular}
+						>
+							{stat.value}
+							{stat.unit ? (
+								<AppText variant="label" style={{ color: colors.textMuted }}>
+									{stat.unit}
+								</AppText>
+							) : null}
+						</AppText>
+						{stat.delta ? (
+							<AppText
+								variant={compact ? "caption" : "label"}
+								numberOfLines={compact ? 2 : undefined}
+								// A delta is neutral (APP-1219): the arrow and words carry it.
+								style={[styles.tabular, { color: colors.text }]}
+							>
+								{compact ? stat.delta.short : stat.delta.text}
+							</AppText>
+						) : null}
+					</View>
+				))}
+			</View>
+
+			{records.length > 0 ? (
+				<View style={styles.section}>
+					<AppText
+						variant="eyebrow"
+						accessibilityRole="header"
+						style={styles.sectionHead}
+					>
+						{copy.records}
+					</AppText>
+					<View style={[styles.card, styles.recordCard]}>
+						{records.map((row, index) => (
+							<RecordRow
+								key={row.exerciseId}
+								row={row}
+								first={index === 0}
+								name={nameOf(row.exerciseId)}
+								getFacts={getFacts}
+							/>
+						))}
+					</View>
+				</View>
+			) : null}
+		</>
+	);
+}
+export function ExerciseChange({ delta }: { delta: Delta }) {
+	const styles = useThemedStyles(createStyles);
+	const colors = useTokens();
+	return (
+		<>
+			{delta ? (
+				// A delta is neutral (APP-1219): accent is for records.
+				<View style={styles.chip}>
+					<AppText
+						variant="label"
+						style={[
+							styles.tabular,
+							{
+								color: delta.tone === "up" ? colors.text : colors.textMuted,
+							},
+						]}
+					>
+						{delta.text}
+					</AppText>
+				</View>
+			) : null}
+		</>
+	);
+}
 function RecordRow({
 	row,
 	first,
 	name,
 	getFacts,
 }: {
-	row: RecapRow;
+	row: RecordData;
 	first: boolean;
 	name: string;
-	getFacts: PlanFacts;
+	getFacts: FormatFacts;
 }) {
 	const { locale, t } = useI18n();
 	const copy = t.strength.plan.finish;

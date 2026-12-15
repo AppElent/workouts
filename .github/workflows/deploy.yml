@@ -2,10 +2,7 @@ name: Deploy
 
 # A merge to main: checks → staging → production → preview app update
 # (developer-home standards/releases.md). Production deploys the commit staging
-# just ran, through the same steps, once staging's smoke check passed. Neither
-# GitHub Environment has a required reviewer: approval happens before the
-# merge, on a decision card in the Developer Home project chat, for anything
-# high or anything that could break installed app builds.
+# just ran, through the same steps, once staging's smoke check passed.
 #
 # "Run workflow" redeploys main the same way (staging, then production). It
 # never deploys another branch. The production app channel is published once a
@@ -13,6 +10,10 @@ name: Deploy
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'designs/**'
+      - 'docs/**'
+      - '*.md'
   workflow_dispatch:
 
 jobs:

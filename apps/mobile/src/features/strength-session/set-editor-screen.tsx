@@ -63,6 +63,7 @@ import {
 	useThemedStyles,
 	useTokens,
 } from "../../theme";
+import { FadeScrollRow } from "../../ui/fade-scroll-row";
 import { Segmented } from "../../ui/segmented";
 import { SelectionMenu } from "../../ui/selection-menu";
 import { AppText } from "../../ui/text";
@@ -81,8 +82,10 @@ import {
 	formatNumber,
 	formatSetFull,
 	formatSetShort,
+	formatSuggestionChange,
 } from "./session-format";
 import {
+	acceptSuggestion,
 	applyPercent,
 	bestKnown,
 	chipPercentOf,
@@ -102,6 +105,7 @@ import {
 	shownLoad,
 	snapLoad,
 	stepLoad,
+	suggestionFor,
 	switchUnit,
 	targetPercent,
 	typoCheck,
@@ -300,6 +304,7 @@ export function SetEditorScreen() {
 	const [repsText, setRepsText] = useState("");
 	const [percentText, setPercentText] = useState("");
 	const [customOpen, setCustomOpen] = useState(false);
+	const [explainOpen, setExplainOpen] = useState(false);
 	const [mode, setMode] = useState<EditorMode>(readMode);
 	const advanced = mode === "advanced";
 	const toggleMode = () => {
@@ -512,7 +517,7 @@ export function SetEditorScreen() {
 			Math.round(estimate.value) > Math.round(others.estimated)
 		) {
 			highlight = true;
-			note = fmt(text.noteRecord, { value: Math.round(others.estimated) });
+			note = text.noteRecord;
 		}
 		if (check) {
 			highlight = false;
@@ -544,11 +549,9 @@ export function SetEditorScreen() {
 	const levelLine = where
 		? where.toNextKg === null
 			? fmt(text.levelWhereTop, {
-					value: Math.round(estimate?.value ?? 0),
 					level: levelName(where.index),
 				})
 			: fmt(text.levelWhere, {
-					value: Math.round(estimate?.value ?? 0),
 					level: levelName(where.index),
 					next: where.toNextKg,
 					nextLevel: levelName(where.index + 1),
@@ -582,52 +585,59 @@ export function SetEditorScreen() {
 	const onPlan =
 		row.plan && near(row.plan.kg, row.kg) && row.plan.reps === row.reps;
 
-	const detailValues = {
-		load: loadOnly,
-		measured: reference ? Math.round((row.kg / reference.value) * 100) : 0,
-		measuredRef: reference
-			? formatNumber(Math.round(reference.value), locale)
-			: "",
-		source:
-			reference?.source === "manual" ? text.sourceManual : text.sourceMeasured,
-		estimated: others.estimated
-			? Math.round((row.kg / others.estimated) * 100)
-			: 0,
-		estimatedRef: others.estimated ? Math.round(others.estimated) : "",
-	};
+	// Next-load suggestion (APP-1223), merged into the plan line; one tap takes it.
+	const suggested =
+		!logged && stored
+			? suggestionFor(
+					plan,
+					stored,
+					workspace.suggestionOf(stored.exerciseId),
+					facts,
+				)
+			: null;
+	const suggestedLoad = suggested
+		? formatSetShort(
+				{ ...row, kg: suggested.kg, reps: suggested.reps, typedLbs: undefined },
+				facts,
+				locale,
+			)
+		: null;
+	// One estimated 1RM per screen (APP-1223): this set's, else history's.
+	const oneRmShown = estimate
+		? {
+				value:
+					row.reps === 1
+						? Math.round(estimate.value * 10) / 10
+						: Math.round(estimate.value),
+				measured: row.reps === 1,
+				source: text.oneRmSourceSet,
+			}
+		: others.estimated
+			? {
+					value: Math.round(others.estimated),
+					measured: false,
+					source: text.oneRmSourceHistory,
+				}
+			: null;
 	const theory = (value: number) => estimatedMaxReps(value, row.kg) ?? 0;
-	const detail =
-		!valid || bodyweight
+	// The explanation behind the info tap: one line, only from the 1RM the chips use.
+	const explanation =
+		!valid || bodyweight || !reference
 			? ""
-			: reference && others.estimated
-				? fmt(text.detail, detailValues)
-				: reference
-					? fmt(text.detailMeasuredOnly, detailValues)
-					: others.estimated
-						? fmt(text.detailEstimatedOnly, detailValues)
-						: "";
-	const detailReps =
-		!valid || bodyweight || row.kg <= 0
-			? ""
-			: reference &&
-					others.estimated &&
-					theory(reference.value) >= 1 &&
-					theory(others.estimated) >= 1
-				? fmt(text.detailReps, {
-						measured: theory(reference.value),
-						source: detailValues.source,
-						estimated: theory(others.estimated),
-					})
-				: reference && theory(reference.value) >= 1
-					? fmt(text.detailRepsMeasured, {
-							measured: theory(reference.value),
-							source: detailValues.source,
-						})
-					: others.estimated && theory(others.estimated) >= 1
-						? fmt(text.detailRepsEstimated, {
-								estimated: theory(others.estimated),
+			: [
+					referenceLine,
+					row.kg > 0 && theory(reference.value) >= 1
+						? fmt(text.detailRepsMeasured, {
+								measured: theory(reference.value),
+								source:
+									reference.source === "manual"
+										? text.sourceManual
+										: text.sourceMeasured,
 							})
-						: "";
+						: "",
+				]
+					.filter(Boolean)
+					.join(" ");
 	// A warm-up never borrows last time's work set.
 	const lastSet = matched ?? (row?.kind === "warmup" ? null : facts.last);
 	const previousLine = logged
@@ -1106,18 +1116,14 @@ export function SetEditorScreen() {
 										style={{ fontWeight: "800" }}
 										testID="session-editor-one-rm"
 									>
-										{estimate
+										{oneRmShown
 											? fmt(
-													row.reps === 1
+													oneRmShown.measured
 														? text.insightMeasured
 														: text.insightEstimate,
 													{
-														value: formatNumber(
-															row.reps === 1
-																? Math.round(estimate.value * 10) / 10
-																: Math.round(estimate.value),
-															locale,
-														),
+														value: formatNumber(oneRmShown.value, locale),
+														source: oneRmShown.source,
 													},
 												)
 											: `${text.oneRmFromSet} · —`}
@@ -1207,13 +1213,34 @@ export function SetEditorScreen() {
 											})}
 										</AppText>
 									</Pressable>
+									{explanation ? (
+										<Pressable
+											accessibilityRole="button"
+											accessibilityLabel={text.explain}
+											accessibilityState={{ expanded: explainOpen }}
+											hitSlop={10}
+											onPress={() => setExplainOpen((open) => !open)}
+											testID="session-editor-explain"
+										>
+											<SymbolView
+												name={explainOpen ? "info.circle.fill" : "info.circle"}
+												size={18}
+												tintColor={colors.textMuted}
+												fallback={
+													<AppText variant="label" style={styles.sectionAside}>
+														ⓘ
+													</AppText>
+												}
+											/>
+										</Pressable>
+									) : null}
 								</View>
-								<ScrollView
-									horizontal
-									showsHorizontalScrollIndicator={false}
+								<FadeScrollRow
+									fadeColor={colors.bg}
 									keyboardShouldPersistTaps="handled"
 									contentContainerStyle={styles.chipRow}
 									style={styles.chipScroll}
+									testID="session-percent-chips"
 								>
 									{PRESETS.map((percent) => {
 										const priced = applyPercent(row, percent, reference, facts);
@@ -1268,7 +1295,7 @@ export function SetEditorScreen() {
 												: text.customPercent}
 										</AppText>
 									</Pressable>
-								</ScrollView>
+								</FadeScrollRow>
 								{customOpen ? (
 									<View style={styles.customRow}>
 										<TextInput
@@ -1294,12 +1321,13 @@ export function SetEditorScreen() {
 										</Pressable>
 									</View>
 								) : null}
-								{referenceLine ? (
+								{explainOpen && explanation ? (
 									<AppText
 										variant="caption"
 										style={{ color: colors.textMuted }}
+										testID="session-editor-explanation"
 									>
-										{referenceLine}
+										{explanation}
 									</AppText>
 								) : null}
 							</View>
@@ -1404,11 +1432,11 @@ export function SetEditorScreen() {
 										</AppText>
 									)}
 								</View>
-								<ScrollView
-									horizontal
-									showsHorizontalScrollIndicator={false}
+								<FadeScrollRow
+									fadeColor={colors.bg}
 									contentContainerStyle={styles.chipRow}
 									style={styles.chipScroll}
+									testID="session-rpe-chips"
 								>
 									{RPE_CHIPS.map((value) => {
 										const on = row.rpe === value;
@@ -1440,7 +1468,7 @@ export function SetEditorScreen() {
 											</Pressable>
 										);
 									})}
-								</ScrollView>
+								</FadeScrollRow>
 							</View>
 						) : null}
 						{!advanced && check && note ? (
@@ -1505,7 +1533,24 @@ export function SetEditorScreen() {
 								{plateLine}
 							</AppText>
 						) : null}
-						{advanced && planLoad ? (
+						{suggested && suggestedLoad ? (
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel={fmt(text.spokenSuggestion, {
+									load: suggestedLoad,
+								})}
+								disabled={locked}
+								onPress={() => change(acceptSuggestion(row, suggested))}
+								testID="session-editor-suggestion"
+							>
+								<AppText variant="secondary" style={styles.link}>
+									{fmt(text.onPlanSuggested, {
+										load: suggestedLoad,
+										change: formatSuggestionChange(suggested, facts, locale),
+									})}
+								</AppText>
+							</Pressable>
+						) : advanced && planLoad ? (
 							<Pressable
 								accessibilityRole={onPlan ? undefined : "button"}
 								disabled={Boolean(onPlan) || locked}
@@ -1520,16 +1565,6 @@ export function SetEditorScreen() {
 									})}
 								</AppText>
 							</Pressable>
-						) : null}
-						{advanced && detail ? (
-							<AppText variant="caption" style={{ color: colors.textMuted }}>
-								{detail}
-							</AppText>
-						) : null}
-						{advanced && detailReps ? (
-							<AppText variant="caption" style={{ color: colors.textMuted }}>
-								{detailReps}
-							</AppText>
 						) : null}
 					</ScrollView>
 				</View>

@@ -75,6 +75,14 @@ async function checkedRoutine(
 	return { name, exercises };
 }
 
+/**
+ * Next-load suggestions are on unless switched off; only `false` is stored, so
+ * switching them back on removes the field (APP-1223).
+ */
+function suggestionsField(on: boolean) {
+	return { loadSuggestions: on ? undefined : false };
+}
+
 export const list = query({
 	args: {},
 	returns: v.array(
@@ -114,17 +122,31 @@ export const create = mutation({
 		operationId: v.optional(v.string()),
 		name: v.string(),
 		exercises: v.array(routineExercise),
+		/** Absent leaves suggestions on; see `suggestionsField`. */
+		loadSuggestions: v.optional(v.boolean()),
 	},
 	returns: v.id("routines"),
-	handler: async (ctx, { operationId, name, exercises }) => {
+	handler: async (ctx, { operationId, name, exercises, loadSuggestions }) => {
 		const userId = await requireUserId(ctx);
 		return withCreateReceipt(
 			ctx,
 			userId,
-			{ operationId, kind: "routine", payload: { name, exercises } },
+			{
+				operationId,
+				kind: "routine",
+				payload: {
+					name,
+					exercises,
+					...(loadSuggestions === undefined ? {} : { loadSuggestions }),
+				},
+			},
 			async () => {
 				const routine = await checkedRoutine(ctx, userId, { name, exercises });
-				return ctx.db.insert("routines", { userId, ...routine });
+				return ctx.db.insert("routines", {
+					userId,
+					...routine,
+					...(loadSuggestions === false ? { loadSuggestions } : {}),
+				});
 			},
 		);
 	},
@@ -144,13 +166,20 @@ export const update = mutation({
 		id: v.id("routines"),
 		name: v.string(),
 		exercises: v.array(routineExercise),
+		/** Absent leaves the stored switch as it is, so older clients never reset it. */
+		loadSuggestions: v.optional(v.boolean()),
 	},
 	returns: v.null(),
-	handler: async (ctx, { id, name, exercises }) => {
+	handler: async (ctx, { id, name, exercises, loadSuggestions }) => {
 		const userId = await requireUserId(ctx);
 		await requireOwned(ctx, userId, id);
 		const routine = await checkedRoutine(ctx, userId, { name, exercises });
-		await ctx.db.patch(id, routine);
+		await ctx.db.patch(id, {
+			...routine,
+			...(loadSuggestions === undefined
+				? {}
+				: suggestionsField(loadSuggestions)),
+		});
 		return null;
 	},
 });

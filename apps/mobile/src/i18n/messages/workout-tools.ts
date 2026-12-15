@@ -1,5 +1,8 @@
 export const workoutToolsEn = {
 	routineEditor: {
+		loadSuggestions: "Load suggestions",
+		loadSuggestionsFooter:
+			"Suggests the next weight in a session from how last time went.",
 		loading: "Loading routine…",
 		notFound: "Routine not found",
 		cancel: "Cancel",
@@ -27,6 +30,9 @@ export const workoutToolsEn = {
 
 export const workoutToolsNl: typeof workoutToolsEn = {
 	routineEditor: {
+		loadSuggestions: "Gewichtsvoorstellen",
+		loadSuggestionsFooter:
+			"Stelt in een sessie het volgende gewicht voor op basis van de vorige keer.",
 		loading: "Routine laden…",
 		notFound: "Routine niet gevonden",
 		cancel: "Annuleren",
