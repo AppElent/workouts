@@ -1720,6 +1720,27 @@ describe("next-load suggestions (APP-1223)", () => {
 		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
 	});
 
+	it("keeps accepted targets when another device switches suggestions off mid-session", async () => {
+		suggestionHistory = lastTime([8, 8]);
+		await mount();
+		await screen.findByTestId("session-now-suggestion");
+		const [first, second] = rows();
+		await fireEvent.press(screen.getByTestId(`session-suggest-${first.id}`));
+		const remaining = `session-suggest-${second.id}`;
+		expect(screen.getByTestId(remaining)).toBeTruthy();
+
+		// Render the new query result without remounting the session.
+		suggestionHistory = { enabled: false, sessions: [] };
+		await act(async () =>
+			workspaceStore.update(planKey(), (plan) => ({ ...plan })),
+		);
+		expect(screen.queryByTestId(remaining)).toBeNull();
+		expect(
+			screen.getByLabelText("Log Barbell Back Squat 62.5 × 8"),
+		).toBeTruthy();
+		expect(screen.getByLabelText("Log Barbell Back Squat 60 × 8")).toBeTruthy();
+	});
+
 	it("shows nothing when the routine switched suggestions off", async () => {
 		suggestionHistory = { enabled: false, sessions: [] };
 		await mount();
