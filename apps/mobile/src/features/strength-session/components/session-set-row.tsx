@@ -17,9 +17,15 @@ import { type RowAction, SwipeableRow } from "../../../ui/swipeable-row";
 import { AppText } from "../../../ui/text";
 import { useLargeText } from "../../../ui/use-large-text";
 import { workspaceStore } from "../data/session-workspace";
-import { formatNumber, formatSetShort } from "../session-format";
 import {
+	formatNumber,
+	formatSetShort,
+	formatSuggestionChange,
+} from "../session-format";
+import {
+	acceptSuggestion,
 	type ExerciseFacts,
+	findRow,
 	groupOfRow,
 	noteOf,
 	type PlanSet,
@@ -29,6 +35,8 @@ import {
 	rowsOf,
 	shownLoad,
 	shownPercent,
+	suggestionFor,
+	updateRow,
 } from "../session-plan";
 import { useSessionScreen } from "../session-screen-context";
 
@@ -126,6 +134,43 @@ function useRowActions(row: PlanSet) {
 		toggleRow,
 	]);
 }
+/** The next-load suggestion for one open Planned Set (APP-1223); one tap plans it. */
+function SuggestionPill({ row }: { row: PlanSet }) {
+	const { actions, plan, workspace } = useSessionScreen();
+	const { copy, locale, facts } = useRowFacts(row);
+	const colors = useTokens();
+	const styles = useThemedStyles(createStyles);
+	const suggestion = workspace.suggestionOf(row.exerciseId);
+	const suggested = suggestionFor(plan, row, suggestion, facts);
+	if (!suggested) return null;
+	const change = formatSuggestionChange(suggested, facts, locale);
+	const accept = () => {
+		const current = actions.plan();
+		const stored = findRow(current, row.id);
+		const next = stored && suggestionFor(current, stored, suggestion, facts);
+		if (stored && next)
+			actions.set(updateRow(current, row.id, acceptSuggestion(stored, next)));
+	};
+	return (
+		<Pressable
+			accessibilityRole="button"
+			accessibilityLabel={fmt(copy.rowSuggestion, { change })}
+			disabled={!workspace.writable}
+			hitSlop={4}
+			onPress={accept}
+			style={[styles.suggestion, !workspace.writable && styles.off]}
+			testID={`session-suggest-${row.id}`}
+		>
+			<AppText
+				variant="footnote"
+				numberOfLines={1}
+				style={[styles.suggestionText, { color: colors.accentInk }]}
+			>
+				{change}
+			</AppText>
+		</Pressable>
+	);
+}
 function RowShell({
 	row,
 	label,
@@ -171,6 +216,7 @@ function RowShell({
 					>
 						{children}
 					</Pressable>
+					<SuggestionPill row={row} />
 					<Pressable
 						accessibilityRole="checkbox"
 						accessibilityState={{ checked: row.done, busy: pending }}
@@ -361,6 +407,7 @@ export function SessionSetRow({
 						</View>
 						<RowNote note={noteOf(row)} style={styles.noteIndent} />
 					</Pressable>
+					<SuggestionPill row={row} />
 					<Pressable
 						accessibilityRole="checkbox"
 						accessibilityState={{ checked: row.done, busy: pending }}
@@ -504,6 +551,18 @@ const createStyles = (colors: Tokens) =>
 		mark: { width: 30, fontWeight: "700", fontVariant: ["tabular-nums"] },
 		load: { flex: 1, minWidth: 0, fontVariant: ["tabular-nums"] },
 		meta: { textAlign: "right", fontVariant: ["tabular-nums"] },
+		suggestion: {
+			minHeight: 28,
+			minWidth: 44,
+			paddingHorizontal: spacing.sm,
+			marginLeft: spacing.xs,
+			borderRadius: 14,
+			alignItems: "center",
+			justifyContent: "center",
+			backgroundColor: colors.accentDim,
+		},
+		suggestionText: { fontWeight: "700", fontVariant: ["tabular-nums"] },
+		off: { opacity: 0.5 },
 		// Fits the "Now" pill, so the percentages above and below stay aligned;
 		// it grows with larger text. The load and percentage give way to it.
 		stateHit: {

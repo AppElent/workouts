@@ -12,12 +12,12 @@ import type { Exercise, ExerciseId } from "@foundry/core/exercises";
  */
 import { useMutation } from "convex/react";
 import { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Switch, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { useExercises } from "../../../data/exercises";
 import { useRoutines } from "../../../data/session-data";
 import { useI18n } from "../../../i18n";
-import { spacing } from "../../../theme";
+import { spacing, useTokens } from "../../../theme";
 import {
 	AddRow,
 	FormScreen,
@@ -96,6 +96,11 @@ function RoutineEditorForm({
 				defaultWeight: e.defaultWeight ?? 0,
 			})) ?? [],
 	);
+	// Absent means on (APP-1223); only `false` is stored.
+	const [suggestions, setSuggestions] = useState(
+		routine?.loadSuggestions !== false,
+	);
+	const colors = useTokens();
 	const [picking, setPicking] = useState(false);
 	const [busy, setBusy] = useState(false);
 
@@ -123,9 +128,14 @@ function RoutineEditorForm({
 					id: routine._id,
 					name: trimmed,
 					exercises: payload,
+					loadSuggestions: suggestions,
 				});
 			} else {
-				await createRoutine({ name: trimmed, exercises: payload });
+				await createRoutine({
+					name: trimmed,
+					exercises: payload,
+					...(suggestions ? {} : { loadSuggestions: false }),
+				});
 			}
 			onClose();
 		} catch (error) {
@@ -202,6 +212,19 @@ function RoutineEditorForm({
 					))}
 					<AddRow label={copy.addExercise} onPress={() => setPicking(true)} />
 				</FormSection>
+
+				<FormSection footer={copy.loadSuggestionsFooter}>
+					<View style={styles.switchRow}>
+						<AppText style={styles.switchLabel}>{copy.loadSuggestions}</AppText>
+						<Switch
+							accessibilityLabel={copy.loadSuggestions}
+							value={suggestions}
+							onValueChange={setSuggestions}
+							trackColor={{ true: colors.accentFill }}
+							testID="routine-load-suggestions"
+						/>
+					</View>
+				</FormSection>
 			</FormScreen>
 
 			<ExercisePicker
@@ -243,4 +266,12 @@ const styles = StyleSheet.create({
 	},
 	entryName: { fontWeight: "700" },
 	numberRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+	switchRow: {
+		minHeight: 48,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.sm,
+		paddingHorizontal: spacing.md,
+	},
+	switchLabel: { flex: 1 },
 });

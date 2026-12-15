@@ -96,7 +96,9 @@ export async function loadTestDataBaseline(
 			status: "completed",
 			exercises: exercises.map((item) => ({
 				exerciseId: item.exerciseId,
-				plannedSets: [{ reps: 5, weight: 60, unit: "kg" }],
+				plannedSets: [
+					{ reps: 5, weight: 60, unit: "kg", percentOfOneRepMax: null },
+				],
 			})),
 		});
 		for (const [index, setType] of SET_TYPES.entries()) {
