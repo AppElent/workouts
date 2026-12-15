@@ -1644,13 +1644,26 @@ describe("next-load suggestions (APP-1223)", () => {
 		}
 	});
 
+	// fireEvent targets a node directly, bypassing native sibling hit testing.
+	function expectSeparateTargets(id: string) {
+		const pill = screen.getByTestId(`session-suggest-${id}`);
+		const check = screen.getByTestId(`session-check-${id}`);
+		const gap = StyleSheet.flatten(pill.props.style).marginRight ?? 0;
+		const right = pill.props.hitSlop?.right ?? pill.props.hitSlop ?? 0;
+		const left = check.props.hitSlop?.left ?? check.props.hitSlop ?? 0;
+		expect(gap).toBeGreaterThanOrEqual(right + left);
+	}
+
 	it("accepts one row from its own pill", async () => {
 		suggestionHistory = lastTime([8, 8]);
 		await mount();
-		const [first] = await screen.findAllByRole("button", {
+		await screen.findAllByRole("button", {
 			name: "Accept suggestion: 62.5 kilograms, 8 reps",
 		});
-		await fireEvent.press(first as never);
+		const [first] = rows();
+		expectSeparateTargets(first.id);
+		await fireEvent.press(screen.getByTestId(`session-suggest-${first.id}`));
+		expect(add).not.toHaveBeenCalled();
 		expect(
 			await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"),
 		).toHaveLength(1);
@@ -1704,7 +1717,10 @@ describe("next-load suggestions (APP-1223)", () => {
 			"Accept suggestion: 62.5 kilograms, 8 reps",
 		);
 		expect(pill).toBeEnabled();
+		expectSeparateTargets(first.id);
 		await fireEvent.press(pill);
+		expect(add).not.toHaveBeenCalled();
+		expect(squats()[0]).toMatchObject({ done: false, reps: 8 });
 		expect(squats().map((row) => row.kg)).toEqual([62.5, 60]);
 		expect(screen.queryByTestId(`session-suggest-${first.id}`)).toBeNull();
 	});
