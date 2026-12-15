@@ -1,17 +1,14 @@
 ---
 type: runbook
 description: Read when deploying Foundry's web app and backend, or changing deploy.yml or the deploy scripts.
-version: 2.2.1
+version: 3.0.0
 ---
 
 # Deploy
 
-Foundry follows the [deployments standard](../standards/deployments.md) and the
-release standard (developer-home `standards/releases.md`): every merge to `main`
-deploys staging, then production, then publishes the preview app update, in one
-Deploy run. Nothing waits for a person in GitHub: anything `high`, or anything
-that could break installed app builds, waits for Eric's decision card before the
-merge.
+The [Deploy trigger](../../.github/workflows/deploy.yml) excludes pushes confined to designs, documentation and root Markdown. PR checks still run. See the [factory runbook](https://github.com/AppElent/developer-home/blob/main/RUNBOOK.md) for merge authority.
+
+Shipping changes deploy to staging, production and then the preview app.
 Environment values and their routing are in [environment](environment.md); PR
 previews are in `.github/workflows/preview.yml`.
 
@@ -19,7 +16,7 @@ previews are in `.github/workflows/preview.yml`.
 
 | Fact | Value |
 | --- | --- |
-| Workflow | `.github/workflows/deploy.yml`: push to `main` → `checks` → `staging` → `production` → `mobile-preview` ([mobile releases](mobile-releases.md#automatic-ota-updates)). Each web target runs `.github/workflows/deploy-web.yml`. **Actions → Deploy → Run workflow** redeploys `main` the same way; any other ref fails at `Guard ref` |
+| Workflow | `.github/workflows/deploy.yml`: shipping push to `main` → `checks` → `staging` → `production` → `mobile-preview` ([mobile releases](mobile-releases.md#automatic-ota-updates)). Each web target runs `.github/workflows/deploy-web.yml`. **Actions → Deploy → Run workflow** redeploys `main` the same way; any other ref fails at `Guard ref` |
 | Smoke check | After each Worker deploy, `<url>/version` must serve the run's commit (retried for a minute), and `/` must answer. Production runs only after staging's smoke check passed |
 | Version | `GET /version` returns `version` (`expo.version` in `apps/mobile/app.json`, the one version for web and mobile), `commit`, `environment`, `release` and `builtAt`. Answered by the Worker before the app, uncached |
 | Checks | The `checks` job calls `ci.yml` through `workflow_call`, the same suite as pull requests. It gets no secrets, so its build uploads no source maps |
@@ -36,7 +33,7 @@ No seed runs on deploy: fresh databases need no exercise seeding.
 
 ## Production Convex drift
 
-Production deploys on every merge, but a failed or skipped production job can
+Production deploys on each shipping merge, but a failed or skipped production job can
 leave a merged Convex change undeployed while installed apps already call it (on
 12 Nov 2026, before the chain, food logging in TestFlight build 27 failed against
 a production deployment 11 commits behind `main`).
