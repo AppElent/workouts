@@ -350,20 +350,23 @@ export const repeat = mutation({
 		const work = sets.filter(
 			(s) => s.setType !== "warmup" && s.performanceVerified === true,
 		);
-		if (
-			ids.size > MAX_ROUTINE_EXERCISES ||
-			work.length > MAX_ROUTINE_TOTAL_SETS
-		)
-			throw appError("tooLarge", "exercises");
+		let totalSets = 0;
 		const cache: SuggestionCache = new Map([[id, [source, sets]]]);
 		const prescriptions = [];
 		for (const exerciseId of ids) {
 			const exercise = await resolveExercise(ctx, exerciseId, userId);
-			if (!exercise) throw appError("notFound", "exerciseId");
+			// Removing a personal exercise leaves its old membership in history.
+			if (!exercise) continue;
+			if (prescriptions.length >= MAX_ROUTINE_EXERCISES)
+				throw appError("tooLarge", "exercises");
 			const mine = work
 				.filter((s) => s.exerciseId === exerciseId)
 				.sort((a, b) => a.setNumber - b.setNumber);
-			if (mine.length > SET_LIMITS.plannedSets.max)
+			totalSets += mine.length;
+			if (
+				mine.length > SET_LIMITS.plannedSets.max ||
+				totalSets > MAX_ROUTINE_TOTAL_SETS
+			)
 				throw appError("tooLarge", "plannedSets");
 			const { sessions } = mine.some((s) => s.setType === "working")
 				? await loadSuggestionHistory(
@@ -402,6 +405,7 @@ export const repeat = mutation({
 			});
 			prescriptions.push({ exerciseId, targets });
 		}
+		if (!prescriptions.length) throw appError("notFound", "exerciseId");
 		const sessionId = await startSession(ctx, userId, {
 			name: source.name,
 			routineId: source.routineId,

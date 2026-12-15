@@ -112,6 +112,8 @@ export const session: typeof sessionEn = {
 	},
 	summary: {
 		repeat: "Herhalen",
+		unverified:
+			"Herhalen slaat oudere sets over die mogelijk alleen gepland waren.",
 		resume: "Hervatten",
 		active: "Actieve sessie hervatten?",
 		more: "Sessieopties",

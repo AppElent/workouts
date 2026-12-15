@@ -164,3 +164,17 @@ it("offers resume and stays on the summary when declined", async () => {
 	);
 	expect(navigate).not.toHaveBeenCalled();
 });
+
+it("saves the name from the session options without starting a workout", async () => {
+	renderSummary();
+	fireEvent.click(screen.getByRole("button", { name: "Session options" }));
+	fireEvent.click(await screen.findByText("Edit"));
+	fireEvent.change(screen.getByLabelText("Session name"), {
+		target: { value: "New name" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Save" }));
+	await waitFor(() =>
+		expect(repeat).toHaveBeenCalledWith({ id: session._id, name: "New name" }),
+	);
+	expect(navigate).not.toHaveBeenCalled();
+});

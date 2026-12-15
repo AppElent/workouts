@@ -15,6 +15,8 @@ export const workoutSummaryEn = {
 	rx: "Rx",
 	scaled: "Scaled",
 	repeat: "Repeat",
+	unverified:
+		"Repeat skips older sets that could be unconfirmed routine targets.",
 	resume: "Resume",
 	active: "Resume your active session?",
 	more: "Session options",
@@ -50,6 +52,8 @@ export const workoutSummaryNl: typeof workoutSummaryEn = {
 	rx: "Rx",
 	scaled: "Scaled",
 	repeat: "Herhalen",
+	unverified:
+		"Herhalen slaat oudere sets over die mogelijk alleen gepland waren.",
 	resume: "Hervatten",
 	active: "Actieve sessie hervatten?",
 	more: "Sessieopties",

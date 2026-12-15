@@ -17,11 +17,13 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api, type Doc, type Id } from "../../../convex/api";
+import { useOnline } from "../../../convex/online";
 import { useQuery } from "../../../convex/query-cache";
 import { useExercises } from "../../../data/exercises";
 import {
 	formatSessionDate,
 	orderExercisesByFirstSet,
+	useActiveSession,
 	useSession,
 	useSessionSets,
 } from "../../../data/session-data";
@@ -54,6 +56,8 @@ export function SessionSummaryScreen() {
 	const params = useLocalSearchParams<{ id?: string }>();
 	const sessionId = params.id as Id<"workoutSessions"> | undefined;
 
+	const online = useOnline();
+	const active = useActiveSession();
 	const session = useSession(sessionId);
 	const sets = useSessionSets(sessionId);
 	const exercises = useExercises();
@@ -154,12 +158,18 @@ export function SessionSummaryScreen() {
 		if (busy || !sessionId) return;
 		setBusy(true);
 		try {
+			if (!online && (name !== null || !active)) {
+				toast.error(t.training.onlineRequired);
+				return;
+			}
 			if (name !== null) {
 				await rename({ id: sessionId, name });
 				setName(null);
 				return;
 			}
-			const result = await repeat({ id: sessionId });
+			const result = active
+				? { existing: true, sessionId: active._id }
+				: await repeat({ id: sessionId });
 			if (
 				!result.existing ||
 				(await confirm({
@@ -238,7 +248,7 @@ export function SessionSummaryScreen() {
 							label={copy.save}
 							disabled={!name.trim()}
 							loading={busy}
-							onPress={submit}
+							onPress={() => void submit()}
 						/>
 						<Pressable
 							accessibilityRole="button"
@@ -307,9 +317,18 @@ export function SessionSummaryScreen() {
 				)}
 
 				<SessionWodResults sessionId={sessionId} />
+				{sets.some(
+					(set) => set.setType !== "warmup" && !set.performanceVerified,
+				) ? (
+					<AppText style={styles.muted}>{copy.unverified}</AppText>
+				) : null}
 
 				{name === null ? (
-					<PrimaryButton label={copy.repeat} loading={busy} onPress={submit} />
+					<PrimaryButton
+						label={copy.repeat}
+						loading={busy}
+						onPress={() => void submit()}
+					/>
 				) : null}
 			</ScrollView>
 		</>

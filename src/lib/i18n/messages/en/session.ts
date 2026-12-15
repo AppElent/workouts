@@ -110,6 +110,8 @@ export const session = {
 	},
 	summary: {
 		repeat: "Repeat",
+		unverified:
+			"Repeat skips older sets that could be unconfirmed routine targets.",
 		resume: "Resume",
 		active: "Resume your active session?",
 		more: "Session options",

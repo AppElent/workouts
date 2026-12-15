@@ -1,8 +1,5 @@
-/**
- * The last finished session of the same routine (or, without a routine, the
- * same name), so the recap can say how today compares (APP-255). Read-only,
- * from existing queries: no backend change.
- */
+/** The live session compares with the latest completed match. History uses
+ * workoutSessions.previous to restrict matches to dates before the selected session. */
 import { toKg } from "@foundry/core";
 import { api, type Doc, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";

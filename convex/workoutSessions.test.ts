@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import { SHIPPED_EXERCISES } from "@foundry/core/exercises";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -497,3 +498,93 @@ describe("past session", () => {
 		).toMatchObject({ name: "Upper" });
 	});
 });
+
+it.each([true, false])(
+	"skips removed exercises and starts only if one remains (bench %s)",
+	async (keepBench) => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const custom = await athlete.mutation(api.exercises.create, {
+			name: "Paused press",
+			muscleGroups: ["chest"],
+			category: "compound",
+			equipment: "barbell",
+		});
+		const id = await session(athlete, 1, {
+			sets: keepBench ? [{ weight: 2000, reps: 5 }] : [],
+			end: "keep",
+		});
+		await athlete.mutation(api.sets.add, {
+			sessionId: id,
+			exerciseId: custom,
+			operationId: crypto.randomUUID(),
+			setNumber: 1,
+			reps: 5,
+			weight: 25,
+			unit: "kg",
+			setType: "working",
+		});
+		await athlete.mutation(api.workoutSessions.finish, { id });
+		await athlete.mutation(api.exercises.remove, { id: custom });
+		const result = athlete.mutation(api.workoutSessions.repeat, { id });
+		if (keepBench) {
+			await expect(result).resolves.toMatchObject({ existing: false });
+			// An increment above the load limit must keep the original target.
+			expect(
+				await athlete.query(api.workoutSessions.getActive, {}),
+			).toMatchObject({
+				exercises: [
+					{ exerciseId: bench, plannedSets: [{ weight: 2000, reps: 5 }] },
+				],
+			});
+		} else {
+			await expect(result).rejects.toThrow();
+			expect(await athlete.query(api.workoutSessions.getActive, {})).toBeNull();
+		}
+	},
+);
+
+it.each([
+	[51, 0],
+	[6, 501],
+])(
+	"rejects oversized repeats (%i exercises, %i targets) without starting",
+	async (count, targets) => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const id = await athlete.run(async (ctx) => {
+			const exercises = SHIPPED_EXERCISES.slice(0, count).map((e) => ({
+				exerciseId: e._id,
+				plannedSets: [],
+			}));
+			const id = await ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				status: "completed",
+				date: start,
+				startTime: start,
+				endTime: start + 60000,
+				exercises,
+			});
+			for (let i = 0; i < targets; i++)
+				await ctx.db.insert("sets", {
+					userId: "alice",
+					sessionId: id,
+					exerciseId: exercises[i % count].exerciseId,
+					setNumber: 1 + Math.floor(i / count),
+					reps: 5,
+					weight: 25,
+					unit: "kg",
+					setType: "drop",
+					performanceVerified: true,
+					loggedAt: start + i,
+				});
+			return id;
+		});
+		await expect(
+			athlete.mutation(api.workoutSessions.repeat, { id }),
+		).rejects.toMatchObject({ data: { code: "tooLarge" } });
+		expect(await athlete.query(api.workoutSessions.getActive, {})).toBeNull();
+	},
+);

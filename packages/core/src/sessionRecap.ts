@@ -107,11 +107,7 @@ export function statDeltas(
 	let duration: RecapDelta = null;
 	if (today.durationSeconds !== null && before.durationSeconds !== null) {
 		const diff = today.durationSeconds - before.durationSeconds;
-		const time = formatDuration(
-			Math.abs(diff),
-			units,
-			Math.abs(diff) >= 60 ? "minute" : "second",
-		);
+		const time = formatDurationGap(diff, units);
 		duration =
 			Math.abs(diff) < SAME_SECONDS
 				? { text: copy.sameAsLast, short: "=", tone: "flat" }
@@ -281,4 +277,16 @@ export function pastRecord(
 		...result,
 		topLoad: (result.tag === "newMeasured" ? single : estimate) ?? null,
 	};
+}
+
+/**
+ * The gap between two session durations: whole minutes from 60 s ("2 min"),
+ * matching the minute-rounded duration tile, and seconds below that ("40 s").
+ */
+export function formatDurationGap(seconds: number, units: DurationUnits) {
+	return formatDuration(
+		Math.abs(seconds),
+		units,
+		Math.abs(seconds) >= 60 ? "minute" : "second",
+	);
 }

@@ -401,10 +401,17 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 				</div>
 			)}
 
-			<div className="flex flex-col sm:flex-row gap-3">
+			<div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+				{sets.some(
+					(set) => set.setType !== "warmup" && !set.performanceVerified,
+				) && (
+					<p className="text-sm text-text-muted sm:basis-full">
+						{copy.unverified}
+					</p>
+				)}
 				{name === null && (
 					<Button
-						className="h-11 flex-1"
+						className="h-11 sm:flex-1"
 						loading={busy}
 						onClick={() => void submit()}
 					>
@@ -413,7 +420,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 				)}
 				<Link
 					to="/dashboard"
-					className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-text-muted text-sm hover:bg-surface-2 transition-colors"
+					className="sm:flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-text-muted text-sm hover:bg-surface-2 transition-colors"
 				>
 					<LayoutDashboard size={15} />
 					{copy.dashboard}

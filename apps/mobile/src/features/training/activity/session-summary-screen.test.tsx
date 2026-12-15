@@ -3,12 +3,21 @@ import { PREFERENCE_KEYS, writeLocal } from "../../../local-store/local-store";
 import { renderScreen } from "../../../test-support/render-screen";
 import { SessionSummaryScreen } from "./session-summary-screen";
 
+const mockOnline = jest.fn(() => true);
+const mockActive = jest.fn();
+jest.mock("../../../convex/online", () => ({ useOnline: () => mockOnline() }));
 const mockReplace = jest.fn();
 const mockRepeat = jest.fn();
 jest.mock("expo-router", () => ({
 	useRouter: () => ({ back: jest.fn(), replace: mockReplace, push: jest.fn() }),
 	useLocalSearchParams: () => ({ id: "session-1" }),
-	Stack: { Screen: () => null },
+	Stack: {
+		Screen: ({
+			options,
+		}: {
+			options: { headerRight: () => React.ReactNode };
+		}) => options.headerRight(),
+	},
 }));
 jest.mock("convex/react", () => ({ useMutation: () => mockRepeat }));
 jest.mock("../../../convex/query-cache", () => ({
@@ -21,6 +30,7 @@ jest.mock("../../../data/exercises", () => ({
 const mockSets = jest.fn();
 jest.mock("../../../data/session-data", () => ({
 	...jest.requireActual("../../../data/session-data"),
+	useActiveSession: () => mockActive(),
 	useSession: () => ({
 		_id: "session-1",
 		name: "Push day",
@@ -44,7 +54,13 @@ const set = (id: string, setNumber: number, notes?: string) => ({
 	...(notes === undefined ? {} : { notes }),
 });
 
-afterEach(() => writeLocal(PREFERENCE_KEYS.locale, "en"));
+afterEach(() => {
+	writeLocal(PREFERENCE_KEYS.locale, "en");
+	mockOnline.mockReturnValue(true);
+	mockActive.mockReset();
+	mockRepeat.mockClear();
+	mockReplace.mockClear();
+});
 
 it("shows a set's note under its chip", async () => {
 	mockSets.mockReturnValue([set("a", 1, "narrow grip"), set("b", 2)]);
@@ -186,3 +202,57 @@ it("repeats from the stored session id and replaces the summary with the new ses
 		}),
 	);
 });
+
+it("never queues a new workout offline", async () => {
+	mockOnline.mockReturnValue(false);
+	mockSets.mockReturnValue([set("a", 1)]);
+	await renderScreen(<SessionSummaryScreen />);
+	await fireEvent.press(screen.getByRole("button", { name: "Repeat" }));
+	expect(
+		await screen.findByText("Connect to start or save changes."),
+	).toBeTruthy();
+	expect(mockRepeat).not.toHaveBeenCalled();
+	expect(mockReplace).not.toHaveBeenCalled();
+});
+it("offers the known active session offline without writing", async () => {
+	mockOnline.mockReturnValue(false);
+	mockActive.mockReturnValue({ _id: "running" });
+	mockSets.mockReturnValue([set("a", 1)]);
+	await renderScreen(<SessionSummaryScreen />);
+	await fireEvent.press(screen.getByRole("button", { name: "Repeat" }));
+	await fireEvent.press(await screen.findByText("Resume"));
+	await waitFor(() =>
+		expect(mockReplace).toHaveBeenCalledWith({
+			pathname: "/session",
+			params: { id: "running" },
+		}),
+	);
+	expect(mockRepeat).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+	"edits the session name only when connected (online %s)",
+	async (online) => {
+		mockOnline.mockReturnValue(online);
+		mockSets.mockReturnValue([set("a", 1)]);
+		await renderScreen(<SessionSummaryScreen />);
+		await fireEvent.press(
+			screen.getByRole("button", { name: "Session options" }),
+		);
+		await fireEvent.press(await screen.findByText("Edit"));
+		await fireEvent.changeText(
+			screen.getByDisplayValue("Push day"),
+			"New name",
+		);
+		await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+		if (online)
+			expect(mockRepeat).toHaveBeenCalledWith({
+				id: "session-1",
+				name: "New name",
+			});
+		else {
+			expect(mockRepeat).not.toHaveBeenCalled();
+			expect(screen.getByDisplayValue("New name")).toBeTruthy();
+		}
+	},
+);

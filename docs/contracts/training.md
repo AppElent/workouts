@@ -127,7 +127,9 @@ references. Studies: [training](../../designs/app/training_final.html),
   An exercise missing there has no change row. Edit in the options menu
   changes the name. Delete still asks for confirmation.
 - Repeat creates a fresh Strength Session in the saved exercise order, including
-  exercises without work. Each verified non-warm-up Set becomes one Planned
+  exercises without work. Skip deleted exercises and refuse to start if no
+  exercise remains. Repeat and rename need a connection, but a known active
+  session can still be resumed offline. Each verified non-warm-up Set becomes one Planned
   Set, in set-number order. Apply the current next-load suggestion to working
   positions when available and valid, otherwise keep the original load and
   count. Holds use seconds. Drop and failure sets retain their targets.

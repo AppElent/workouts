@@ -31,17 +31,8 @@ export function formatSeconds(seconds: number, locale: string) {
 export function formatRest(seconds: number, units: DurationUnits) {
 	return formatDuration(seconds, units, "second");
 }
-/**
- * The gap between two session durations: whole minutes from 60 s ("2 min"),
- * matching the minute-rounded duration tile, and seconds below that ("40 s").
- */
-export function formatDurationGap(seconds: number, units: DurationUnits) {
-	return formatDuration(
-		Math.abs(seconds),
-		units,
-		Math.abs(seconds) >= 60 ? "minute" : "second",
-	);
-}
+export { formatDurationGap } from "@foundry/core";
+
 function countOf(row: Pick<PlanSet, "reps">, kind: SetFormat, locale: string) {
 	return kind.timed ? formatSeconds(row.reps, locale) : String(row.reps);
 }
