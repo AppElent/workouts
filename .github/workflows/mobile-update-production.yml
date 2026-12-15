@@ -59,6 +59,7 @@ jobs:
       # Environment-scoped; publish-update.mjs refuses production without it.
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       CHANNEL: production
+      ANDROID_ENABLED: ${{ vars.ANDROID_ENABLED }}
       PLATFORM: ${{ matrix.platform }}
       TAG: ota-production-${{ matrix.platform }}
     steps:
