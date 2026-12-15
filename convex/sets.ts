@@ -297,12 +297,7 @@ export async function loadSuggestionHistory(
 				(item) => item.exerciseId === exerciseId,
 			)?.plannedSets;
 			const own = sets
-				.filter(
-					(set) =>
-						set.performanceVerified === true &&
-						set.userId === userId &&
-						set.exerciseId === exerciseId,
-				)
+				.filter((set) => set.userId === userId && set.exerciseId === exerciseId)
 				.sort((a, b) => a.setNumber - b.setNumber);
 			// Sets logged before APP-1223 carry no planned reps: fall back to
 			// the Planned Set at the same position among sets that are not
@@ -310,14 +305,19 @@ export async function loadSuggestionHistory(
 			// any set of the session stored its planned reps, one without came
 			// from no plan.
 			const work = own.filter((set) => set.setType !== "warmup");
-			const stored = work.some((set) => set.plannedReps !== undefined);
+			// Legacy rows still occupy plan positions, but only verified rows
+			// can supply performance or stored targets.
+			const verified = own.filter((set) => set.performanceVerified === true);
+			const stored = verified.some(
+				(set) => set.setType !== "warmup" && set.plannedReps !== undefined,
+			);
 			const targetReps = work.flatMap((set, index) =>
-				set.setType === "working"
+				set.performanceVerified === true && set.setType === "working"
 					? [set.plannedReps ?? (stored ? 0 : (planned?.[index]?.reps ?? 0))]
 					: [],
 			);
 			return {
-				sets: own.map(({ weight, unit, reps, rpe, setType }) => ({
+				sets: verified.map(({ weight, unit, reps, rpe, setType }) => ({
 					weight,
 					unit,
 					reps,
