@@ -335,6 +335,14 @@ describe("suggestNextLoad", () => {
 	describe("bodyweight exercises", () => {
 		const bodyweight = { timed: false, bodyweight: true, stepKg: 2.5 };
 
+		it("adds a rep only to the unloaded set in a mixed session", () => {
+			const last = session([set(0, 7), set(10, 5)], [5, 5]);
+			expect(suggestNextLoad({ ...bodyweight, last })?.sets).toEqual([
+				{ weight: 0, reps: 8 },
+				{ weight: 12.5, reps: 5 },
+			]);
+		});
+
 		it("adds a rep without added load", () => {
 			const result = suggestNextLoad({
 				...bodyweight,

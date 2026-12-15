@@ -124,22 +124,21 @@ export function suggestNextLoad(
 	// an increase builds on what was done; otherwise a plan keeps its reps,
 	// also on a hold for RPE. After a miss the reps stay as planned (or as the
 	// first working set did, without a plan).
-	const countGrows =
-		kind === "increase" &&
-		(input.timed ||
-			(input.bodyweight && outcome.every(({ set }) => set.weight <= 0)));
+	const unloaded = (set: { weight: number }) =>
+		input.bodyweight && set.weight <= 0;
+	const countGrows = (set: NextLoadSet) =>
+		kind === "increase" && (input.timed || unloaded(set));
 	const sets = outcome.map(({ set, planned, target }) => ({
 		weight: convertLoad(set.weight, set.unit, unit),
 		reps:
 			missedLast.length > 0
 				? target
-				: planned > 0 && !countGrows
+				: planned > 0 && !countGrows(set)
 					? planned
 					: set.reps,
 	}));
 	if (sets.some((set) => set.reps < 1)) return null;
 	const step = unit === "lbs" ? LB_STEP : input.stepKg;
-	const unloaded = sets.every((set) => set.weight <= 0);
 
 	if (kind === "hold") return { kind, unit, sets };
 	if (input.timed) {
@@ -158,14 +157,8 @@ export function suggestNextLoad(
 			sets: sets.map((set) => ({ ...set, reps: seconds(set.reps) })),
 		};
 	}
-	if (input.bodyweight && unloaded)
-		return kind === "increase"
-			? {
-					kind,
-					unit,
-					sets: sets.map((set) => ({ ...set, reps: set.reps + 1 })),
-				}
-			: { kind: "hold", unit, sets };
+	if (kind === "reset" && sets.every(unloaded))
+		return { kind: "hold", unit, sets };
 	const weight = (load: number) => {
 		if (kind === "increase") return roundLoad(load + step, step);
 		const lower = roundLoad(load * (1 - NEXT_LOAD_RESET), step);
@@ -175,7 +168,11 @@ export function suggestNextLoad(
 	return {
 		kind,
 		unit,
-		sets: sets.map((set) => ({ ...set, weight: weight(set.weight) })),
+		sets: sets.map((set) =>
+			unloaded(set)
+				? { ...set, reps: kind === "increase" ? set.reps + 1 : set.reps }
+				: { ...set, weight: weight(set.weight) },
+		),
 	};
 }
 

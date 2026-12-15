@@ -248,9 +248,10 @@ export const suggestionHistory = query({
 			.order("desc");
 		const ids: Id<"workoutSessions">[] = [];
 		for await (const set of history) {
-			// Only working sets are evidence: a session with nothing but drop or
-			// failure sets says nothing about the working load.
+			// Before ADR 0012 routine targets could look like working sets.
+			// Require verified performance, including zero-rep misses.
 			if (
+				set.performanceVerified !== true ||
 				set.setType !== "working" ||
 				set.sessionId === sessionId ||
 				ids.includes(set.sessionId)
@@ -273,7 +274,10 @@ export const suggestionHistory = query({
 				)?.plannedSets;
 				const own = sets
 					.filter(
-						(set) => set.userId === userId && set.exerciseId === exerciseId,
+						(set) =>
+							set.performanceVerified === true &&
+							set.userId === userId &&
+							set.exerciseId === exerciseId,
 					)
 					.sort((a, b) => a.setNumber - b.setNumber);
 				// Sets logged before APP-1223 carry no planned reps: fall back to

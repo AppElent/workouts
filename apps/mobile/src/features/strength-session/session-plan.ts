@@ -63,6 +63,8 @@ export interface PlanSet {
 	unit: LoadUnit;
 	/** The percentage this set is priced at, when it has one. */
 	percent: number | null;
+	/** A chip or custom percentage was chosen, even if it matched the inferred percentage. */
+	percentChosen?: true;
 	kind: SetType;
 	rpe: number | null;
 	/** As typed; saved trimmed. */
@@ -901,6 +903,7 @@ export function applyPercent(
 		...row,
 		kg,
 		percent,
+		percentChosen: true,
 		typedLbs:
 			row.unit === "lbs" ? Math.round(convertLoad(kg, "kg", "lbs")) : undefined,
 		blank: row.reps >= 1 ? undefined : row.blank,
@@ -941,6 +944,7 @@ export function suggestionFor(
 		row.carried ||
 		row.kind !== "working" ||
 		// A percentage chosen here prices the set; the suggestion leaves it alone.
+		row.percentChosen ||
 		row.percent !== target.percent ||
 		isUnsaved(row) ||
 		offStart(row)
@@ -1014,6 +1018,7 @@ export function resetToPlan(row: PlanSet): PlanSet {
 				kg: row.plan.kg,
 				reps: row.plan.reps,
 				percent: row.plan.percent,
+				percentChosen: undefined,
 				typedLbs: undefined,
 				lbStep: undefined,
 				confirmedKey: undefined,

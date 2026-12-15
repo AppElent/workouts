@@ -236,6 +236,7 @@ it("gives a next-load suggestion the last two other sessions and the routine's s
 				weight: 60,
 				unit: "kg",
 				setType: extra.setType ?? "working",
+				performanceVerified: true,
 				loggedAt,
 				...(extra.rpe ? { rpe: extra.rpe } : {}),
 			}),
@@ -357,6 +358,49 @@ it("judges next time against the planned reps a set stored", async () => {
 	await expect(log(first, 3, { plannedReps: -1 })).rejects.toThrow();
 });
 
+it("skips unverified routine targets but retains verified zero-rep attempts", async () => {
+	const t = convexTest(schema, modules);
+	const exerciseId = SHIPPED_EXERCISES[0]._id;
+	const sessionId = await t.run(async (ctx) => {
+		const session = (date: number) =>
+			ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				status: "completed",
+				startTime: date,
+				date,
+			});
+		const mixed = await session(1);
+		const legacy = await session(2);
+		const target = {
+			userId: "alice",
+			exerciseId,
+			unit: "kg",
+			weight: 60,
+			reps: 5,
+			setNumber: 1,
+			setType: "working",
+		} as const;
+		await ctx.db.insert("sets", { ...target, sessionId: mixed, loggedAt: 1 });
+		await ctx.db.insert("sets", {
+			...target,
+			sessionId: mixed,
+			loggedAt: 2,
+			setNumber: 2,
+			performanceVerified: true,
+			reps: 0,
+			plannedReps: 5,
+		});
+		await ctx.db.insert("sets", { ...target, sessionId: legacy, loggedAt: 3 });
+		return session(3);
+	});
+	const { sessions } = await t
+		.withIdentity({ subject: "alice" })
+		.query(api.sets.suggestionHistory, { exerciseId, sessionId });
+	expect(sessions.map(({ sets }) => sets.map(({ reps }) => reps))).toEqual([
+		[0],
+	]);
+});
+
 it("builds next-load history from working sets only, by working-set position", async () => {
 	const t = convexTest(schema, modules);
 	const alice = t.withIdentity({ subject: "alice" });
@@ -402,6 +446,7 @@ it("builds next-load history from working sets only, by working-set position", a
 					unit: "kg",
 					setType,
 					...(plannedReps === undefined ? {} : { plannedReps }),
+					performanceVerified: true,
 					loggedAt: n * 100 + index,
 				}),
 			);

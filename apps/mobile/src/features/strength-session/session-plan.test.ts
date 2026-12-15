@@ -2319,6 +2319,20 @@ describe("next-load suggestions (APP-1223)", () => {
 		expect(at(110, "lbs", 50, 3)).toBeNull();
 	});
 
+	it("protects a chosen percentage even when it matches the inferred chip", () => {
+		const plan = plannedPlan({ squat: [{ weight: 90, reps: 5 }] });
+		const row = firstOpen(plan);
+		expect(row.percent).toBe(75);
+		expect(suggestionFor(plan, row, hit(90), SQUAT)?.kg).toBe(92.5);
+		const chosen = updateRow(
+			plan,
+			row.id,
+			applyPercent(row, 75, { value: 120 }, SQUAT),
+		);
+		expect(suggestionFor(chosen, firstOpen(chosen), hit(90), SQUAT)).toBeNull();
+		expect(acceptSuggestions(chosen, "squat", hit(90), SQUAT)).toBe(chosen);
+	});
+
 	it("leaves a set planned as %1RM alone, also one planned outside the app", () => {
 		const planned = { reps: 5, weight: 90, unit: "kg" as const };
 		const plan = seedPlan(

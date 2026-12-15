@@ -88,18 +88,20 @@ references. Studies: [training](../../designs/app/training_final.html),
   set writes.
 - Legacy history stays as recorded; never present prefilled targets as measured.
 - **Next-load suggestion** (APP-1223): from the exercise's last two other
-  sessions with a working set, `@foundry/core` `suggestNextLoad` suggests
-  the next load. Only working sets are judged; warm-up, drop and failure sets
-  never are, and a session with none of them is skipped. All working sets at or above their planned reps (or the first
-  working set's reps without a plan) and none above RPE 8 adds the exercise's
-  increment (+5 lb in pounds); a missed set holds; sets missed at the same load
-  two sessions running reset 10% lower, snapped to the increment. The reps stay
-  as planned, after a miss and after beating them; without a plan a hit repeats
-  the reps reached. 0 reps is always a miss. Holds add 5 s;
-  bodyweight without added load adds a rep. A held load is never rounded. It only
-  ever fills Planned Sets that are open, untouched, and planned by load, never
-  as a percentage of the 1RM, here or through MCP. `plannedSets[].percentOfOneRepMax`
-  says which: a percentage, or null for a load. A plan without the field predates
+  sessions with a verified working set, `@foundry/core` `suggestNextLoad` suggests
+  the next load. Only verified working sets count. Legacy routine targets,
+  warm-ups, drop sets and failure sets are skipped. When every working set
+  reaches its planned reps (or the first working set's reps without a plan)
+  and none exceeds RPE 8, add the exercise's increment (+5 lb in pounds).
+  A miss holds the load without rounding. Two consecutive sessions with a
+  miss at the same load reset it 10% lower, snapped to the increment.
+  Zero reps is always a miss. Keep planned reps after a miss or beating the
+  plan. Without a plan a hit repeats the reps reached. Holds add 5 s and
+  each unloaded bodyweight set adds a rep, even alongside weighted sets.
+  Suggestions only fill open, untouched Planned Sets planned by load.
+  Choosing a percentage here or through MCP protects the set even when
+  it matches the inferred percentage. `plannedSets[].percentOfOneRepMax`
+  stores a percentage or null for a load. A plan without the field predates
   it and can be either, so it gets no suggestion. Nor does a grouped Set that
   took over an earlier round's load, or a target that could not be logged (over
   the limits, or no load on a loaded exercise). It never changes a logged Set or
