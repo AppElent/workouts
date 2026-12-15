@@ -460,9 +460,10 @@ it("builds next-load history from working sets only, by working-set position", a
 	const exerciseId = SHIPPED_EXERCISES[0]._id;
 	type Logged = [
 		reps: number,
-		setType: "working" | "drop" | "failure",
+		setType: "working" | "drop" | "failure" | "warmup",
 		weight: number,
 		plannedReps?: number,
+		verified?: boolean,
 	];
 	let day = 0;
 	const sessionWith = async (plan: number[], sets: Logged[]) => {
@@ -487,7 +488,10 @@ it("builds next-load history from working sets only, by working-set position", a
 				],
 			}),
 		);
-		for (const [index, [reps, setType, weight, plannedReps]] of sets.entries())
+		for (const [
+			index,
+			[reps, setType, weight, plannedReps, verified = true],
+		] of sets.entries())
 			await t.run((ctx) =>
 				ctx.db.insert("sets", {
 					userId: "alice",
@@ -499,7 +503,7 @@ it("builds next-load history from working sets only, by working-set position", a
 					unit: "kg",
 					setType,
 					...(plannedReps === undefined ? {} : { plannedReps }),
-					performanceVerified: true,
+					...(verified ? { performanceVerified: true } : {}),
 					loggedAt: n * 100 + index,
 				}),
 			);
@@ -569,6 +573,24 @@ it("builds next-load history from working sets only, by working-set position", a
 	);
 	result = await suggest();
 	expect(result.targets[0]).toEqual([12, 0, 10, 8]);
+
+	// The legacy row occupies slot one, but neither its reps nor its stored
+	// target are evidence. The verified five missed slot two's eight.
+	await sessionWith(
+		[5, 8],
+		[
+			[10, "warmup", 20],
+			[5, "working", 80, 3, false],
+			[5, "working", 60],
+		],
+	);
+	result = await suggest();
+	expect(result.targets[0]).toEqual([8]);
+	expect(result.suggestion).toEqual({
+		kind: "hold",
+		unit: "kg",
+		sets: [{ weight: 60, reps: 8 }],
+	});
 });
 
 it("returns sets and log results in their stored shape, with and without optional fields", async () => {

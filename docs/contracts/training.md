@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 2.6.0
+version: 2.7.0
 status: current
 ---
 
@@ -84,7 +84,7 @@ references. Studies: [training](../../designs/app/training_final.html),
   and scores rounds plus sets, with no rest. Group classes are out of scope.
 - Finish confirms leaving unfinished targets or drafts and counts only logged Sets;
   with none, it offers to delete the session. Then a recap shows what was done: the
-  session saves at Gereed, "Terug naar sessie" reopens it, and closing the app there
+  session saves at "Klaar", "Terug naar sessie" reopens it, and closing the app there
   keeps it open behind the resume bar. Work volume excludes warm-ups. Cancel keeps
   logged Sets but is not a completed Activity. Both clear drafts and wait for pending
   set writes.
@@ -117,10 +117,12 @@ references. Studies: [training](../../designs/app/training_final.html),
   offers it for all those sets of the exercise, each row, grouped or not, offers
   it for itself, and the set editor's plan line shows it ("On plan ·
   62.5 × 8 (+2.5)"). One tap [updates the plan without logging a Set](../records/2026-12-15-app-1706/README.md).
-  Train now and a session whose
-  routine was deleted always suggest; a Routine can switch suggestions off
-  (`routines.loadSuggestions`: absent means on, only `false` is stored, and an
-  absent argument leaves it alone).
+  An active Strength Session follows its Routine's current suggestion setting.
+  If another device turns suggestions off, the phone hides outstanding offers
+  when it receives the update. The session stays open and previously accepted
+  targets stay in the plan. Train now and sessions whose Routine was deleted
+  keep suggestions enabled. See the [Routine switch](../../designs/app/next-load-suggestions_final.md#reading-the-switch)
+  for storage and query details.
 
 ### Past session and Repeat
 
