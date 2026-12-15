@@ -1,22 +1,29 @@
 ---
 type: runbook
 description: Read when creating a worktree or its isolated Convex deployment.
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Worktree setup
 
-Every worktree is prepared by the shared
-[workspace script](../standards/workspaces.md). The T3 Code hook in `t3.json` runs it
-on worktree creation; other editors and manual worktrees run the same command:
+When T3 Code creates a worktree, it runs **Prepare worktree** synchronously
+from the project's saved actions. [`t3.json`](../../t3.json) only supplies defaults
+for **Import from t3.json**. For an existing project, set the saved command to
 
 ```sh
-node scripts/workspace.mjs prepare --editor t3   # or codex, cursor, claude, orca
+node scripts/workspace.mjs prepare --editor t3 --backend none --seed false || true
 ```
 
-The policy is `workspace` in [`appelent.json`](../../appelent.json): install
-dependencies, then write `.env.local` and `apps/mobile/.env.local` from Infisical
-`dev` (`env apply local --only file`). Worktrees share the dev deployment
+The thread still starts if preparation fails. Before starting a dev server,
+using test login or pushing to Convex, check for both `.env.local` and
+`apps/mobile/.env.local`. If either is missing, fix the setup error and run
+`pnpm env:apply local --only file` from the worktree root to write both from
+Infisical `dev`.
+
+For manual setup or other editors, run the shared [workspace script](../standards/workspaces.md)
+with `node scripts/workspace.mjs prepare --editor <host>` (for example, `codex`).
+The [workspace policy](../../appelent.json) installs dependencies and writes the
+same files. Worktrees share the dev deployment
 `colorless-sturgeon-704`: runtime writes are visible to every worktree, so use
 throwaway accounts for destructive checks.
 

@@ -116,7 +116,8 @@ references. Studies: [training](../../designs/app/training_final.html),
   from the count reached after a hit. The Now card
   offers it for all those sets of the exercise, each row, grouped or not, offers
   it for itself, and the set editor's plan line shows it ("On plan ·
-  62.5 × 8 (+2.5)"). One tap makes it the plan. Train now and a session whose
+  62.5 × 8 (+2.5)"). One tap [updates the plan without logging a Set](../records/2026-12-15-app-1706/README.md).
+  Train now and a session whose
   routine was deleted always suggest; a Routine can switch suggestions off
   (`routines.loadSuggestions`: absent means on, only `false` is stored, and an
   absent argument leaves it alone).

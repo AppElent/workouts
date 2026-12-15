@@ -1540,12 +1540,12 @@ describe("a set's note (APP-690)", () => {
 });
 
 describe("next-load suggestions (APP-1223)", () => {
-	const lastTime = (reps: number[]) => ({
+	const lastTime = (reps: number[], weights = [60, 60]) => ({
 		enabled: true,
 		sessions: [
 			{
-				sets: reps.map((count) => ({
-					weight: 60,
+				sets: reps.map((count, index) => ({
+					weight: weights[index],
 					unit: "kg",
 					reps: count,
 					rpe: null,
@@ -1556,18 +1556,49 @@ describe("next-load suggestions (APP-1223)", () => {
 		],
 	});
 
-	it("offers +2.5 on the Now card and the rows, and one tap plans it", async () => {
-		suggestionHistory = lastTime([8, 8]);
+	const ramp = (secondPercent: number | null = null) => {
+		suggestionHistory = lastTime([8, 8], [60, 70]);
+		currentSession = {
+			...currentSession,
+			exercises: session.exercises.map((exercise) => ({
+				...exercise,
+				plannedSets: [
+					{ weight: 60, reps: 8, unit: "kg", percentOfOneRepMax: null },
+					{
+						weight: 70,
+						reps: 8,
+						unit: "kg",
+						percentOfOneRepMax: secondPercent,
+					},
+				],
+			})),
+		};
+	};
+	const rows = () => allRows(workspaceStore.plan(planKey()) as SessionPlan);
+
+	it("shows the current target and applies each open set’s own suggestion", async () => {
+		ramp();
 		await mount();
-		const now = await screen.findByTestId("session-now-suggestion");
-		expect(screen.getByText("Suggested 62.5 × 8 (+2.5)")).toBeTruthy();
+		const now = await screen.findByRole("button", {
+			name: "This set: 62.5 kg × 8. Apply all suggestions for open sets of this exercise",
+		});
+		expect(now).toHaveTextContent(
+			"This set · 62.5 × 8 (+2.5) Apply all suggestions for open sets of this exercise",
+		);
 		expect(
 			screen.getAllByRole("button", { name: "Accept suggestion +2.5" }),
 		).toHaveLength(2);
 		await fireEvent.press(now);
 		expect(
-			await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"),
-		).toHaveLength(2);
+			await screen.findByLabelText("Log Barbell Back Squat 62.5 × 8"),
+		).toBeTruthy();
+		expect(
+			screen.getByLabelText("Log Barbell Back Squat 72.5 × 8"),
+		).toBeTruthy();
+		expect(rows().map((row) => row.plan)).toMatchObject([
+			{ kg: 62.5, reps: 8, accepted: true },
+			{ kg: 72.5, reps: 8, accepted: true },
+		]);
 		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
 		expect(
 			screen.queryAllByRole("button", { name: "Accept suggestion +2.5" }),
@@ -1582,13 +1613,49 @@ describe("next-load suggestions (APP-1223)", () => {
 		});
 	});
 
+	it("names the current target and scope in Dutch with one eligible set", async () => {
+		writeLocal(PREFERENCE_KEYS.locale, "nl");
+		try {
+			ramp(70);
+			await mount();
+			const now = await screen.findByRole("button", {
+				name: "Deze set: 62,5 kg × 8. Neem alle voorstellen voor open sets van deze oefening over",
+			});
+			expect(now).toHaveTextContent(
+				"Deze set · 62,5 × 8 (+2,5) Neem alle voorstellen voor open sets van deze oefening over",
+			);
+			const protectedRow = rows()[1];
+			expect(protectedRow?.plan).toMatchObject({ percent: 70, kg: 70 });
+			await fireEvent.press(now);
+			expect(rows()[0]?.plan).toMatchObject({
+				kg: 62.5,
+				reps: 8,
+				accepted: true,
+			});
+			expect(rows()[1]).toEqual(protectedRow);
+		} finally {
+			writeLocal(PREFERENCE_KEYS.locale, "en");
+		}
+	});
+
+	// fireEvent targets a node directly, bypassing native sibling hit testing.
+	function expectSeparateTargets(id: string) {
+		const pill = screen.getByTestId(`session-suggest-${id}`);
+		const check = screen.getByTestId(`session-check-${id}`);
+		const gap = StyleSheet.flatten(pill.props.style).marginRight ?? 0;
+		const right = pill.props.hitSlop?.right ?? pill.props.hitSlop ?? 0;
+		const left = check.props.hitSlop?.left ?? check.props.hitSlop ?? 0;
+		expect(gap).toBeGreaterThanOrEqual(right + left);
+	}
+
 	it("accepts one row from its own pill", async () => {
 		suggestionHistory = lastTime([8, 8]);
 		await mount();
-		const [first] = await screen.findAllByRole("button", {
-			name: "Accept suggestion +2.5",
-		});
-		await fireEvent.press(first as never);
+		await screen.findAllByRole("button", { name: "Accept suggestion +2.5" });
+		const [first] = rows();
+		expectSeparateTargets(first.id);
+		await fireEvent.press(screen.getByTestId(`session-suggest-${first.id}`));
+		expect(add).not.toHaveBeenCalled();
 		expect(
 			await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"),
 		).toHaveLength(1);
@@ -1638,7 +1705,10 @@ describe("next-load suggestions (APP-1223)", () => {
 		const [first] = squats() as [PlanSet];
 		const pill = await screen.findByTestId(`session-suggest-${first.id}`);
 		expect(pill).toHaveTextContent("+2.5");
+		expectSeparateTargets(first.id);
 		await fireEvent.press(pill);
+		expect(add).not.toHaveBeenCalled();
+		expect(squats()[0]).toMatchObject({ done: false, reps: 8 });
 		expect(squats().map((row) => row.kg)).toEqual([62.5, 60]);
 		expect(screen.queryByTestId(`session-suggest-${first.id}`)).toBeNull();
 	});
