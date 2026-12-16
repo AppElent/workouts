@@ -16,6 +16,7 @@ import { RowNote } from "../../../ui/row-note";
 import { type RowAction, SwipeableRow } from "../../../ui/swipeable-row";
 import { AppText } from "../../../ui/text";
 import { useLargeText } from "../../../ui/use-large-text";
+import { spokenTarget } from "../../training/set-speech";
 import { workspaceStore } from "../data/session-workspace";
 import {
 	formatNumber,
@@ -144,6 +145,16 @@ function SuggestionPill({ row }: { row: PlanSet }) {
 	const suggested = suggestionFor(plan, row, suggestion, facts);
 	if (!suggested) return null;
 	const change = formatSuggestionChange(suggested, facts, locale);
+	const target = spokenTarget(
+		{
+			weight: shownLoad({ kg: suggested.kg, unit: row.unit }),
+			unit: row.unit,
+			reps: suggested.reps,
+			timed: facts.timed,
+		},
+		copy,
+		locale,
+	);
 	const accept = () => {
 		const current = actions.plan();
 		const stored = findRow(current, row.id);
@@ -154,7 +165,8 @@ function SuggestionPill({ row }: { row: PlanSet }) {
 	return (
 		<Pressable
 			accessibilityRole="button"
-			accessibilityLabel={fmt(copy.rowSuggestion, { change })}
+			accessibilityLabel={fmt(copy.rowSuggestion, { target })}
+			accessibilityState={{ disabled: !workspace.writable }}
 			disabled={!workspace.writable}
 			hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
 			onPress={accept}

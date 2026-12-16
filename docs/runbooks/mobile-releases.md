@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 2.6.0
+version: 3.1.0
 ---
 
 # iOS test builds and OTA updates
@@ -391,9 +391,33 @@ build's runtime fingerprint. In every other case, ship the fix from `main`.
 This runs outside the daily job, so it waits for Eric's yes on a decision card
 first.
 
-1. Cut `release/<version>` from `v<version>` (for example
-   `git checkout -b release/1.0.0 v1.0.0`), commit the JavaScript fix, and push
-   the branch to `origin`.
+1. Check what is live in EAS for the store runtime on each enabled platform.
+   If only the embedded build is live, start at the store tag. If an OTA is
+   live, use its full commit SHA as the base, even after deleting the previous
+   branch. Confirm the remote `ota-production-<platform>` tag matches that
+   SHA for each live OTA. Stop if the live source is uncertain, the tag
+   disagrees, or the platforms need different bases. A tag for another runtime
+   cannot identify this runtime's live update.
+
+   In a clean checkout, run `git switch -c release/1.0.0 v1.0.0` for version
+   1.0.0. For a live iOS OTA, fetch the moving tag directly and compare
+   `$live` with the full SHA from EAS (set `EAS_SHA` first). Stop on any
+   failure. Skip this block for the embedded build.
+
+   ```sh
+   git fetch --no-tags origin refs/tags/ota-production-ios &&
+     live=$(git rev-parse 'FETCH_HEAD^{commit}') &&
+     test "$live" = "$EAS_SHA" &&
+     git merge-base --is-ancestor v1.0.0 "$live" &&
+     git merge --ff-only "$live"
+   ```
+
+   Commit the JavaScript fix. When starting from a live OTA, require
+   `git merge-base --is-ancestor "$live" HEAD` and review `git diff "$live" HEAD`.
+   Verify both fixes in the resulting tree. A later edit can undo an earlier
+   fix even when ancestry passes. Push the branch to `origin` and obtain
+   approval for this exact head. Recheck the live base before dispatch.
+   If it changed, rebuild on the new base and get fresh approval.
 2. The repository owner starts **Actions → Mobile Update (production) → Run workflow** from **`main`**
    (the workflow skips other branches), with `ref` set to `release/<version>`
    (for example `release/1.0.0`)
