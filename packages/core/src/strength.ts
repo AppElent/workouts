@@ -18,6 +18,31 @@ import { convertLoad, type LoadUnit, toKg } from "./units";
 export const SET_TYPES = ["warmup", "working", "drop", "failure"] as const;
 export type SetType = (typeof SET_TYPES)[number];
 
+type SlotLog = { setType: SetType; plannedReps?: number };
+export function hasPlannedTarget(set: SlotLog) {
+	return set.setType !== "warmup" && (set.plannedReps ?? 0) > 0;
+}
+
+/** Preserve the old working-set cursor only for unmarked sessions. Once
+ * targets are recorded, an unmarked repeat is free. Match explicit targets
+ * before advancing for changed prescriptions (e.g. accepted suggestions). */
+export function remainingPlan<T extends { reps: number }>(
+	plan: readonly T[],
+	logged: readonly SlotLog[],
+) {
+	const marked = logged.filter(hasPlannedTarget);
+	if (!marked.length)
+		return plan.slice(logged.filter((set) => set.setType === "working").length);
+	const open = [...plan];
+	let unmatched = 0;
+	for (const set of marked) {
+		const index = open.findIndex((row) => row.reps === set.plannedReps);
+		if (index < 0) unmatched++;
+		else open.splice(index, 1);
+	}
+	return open.slice(unmatched);
+}
+
 /** The rest between sets when the athlete has not chosen one. */
 export const DEFAULT_REST_SECONDS = 90;
 

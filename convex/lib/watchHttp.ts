@@ -251,12 +251,22 @@ function parseChange(
 		};
 	}
 	if (kind !== "set.log") return null;
-	const { exerciseId, weight, reps, unit, setNumber, setType, rpe, loggedAt } =
-		value;
+	const {
+		exerciseId,
+		weight,
+		reps,
+		plannedReps,
+		unit,
+		setNumber,
+		setType,
+		rpe,
+		loggedAt,
+	} = value;
 	if (
 		!isId(exerciseId) ||
 		!isNumber(weight) ||
 		!isNumber(reps) ||
+		!optional(plannedReps, isNumber) ||
 		(unit !== "kg" && unit !== "lbs") ||
 		!optional(setNumber, isNumber) ||
 		!optional(rpe, isNumber) ||
@@ -274,6 +284,9 @@ function parseChange(
 			reps,
 			unit,
 			...(setNumber === undefined ? {} : { setNumber: setNumber as number }),
+			...(plannedReps === undefined
+				? {}
+				: { plannedReps: plannedReps as number }),
 			...(setType === undefined ? {} : { setType: setType as SetType }),
 			...(rpe === undefined ? {} : { rpe: rpe as number }),
 			...(loggedAt === undefined ? {} : { loggedAt: loggedAt as number }),

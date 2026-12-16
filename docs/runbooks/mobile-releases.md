@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 3.0.1
+version: 3.1.1
 ---
 
 # iOS test builds and OTA updates
@@ -364,6 +364,18 @@ deploys. It allows no tags and has no required reviewers or wait timer.
 For a hotfix, keep **Use workflow from** on `main`. Enter `release/<version>`
 in the `ref` input and the approved commit in `sha`.
 
+If Git rejects the production tag push or loses the reply, the job retries
+twice with the same expected tag value. A concurrent change is protected.
+If the job still fails, **do not rerun the publish**. Before the next daily
+run, compare the summary's full commit with the latest EAS production update
+for that platform and check the remote tag with `git ls-remote --refs origin
+refs/tags/ota-production-ios` (substitute Android as needed). If it already
+points to that commit, no repair is needed. If EAS differs or the tag has
+moved since checkout, stop and reconcile the newer release. Otherwise get
+approval for a tag-only repair and repeat the workflow's leased push with
+the recorded commit and expected value (empty for an absent tag). Verify
+the remote again before the next run.
+
 "Soaked" means published to `preview` at least 24 hours ago. A commit whose
 preview update was replaced by a fix less than 24 hours ago still ships; the
 fix follows the next day. To hold a bad commit back, roll back the production
@@ -432,7 +444,7 @@ first.
 4. After publishing, the workflow moves `ota-production-<platform>` to the
    hotfix commit before uploading source maps. If the upload fails, the
    update is live and the tag protects it. Do not republish. If the tag push
-   fails, verify the live SHA in EAS and repair the tag before the next daily run.
+   still fails after retries, follow the tag recovery steps above before the next daily run.
 5. Check Sentry for the new release, delete the `release/<version>` branch from
    `origin`, and land the same fix on `main` so the next store build does not
    lose it. For a squash or cherry-pick, include `.github/landed-production-hotfix`

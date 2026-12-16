@@ -11,11 +11,13 @@ import {
 	convertLoad,
 	DEFAULT_REST_SECONDS,
 	type Equipment,
+	hasPlannedTarget,
 	isReferenceEligible,
 	type LoadUnit,
 	type MeasuredExercise,
 	type NextLoadSuggestion,
 	recapBest,
+	remainingPlan,
 	roundLoad,
 	type SetType,
 	sessionOneRepMax,
@@ -268,7 +270,9 @@ export function payloadFor(row: PlanSet, setNumber: number): LogPayload {
 		setType: row.kind,
 		// Every set from a plan says what it was planned at: a later suggestion
 		// can't tell from its position once a drop or failure set took a slot.
-		...(row.plan && row.plan.reps > 0 ? { plannedReps: row.plan.reps } : {}),
+		...(row.kind !== "warmup" && row.plan && row.plan.reps > 0
+			? { plannedReps: row.plan.reps }
+			: {}),
 	};
 }
 
@@ -454,7 +458,14 @@ function replaceRow(plan: SessionPlan, id: string, next: PlanSet): SessionPlan {
 
 export type ServerSet = Pick<
 	Doc<"sets">,
-	"setNumber" | "reps" | "weight" | "unit" | "rpe" | "notes" | "setType"
+	| "setNumber"
+	| "reps"
+	| "weight"
+	| "unit"
+	| "rpe"
+	| "notes"
+	| "setType"
+	| "plannedReps"
 > & { _id: string; exerciseId: string };
 export type ServerExercise = {
 	exerciseId: string;
@@ -463,10 +474,14 @@ export type ServerExercise = {
 	>[number]["plannedSets"];
 };
 function rowFromServer(set: ServerSet): PlanSet {
+	const kg = convertLoad(set.weight, set.unit, "kg");
 	return {
 		id: newRowId(),
 		exerciseId: set.exerciseId,
-		kg: convertLoad(set.weight, set.unit, "kg"),
+		kg,
+		...(hasPlannedTarget(set) && set.plannedReps !== undefined
+			? { plan: { kg, reps: set.plannedReps, percent: null } }
+			: {}),
 		...(set.unit === "lbs" ? { typedLbs: set.weight } : {}),
 		reps: set.reps,
 		unit: set.unit,
@@ -548,11 +563,9 @@ function seedExercise(
 			[exercise.exerciseId]: [
 				...logged.map(rowFromServer),
 				// Planned sets are working sets: a logged warm-up uses none of them.
-				...exercise.plannedSets
-					.slice(logged.filter((set) => set.setType !== "warmup").length)
-					.map((planned) =>
-						plannedRow(plan, exercise.exerciseId, planned, facts),
-					),
+				...remainingPlan(exercise.plannedSets, logged).map((planned) =>
+					plannedRow(plan, exercise.exerciseId, planned, facts),
+				),
 			],
 		},
 	};
@@ -600,12 +613,18 @@ function offStart(row: PlanSet) {
  * from this device, and a warm-up only for a warm-up, since a logged warm-up
  * never uses up a planned working set.
  */
-const fills = (row: PlanSet, set: ServerSet) =>
+const fills = (row: PlanSet, set: ServerSet, marked: boolean) =>
 	row.exerciseId === set.exerciseId &&
 	!row.done &&
 	!row.edited &&
 	!offStart(row) &&
 	!isUnsaved(row) &&
+	(!row.plan ||
+		hasPlannedTarget(set) ||
+		(!marked && set.setType === "working")) &&
+	(set.plannedReps === undefined ||
+		set.setType === "warmup" ||
+		row.plan?.reps === set.plannedReps) &&
 	(row.kind === "warmup") === (set.setType === "warmup");
 /** The logged set takes over the row but keeps its place and its target. */
 function filledRow(row: PlanSet, set: ServerSet): PlanSet {
@@ -620,8 +639,12 @@ function filledRow(row: PlanSet, set: ServerSet): PlanSet {
  * would have: the first open set it may fill. With none, it joins the first
  * round that lacks the exercise, and only then a round of its own.
  */
-function slotIntoGroup(group: SetGroup, set: ServerSet): SetGroup {
-	const target = groupRows(group).find((row) => fills(row, set));
+function slotIntoGroup(
+	group: SetGroup,
+	set: ServerSet,
+	marked: boolean,
+): SetGroup {
+	const target = groupRows(group).find((row) => fills(row, set, marked));
 	if (target)
 		return normalizeGroup({
 			...group,
@@ -762,11 +785,14 @@ export function reconcilePlan(
 			continue;
 		changed = true;
 		linked.add(set._id);
+		const marked = serverSets.some(
+			(other) => other.exerciseId === set.exerciseId && hasPlannedTarget(other),
+		);
 		const home = groupOfExercise(next, set.exerciseId);
 		if (home) {
 			next = {
 				...next,
-				groups: { ...next.groups, [home.id]: slotIntoGroup(home, set) },
+				groups: { ...next.groups, [home.id]: slotIntoGroup(home, set, marked) },
 			};
 			continue;
 		}
@@ -787,7 +813,7 @@ export function reconcilePlan(
 		const rows = next.sets[set.exerciseId] ?? [];
 		// The first row it may fill, not the one at its set number: MCP callers
 		// count sets their own way, and two devices can use the same number.
-		const target = rows.find((row) => fills(row, set));
+		const target = rows.find((row) => fills(row, set, marked));
 		const firstOpen = rows.findIndex((row) => !row.done);
 		const at = firstOpen < 0 ? rows.length : firstOpen;
 		next = {

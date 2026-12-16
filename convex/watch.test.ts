@@ -437,6 +437,72 @@ describe("routes", () => {
 		});
 	});
 
+	it("keeps the queued target through reconnect, replay and history", async () => {
+		const { t, alice } = setup();
+		const { key } = await pair(alice);
+		const routineId = await alice.mutation(api.routines.create, {
+			name: "Push",
+			exercises: [{ exerciseId: bench, defaultSets: 2, defaultReps: 5 }],
+		});
+		const start = () =>
+			alice.mutation(api.routines.startSession, { routineId });
+		const sessionId = await start();
+		await alice.mutation(api.workoutSessions.planExercise, {
+			sessionId,
+			exerciseId: bench,
+			unit: "kg",
+			plannedSets: [5, 8].map((reps) => ({ weight: 60, reps })),
+		});
+		const values = {
+			sessionId,
+			exerciseId: bench,
+			weight: 60,
+			reps: 5,
+			unit: "kg" as const,
+		};
+		await alice.mutation(api.sets.add, {
+			...values,
+			operationId: "phone-first",
+			setNumber: 1,
+			setType: "working",
+			plannedReps: 5,
+		});
+		const log = {
+			...values,
+			key: "watch-second",
+			kind: "set.log",
+			plannedReps: 8,
+			loggedAt: Date.now(),
+		};
+		const { body } = await send(t, key, [
+			log,
+			log,
+			{ ...log, plannedReps: 5 },
+			{ ...log, plannedReps: "8" },
+		]);
+		expect(body.results).toMatchObject([
+			{ ok: true },
+			{ ok: true },
+			{ kind: "watch:conflict" },
+			{ kind: "watch:bad-request" },
+		]);
+		expect(body.results[1].setId).toBe(body.results[0].setId);
+		const { session } = await read(await get(t, key, "session"));
+		expect(session.exercises[0].logged).toMatchObject([
+			{ reps: 5, plannedReps: 5 },
+			{ reps: 5, plannedReps: 8 },
+		]);
+		await alice.mutation(api.workoutSessions.finish, { id: sessionId });
+		const { sessions } = await alice.query(api.sets.suggestionHistory, {
+			exerciseId: bench,
+			sessionId: await start(),
+		});
+		expect(sessions[0]).toMatchObject({
+			targetReps: [5, 8],
+			sets: [{ reps: 5 }, { reps: 5 }],
+		});
+	});
+
 	it("applies each change kind once, and refuses what is not the watch's", async () => {
 		const { t, alice, bob } = setup();
 		const { key } = await pair(alice);
