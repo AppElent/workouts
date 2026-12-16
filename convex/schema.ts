@@ -365,6 +365,7 @@ export default defineSchema({
 		.index("by_user_exercise", ["userId", "exerciseId"]),
 
 	bodyMetrics: defineTable({
+		probe: v.optional(v.string()),
 		userId: v.string(),
 		date: v.number(),
 		weight: v.optional(v.number()),
