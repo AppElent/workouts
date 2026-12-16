@@ -92,17 +92,38 @@ struct GlanceCard<Detail: View>: View {
   let tint: Color
   let headline: Text
   var headlineTint: Color = .white
-  @ViewBuilder let detail: () -> Detail
+  let detail: Detail?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 1) {
-      title.font(.system(.caption2, design: .rounded).weight(.semibold)).textCase(.uppercase)
-        .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.8).widgetAccentable()
-      headline.font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
-        .foregroundStyle(headlineTint).lineLimit(1).minimumScaleFactor(0.6)
-      detail().font(.system(.footnote, design: .rounded).monospacedDigit()).foregroundStyle(Look.muted)
+    Group {
+      if detail == nil {
+        card(.title3)
+      } else {
+        // With three lines the face cuts a wide headline off before
+        // `minimumScaleFactor` shrinks it, so the first style that fits is drawn.
+        ViewThatFits(in: .horizontal) {
+          card(.title3)
+          card(.headline)
+          card(.footnote)
+        }
+      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
+  }
+
+  /// Only the headline has an ideal width: the other lines shrink to fit.
+  private func card(_ style: Font.TextStyle) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      title.font(.system(.caption2, design: .rounded).weight(.semibold)).textCase(.uppercase)
+        .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.8).widgetAccentable()
+        .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+      headline.font(.system(style, design: .rounded).weight(.bold).monospacedDigit())
+        .foregroundStyle(headlineTint).lineLimit(1).minimumScaleFactor(0.6)
+      if let detail {
+        detail.font(.system(.footnote, design: .rounded).monospacedDigit()).foregroundStyle(Look.muted)
+          .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+      }
+    }
   }
 }

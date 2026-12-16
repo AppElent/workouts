@@ -22,19 +22,17 @@ struct WeekGlanceView: View {
   var body: some View {
     switch glance {
     case .waiting:
-      GlanceCard(title: Text("This week"), tint: Look.lime, headline: Text("Open Foundry")) {
-        Text("No copy on this watch yet").lineLimit(1).minimumScaleFactor(0.7)
-      }
+      GlanceCard(
+        title: Text("This week"), tint: Look.lime, headline: Text("Open Foundry"),
+        detail: Text("No copy on this watch yet").lineLimit(1).minimumScaleFactor(0.7))
     case let .week(week, current):
       GlanceCard(
         title: current ? Text("This week") : Text("Week of \(monday(week))"), tint: Look.lime,
-        headline: Text("\(week.sessions) sessions")
-      ) {
+        headline: Text("\(week.sessions) sessions"),
         // Nothing but sessions: no second line. Runs and Rides in one line leave
         // no room for their distances.
-        Text(verbatim: line(week, distances: week.runs == 0 || week.rides == 0))
-          .lineLimit(1).minimumScaleFactor(0.65)
-      }
+        detail: Text(verbatim: line(week, distances: week.runs == 0 || week.rides == 0))
+          .lineLimit(1).minimumScaleFactor(0.65))
     }
   }
 

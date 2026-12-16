@@ -31,22 +31,20 @@ struct TodayGlanceView: View {
   @ViewBuilder private var rectangle: some View {
     switch entry.day {
     case .waiting:
-      GlanceCard(title: Text("Left today"), tint: Look.energy, headline: Text("Open Foundry")) {
-        Text("No copy on this watch yet").lineLimit(1).minimumScaleFactor(0.7)
-      }
+      GlanceCard(
+        title: Text("Left today"), tint: Look.energy, headline: Text("Open Foundry"),
+        detail: Text("No copy on this watch yet").lineLimit(1).minimumScaleFactor(0.7))
     case .noGoals:
-      GlanceCard(title: Text("Left today"), tint: Look.energy, headline: Text("No nutrition goal yet")) {
-        Text("Set goals on your iPhone").lineLimit(1).minimumScaleFactor(0.7)
-      }
+      GlanceCard(
+        title: Text("Left today"), tint: Look.energy, headline: Text("No nutrition goal yet"),
+        detail: Text("Set goals on your iPhone").lineLimit(1).minimumScaleFactor(0.7))
     case let .goals(energy, protein, stale):
       let over = energy.map { GoalText.isOver($0) } ?? false
       GlanceCard(
         title: stale.map { Text("As of \(Look.day($0, now: entry.date))") } ?? Text("Left today"), tint: Look.energy,
         headline: energy.map(GoalText.energy) ?? protein.map(GoalText.protein) ?? Text(verbatim: "–"),
-        headlineTint: over ? Look.danger : .white
-      ) {
-        if energy != nil, let protein { GoalText.protein(protein).lineLimit(1).minimumScaleFactor(0.7) }
-      }
+        headlineTint: over ? Look.danger : .white,
+        detail: energy == nil ? nil : protein.map { GoalText.protein($0).lineLimit(1).minimumScaleFactor(0.7) })
     }
   }
 }
