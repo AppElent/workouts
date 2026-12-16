@@ -245,8 +245,17 @@ export const sessionLiveActivityLayout: LiveActivityComponent<
 		foregroundStyle(scheme.accent),
 		lineLimit(1),
 	];
+	// The three lines don't fit the card, so a line that can shrink does. The
+	// countdown can't and holds its line open; this fixed height (its own, rounded
+	// up) keeps the line the same once the countdown is gone (APP-1756).
 	const smallRestOver = (
-		<Text modifiers={[...smallRest, minimumScaleFactor(0.75)]}>
+		<Text
+			modifiers={[
+				...smallRest,
+				minimumScaleFactor(0.75),
+				frame({ height: 29 }),
+			]}
+		>
 			{props.labels.restOver}
 		</Text>
 	);
