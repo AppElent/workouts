@@ -124,6 +124,10 @@ overrides:
   # imports it; Foundry does not use that entry point, and neither phone bundle
   # contains css-what. Look again at each react-native-svg upgrade, or before
   # using react-native-svg/css (APP-1803).
+  # APP-1263. Dependabot alerts #91-#105: @expo/plist 0.0.18 (via @bacons/xcode,
+  # from @bacons/apple-targets) pins 0.7, which has no fixed release. Prebuild
+  # only. Drop it once @bacons/xcode moves to a newer @expo/plist.
+  "@xmldom/xmldom@<0.8.15": "^0.8.15"
   # convex lists the deprecated @clerk/clerk-react as an optional peer next to
   # @clerk/react, and pnpm auto-installs optional peers. The app is on
   # @clerk/react (Clerk Core 3), so keep the old package out of the graph.
