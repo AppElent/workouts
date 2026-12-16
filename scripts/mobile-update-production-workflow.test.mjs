@@ -140,8 +140,10 @@ describe("Mobile Update (production) workflow", () => {
 			expect(steps).toContain(scriptPath);
 		}
 		expect(steps).toMatch(/\$\{\{ inputs\.force && '--force' \|\| '' \}\}/);
-		expect(steps).toContain('git tag -f "$TAG" "$COMMIT"');
-		expect(steps).toContain('git push -f origin "refs/tags/$TAG"');
+		expect(steps).toContain('ref="refs/tags/$TAG"');
+		expect(steps).toContain(
+			'git push --force-with-lease="$ref:$previous" origin "$COMMIT:$ref"',
+		);
 	});
 
 	it("records a successful publish before maps can fail, and never tags a failed publish", () => {
@@ -164,7 +166,7 @@ describe("Mobile Update (production) workflow", () => {
 			const stub = (name, body) =>
 				writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 			stub("jq", "echo 1.0.0");
-			stub("git", 'case "$1" in tag|push) echo "$1";; *) echo abc1234;; esac');
+			stub("git", 'case "$1" in push) echo "$@";; *) echo abc1234;; esac');
 			stub("pnpm", 'echo "$2"; [ "$2" != "$FAIL" ]');
 			const run = (fail) =>
 				spawnSync("/bin/bash", ["-e", "-c", script], {
@@ -174,6 +176,8 @@ describe("Mobile Update (production) workflow", () => {
 						FAIL: fail,
 						CHANNEL: "production",
 						PLATFORM: "ios",
+						TAG: "ota-production-ios",
+						COMMIT: "def5678",
 						SENTRY_AUTH_TOKEN: "stub",
 						EXPO_TOKEN: "stub",
 						GITHUB_STEP_SUMMARY: join(bin, "summary"),
@@ -185,7 +189,7 @@ describe("Mobile Update (production) workflow", () => {
 			const maps = run("sentry-expo-upload-sourcemaps");
 			expect(maps.status).toBe(1);
 			expect(maps.stdout).toMatch(
-				/eas\nOTA label: .*\ntag\npush\nsentry-expo-upload-sourcemaps\n$/,
+				/eas\nOTA label: .*\npush --force-with-lease=refs\/tags\/ota-production-ios:abc1234 origin def5678:refs\/tags\/ota-production-ios\nsentry-expo-upload-sourcemaps\n$/,
 			);
 			expect(run("").status).toBe(0);
 		} finally {
