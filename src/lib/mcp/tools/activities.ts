@@ -151,7 +151,7 @@ export const activityTools = [
 		},
 	}),
 	defineTool({
-		name: "list_metrics",
+		name: "list_body_metrics",
 		title: "List body metrics",
 		description:
 			"List the user's body weight, body fat, and circumference entries, newest first.",
