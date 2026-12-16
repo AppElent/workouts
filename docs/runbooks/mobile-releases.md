@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 2.4.0
+version: 3.0.0
 ---
 
 # iOS test builds and OTA updates
@@ -32,8 +32,8 @@ Convex commits that production lacks: `pnpm production:ios:build:local`,
 [CI builds](#ci-builds). Development builds use the dev deployment and skip
 it. It checks commits only, so commit Convex edits before building.
 
-When it stops, run **Actions → Deploy → Run workflow** on `main`, wait for it to
-finish, and retry. Append `-- --allow-convex-drift` to a local build only when the
+When production lags `main`, run **Actions → Deploy → Run workflow** on `main`.
+Wait for it to finish and retry. Append `-- --allow-convex-drift` to a local build only when the
 missing commits are known not to matter to the app; the CI build's equivalent is
 the `allow_convex_drift` input. OTA updates have no override
 on purpose; an `--upload-only` source-map retry publishes no JavaScript and skips
@@ -41,6 +41,21 @@ the check. The check needs `gh auth login`; see
 [deploy](deploy.md#production-convex-drift) for how it finds the deployed commit. A
 raw `eas build` skips it, so run `pnpm convex:drift --target HEAD` from the
 repository root before one.
+
+### Store hotfixes that change shared code
+
+Convex imports `packages/core`, so the production drift check covers it even
+when a [hotfix branch](../standards/releases.md#hotfix-branch) leaves `convex/`
+untouched. Even after the same fix ships from `main`, the check can block the
+OTA if a file the hotfix changed differs from the deployed version. The
+workflow runs this check before the runtime fingerprint check. Only the
+fingerprint check accepts `force`.
+
+Compare the files changed by the reported commit with the deployed revision.
+Keep the fix mobile-only if possible. Otherwise, align the shared files with
+production and rerun `pnpm convex:drift --target HEAD` from the repository root.
+Avoid merging all of `main` to clear drift. Native changes can alter the runtime
+fingerprint, so the installed store build would never receive the update.
 
 ## Install variants
 
@@ -338,8 +353,9 @@ both publish through `publish-update.mjs` with `--without-build`, since the
 workflow already did the fingerprint check (`apps/mobile/scripts/channel-runtime.mjs`).
 The production run uploads source maps with the `production` Environment's
 Sentry token; preview updates publish without maps for now. Neither waits for a
-person. A forced production publish (dispatch with `force`, for a fingerprint
-mismatch) and every store build wait for Eric's decision card first.
+person. A hotfix-branch publish (dispatch with `ref`), a forced production
+publish (dispatch with `force`, for a fingerprint mismatch), and every store
+build wait for Eric's decision card first.
 
 "Soaked" means published to `preview` at least 24 hours ago. A commit whose
 preview update was replaced by a fix less than 24 hours ago still ships; the
@@ -353,6 +369,69 @@ Rollback: `pnpm exec eas update:rollback` (from `apps/mobile`) or republish the
 previous group, then fix forward. A local build (`eas build --local`) is not
 recorded on EAS; after installing one, run the matching workflow by hand with
 `force` to seed the channel.
+
+### Hotfix-branch production updates
+
+Cut a `release/<MAJOR>.<MINOR>.<PATCH>` branch from the store build's
+`v<version>` tag only when production needs a JavaScript hotfix while `main`
+has moved on natively, so an update from `main` no longer matches the store
+build's runtime fingerprint. In every other case, ship the fix from `main`.
+This runs outside the daily job, so it waits for Eric's yes on a decision card
+first.
+
+1. Check what is live in EAS for the store runtime on each enabled platform.
+   If only the embedded build is live, start at the store tag. If an OTA is
+   live, use its full commit SHA as the base, even after deleting the previous
+   branch. Confirm the remote `ota-production-<platform>` tag matches that
+   SHA for each live OTA. Stop if the live source is uncertain, the tag
+   disagrees, or the platforms need different bases. A tag for another runtime
+   cannot identify this runtime's live update.
+
+   In a clean checkout, run `git switch -c release/1.0.0 v1.0.0` for version
+   1.0.0. For a live iOS OTA, fetch the moving tag directly and compare
+   `$live` with the full SHA from EAS (set `EAS_SHA` first). Stop on any
+   failure. Skip this block for the embedded build.
+
+   ```sh
+   git fetch --no-tags origin refs/tags/ota-production-ios &&
+     live=$(git rev-parse 'FETCH_HEAD^{commit}') &&
+     test "$live" = "$EAS_SHA" &&
+     git merge-base --is-ancestor v1.0.0 "$live" &&
+     git merge --ff-only "$live"
+   ```
+
+   Commit the JavaScript fix. When starting from a live OTA, require
+   `git merge-base --is-ancestor "$live" HEAD` and review `git diff "$live" HEAD`.
+   Verify both fixes in the resulting tree. A later edit can undo an earlier
+   fix even when ancestry passes. Push the branch to `origin` and obtain
+   approval for this exact head. Recheck the live base before dispatch.
+   If it changed, rebuild on the new base and get fresh approval.
+2. The repository owner starts **Actions → Mobile Update (production) → Run workflow** from **`main`**
+   (the workflow skips other branches), with `ref` set to `release/<version>`
+   (for example `release/1.0.0`)
+   and `sha` set to the exact 40-character commit SHA Eric approved on the
+   decision card. Both inputs are required for hotfixes. A collaborator or a
+   rerun cannot authorize one. Start a fresh run if needed.
+3. The workflow rejects any `ref` that does not match
+   `release/<MAJOR>.<MINOR>.<PATCH>`, any branch that does not exist on
+   `origin` or does not descend from tag `v<version>` on `main`, and any head
+   commit that does not match `sha`. For a valid branch, it skips
+   the 24-hour preview soak and on-`main` checks, keeps the production Convex
+   drift check (`scripts/convex-drift.mjs`) and the runtime fingerprint match
+   (`apps/mobile/scripts/channel-runtime.mjs`, with `force` honoured as usual)
+   using gate and publish scripts from `main`, keeps `EXPO_TOKEN` and
+   `SENTRY_AUTH_TOKEN` out of checkout/`pnpm install` and `SENTRY_AUTH_TOKEN`
+   out of `eas update`, and publishes the branch's head commit to `production`.
+4. After publishing, the workflow moves `ota-production-<platform>` to the
+   hotfix commit before uploading source maps. If the upload fails, the
+   update is live and the tag protects it. Do not republish. If the tag push
+   fails, verify the live SHA in EAS and repair the tag before the next daily run.
+5. Check Sentry for the new release, delete the `release/<version>` branch from
+   `origin`, and land the same fix on `main` so the next store build does not
+   lose it. For a squash or cherry-pick, include `.github/landed-production-hotfix`
+   in that same fix PR with the full published hotfix SHA as its only line.
+   Daily updates skip divergent previews until the soaked commit contains
+   that acknowledgement or descends from the published commit.
 
 ## Versioning
 
@@ -475,4 +554,4 @@ EXPO_NO_DOTENV=1 pnpm exec eas env:exec preview 'APP_VARIANT=preview pnpm exec e
 ```
 
 Check the native runtime against the intended binary using the shared
-[mobile release boundaries](../standards/mobile-baseline.md#build-and-release-boundaries).
+[OTA runtime rules](../standards/mobile-distribution.md#updates).

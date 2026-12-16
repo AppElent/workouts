@@ -173,9 +173,18 @@ it("drops idle subscriptions on account change before revisiting their queries",
 		</ConvexProvider>
 	);
 	const view = await render(tree("first", true));
+	const schedule = jest.spyOn(globalThis, "setTimeout");
+	const cancel = jest.spyOn(globalThis, "clearTimeout");
 	await view.rerender(tree("first", false));
+	const eviction = schedule.mock.calls.findIndex(
+		([, delay]) => delay === 300_000,
+	);
+	expect(eviction).toBeGreaterThanOrEqual(0);
+	const timer = schedule.mock.results[eviction].value;
+	expect(cancel).not.toHaveBeenCalledWith(timer);
 	remote.setOwner("second");
 	await view.rerender(tree("second", false));
+	expect(cancel).toHaveBeenCalledWith(timer);
 	expect(remote.active).toBe(0);
 	await view.rerender(tree("second", true));
 	expect(screen.getByText("second:today")).toBeTruthy();

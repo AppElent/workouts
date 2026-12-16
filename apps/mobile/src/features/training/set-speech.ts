@@ -23,6 +23,29 @@ export type SpokenSet = {
 	note: string;
 };
 
+export function spokenTarget(
+	set: Pick<SpokenSet, "weight" | "unit" | "reps" | "timed">,
+	copy: StrengthCopy["plan"],
+	locale: Locale,
+) {
+	const unit = copy.unitSpoken[set.unit];
+	const amount = plural(
+		locale,
+		set.reps,
+		set.timed ? copy.secondsSpoken : copy.repsSpoken,
+	);
+	const weight =
+		set.weight > 0
+			? fmt(set.timed ? copy.weightAddedSpoken : copy.weightSpoken, {
+					weight: set.weight.toLocaleString(locale, {
+						maximumFractionDigits: 2,
+					}),
+					unit,
+				})
+			: "";
+	return [weight, amount].filter(Boolean).join(", ");
+}
+
 /**
  * One spoken label for a set row: set number, load, reps, set type,
  * estimate and note, each only when the row has it. Never a placeholder
@@ -36,25 +59,16 @@ export function spokenSet(
 	const copy = strength.plan;
 	const decimal = (value: number) =>
 		value.toLocaleString(locale, { maximumFractionDigits: 2 });
-	const unit = copy.unitSpoken[set.unit];
-	const amount = plural(
-		locale,
-		set.reps,
-		set.timed ? copy.secondsSpoken : copy.repsSpoken,
-	);
-	const weight =
-		set.weight > 0
-			? fmt(set.timed ? copy.weightAddedSpoken : copy.weightSpoken, {
-					weight: decimal(set.weight),
-					unit,
-				})
-			: "";
 	const kind = SPOKEN_TYPES.includes(set.setType as SpokenType)
 		? strength[set.setType as SpokenType]
 		: set.rpe == null
 			? ""
 			: fmt(copy.rowRpeSpoken, { value: decimal(set.rpe) });
-	const head = [fmt(copy.rowSet, { number: set.number }), weight, amount, kind]
+	const head = [
+		fmt(copy.rowSet, { number: set.number }),
+		spokenTarget(set, copy, locale),
+		kind,
+	]
 		.filter(Boolean)
 		.join(", ");
 	const estimate =

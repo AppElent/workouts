@@ -64,6 +64,13 @@ it("shows an empty form for a new routine and needs an exercise to save", async 
 	expect(screen.getByRole("button", { name: "Create routine" })).toBeDisabled();
 });
 
+it("centers the native suggestion switch in the routine row", async () => {
+	await open("/routine-editor?id=routine-1");
+	expect(screen.getByTestId("routine-load-suggestions")).toHaveStyle({
+		alignSelf: "center",
+	});
+});
+
 it("shows an existing routine in full, saves it and closes the editor", async () => {
 	const app = await open("/routine-editor?id=routine-1");
 	expect(screen.getByText(exercise.name)).toBeTruthy();

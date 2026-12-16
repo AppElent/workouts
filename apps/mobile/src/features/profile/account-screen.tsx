@@ -30,13 +30,14 @@ import { exportAccountData } from "./account-export";
 import { revokeAppleSignIn } from "./apple-revocation";
 import { hasRecentSignIn } from "./recent-sign-in";
 
+type DeletionMode = "deleteData" | "deleteAccount";
 const ACCOUNT_TASKS = ["name", "photo", "export"] as const;
 type AccountTask = (typeof ACCOUNT_TASKS)[number];
 
 export function AccountScreen() {
 	const { user } = useUser();
 	const clerk = useClerk();
-	const { signOut } = useAuth();
+	const { signOut, sessionId } = useAuth();
 	const { t, locale } = useI18n();
 	const c = t.account;
 	const colors = useTokens();
@@ -53,8 +54,9 @@ export function AccountScreen() {
 	const busy =
 		ACCOUNT_TASKS.find((task) => screenWrite.isPending(task)) ?? null;
 	const deletionPending = useRef(false);
-	// Delete account stopped for an old sign-in; offer to sign in again.
-	const [signInNeeded, setSignInNeeded] = useState(false);
+
+	const [checking, setChecking] = useState<DeletionMode | null>(null);
+	const [signInNeeded, setSignInNeeded] = useState<DeletionMode | null>(null);
 	const [signingOut, setSigningOut] = useState(false);
 
 	if (!user) return null;
@@ -128,56 +130,65 @@ export function AccountScreen() {
 			c.photoError,
 		);
 
-	async function requestDeletion(mode: "deleteData" | "deleteAccount") {
-		if (deletionPending.current) return;
+	async function requestDeletion(mode: DeletionMode) {
+		if (deletionPending.current || !user) return;
+		const subject = user.id;
+		const isCurrent = () =>
+			clerk.user?.id === subject && clerk.session?.id === sessionId;
 		deletionPending.current = true;
 		try {
 			const confirmed = await confirm({
-				title: mode === "deleteData" ? c.deleteData : c.deleteAccount,
+				title: c[mode],
 				message:
 					mode === "deleteData" ? c.deleteDataConfirm : c.deleteAccountConfirm,
-				confirmLabel: mode === "deleteData" ? c.deleteData : c.deleteAccount,
+				confirmLabel: c[mode],
 				cancelLabel: c.cancel,
 				destructive: true,
 			});
-			if (!confirmed || !user) return;
+			if (!confirmed) return;
+			setChecking(mode);
+			setSignInNeeded(null);
+			async function recentSignIn() {
+				try {
+					if (sessionId && isCurrent()) {
+						const recent = await hasRecentSignIn(clerk);
+						if (isCurrent()) {
+							if (!recent) setSignInNeeded(mode);
+							return recent;
+						}
+					}
+				} catch (error) {
+					reportError(error, "account.checkRecentSignIn");
+				}
+				toast.error(c.deletion.signInCheckError);
+				return false;
+			}
+			if (!(await recentSignIn()) || !sessionId) return;
+			const account = { subject, sessionId, isCurrent };
 			if (mode === "deleteData") {
-				deleteAccountData(mode);
+				deleteAccountData({ ...account, mode });
 				return;
 			}
-			setSignInNeeded(false);
-			// Before anything is deleted, so an old sign-in never leaves the
-			// data gone and the account still there.
-			if (!(await recentSignIn())) return;
 			const apple = await revokeAppleSignIn(user, convex);
 			if (apple === "cancelled") return;
-			// The Apple sheet can outlast the window; check again. A failed
-			// revoke after the sheet is notRevoked too, so only notLinked skips.
+			// The Apple sheet can outlast the window.
 			if (apple !== "notLinked" && !(await recentSignIn())) return;
-			deleteAccountData(mode, apple);
+			deleteAccountData({ ...account, mode, apple });
 		} finally {
+			setChecking(null);
 			deletionPending.current = false;
 		}
 	}
 
-	/** Whether Clerk will delete the account; says why not when it won't. */
-	async function recentSignIn() {
-		try {
-			if (await hasRecentSignIn(clerk)) return true;
-			setSignInNeeded(true);
-		} catch (error) {
-			reportError(error, "account.checkRecentSignIn");
-			toast.error(c.deletion.signInCheckError);
-		}
-		return false;
-	}
-
 	/** Signs out; the sign-in screen says to come back and delete again. */
 	async function signInAgain() {
+		if (!sessionId || clerk.session?.id !== sessionId) return;
 		setSigningOut(true);
-		leaveSignedOutNotice("signInToDelete");
+		leaveSignedOutNotice(
+			signInNeeded === "deleteData" ? "signInToDeleteData" : "signInToDelete",
+		);
 		try {
-			await signOut();
+			await signOut({ sessionId });
 		} catch {
 			leaveSignedOutNotice(null);
 			setSigningOut(false);
@@ -185,7 +196,28 @@ export function AccountScreen() {
 		}
 	}
 
-	const deletionDisabled = !online || blocker !== null || busy !== null;
+	const recovery = (
+		<>
+			<View style={styles.row}>
+				<AppText accessibilityRole="alert">
+					{signInNeeded === "deleteData"
+						? c.deletion.dataSignInFirst
+						: c.deletion.signInFirst}
+				</AppText>
+			</View>
+			<TextAction
+				label={c.deletion.signInAgain}
+				disabled={signingOut}
+				onPress={() => void signInAgain()}
+			/>
+		</>
+	);
+	const deletionDisabled =
+		checking !== null ||
+		signingOut ||
+		!online ||
+		blocker !== null ||
+		busy !== null;
 	return (
 		<FormScreen>
 			<FormSection>
@@ -305,6 +337,10 @@ export function AccountScreen() {
 					disabled={deletionDisabled}
 					onPress={() => void requestDeletion("deleteData")}
 				/>
+				{checking === "deleteData" ? (
+					<ActivityIndicator accessibilityLabel={c.deleteData} />
+				) : null}
+				{signInNeeded === "deleteData" ? recovery : null}
 			</FormSection>
 
 			<FormSection
@@ -317,23 +353,13 @@ export function AccountScreen() {
 				<TextAction
 					label={c.deleteAccount}
 					tone="destructive"
-					disabled={deletionDisabled || !user.deleteSelfEnabled || signingOut}
+					disabled={deletionDisabled || !user.deleteSelfEnabled}
 					onPress={() => void requestDeletion("deleteAccount")}
 				/>
-				{signInNeeded ? (
-					<>
-						<View style={styles.row}>
-							<AppText accessibilityRole="alert">
-								{c.deletion.signInFirst}
-							</AppText>
-						</View>
-						<TextAction
-							label={c.deletion.signInAgain}
-							disabled={signingOut}
-							onPress={() => void signInAgain()}
-						/>
-					</>
+				{checking === "deleteAccount" ? (
+					<ActivityIndicator accessibilityLabel={c.deleteAccount} />
 				) : null}
+				{signInNeeded === "deleteAccount" ? recovery : null}
 			</FormSection>
 		</FormScreen>
 	);

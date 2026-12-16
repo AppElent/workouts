@@ -13,6 +13,7 @@ export type SignedOutNotice =
 	| "dataDeleted"
 	| { kind: "accountDeleted"; apple: AppleRevocation }
 	// Deleting the account needed a fresh sign-in; nothing was deleted.
+	| "signInToDeleteData"
 	| "signInToDelete";
 
 /**

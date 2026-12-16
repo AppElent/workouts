@@ -30,6 +30,7 @@ import {
 import { renderApp } from "../../test-support/render-app";
 import { ActiveSessionBar } from "./components/active-session-bar";
 import { workspaceKey, workspaceStore } from "./data/session-workspace";
+import * as sessionPlan from "./session-plan";
 import {
 	addToGroup,
 	allRows,
@@ -1540,7 +1541,7 @@ describe("a set's note (APP-690)", () => {
 });
 
 describe("next-load suggestions (APP-1223)", () => {
-	const lastTime = (reps: number[], weights = [60, 60]) => ({
+	const lastTime = (reps: number[], weights = [60, 60], target = 8) => ({
 		enabled: true,
 		sessions: [
 			{
@@ -1551,7 +1552,7 @@ describe("next-load suggestions (APP-1223)", () => {
 					rpe: null,
 					setType: "working",
 				})),
-				targetReps: [8, 8],
+				targetReps: reps.map(() => target),
 			},
 		],
 	});
@@ -1585,9 +1586,12 @@ describe("next-load suggestions (APP-1223)", () => {
 		expect(now).toHaveTextContent(
 			"This set · 62.5 × 8 (+2.5) Apply all suggestions for open sets of this exercise",
 		);
-		expect(
-			screen.getAllByRole("button", { name: "Accept suggestion +2.5" }),
-		).toHaveLength(2);
+		for (const name of [
+			"Accept suggestion: 62.5 kilograms, 8 reps",
+			"Accept suggestion: 72.5 kilograms, 8 reps",
+		]) {
+			expect(screen.getByRole("button", { name })).toBeEnabled();
+		}
 		await fireEvent.press(now);
 		expect(
 			await screen.findByLabelText("Log Barbell Back Squat 62.5 × 8"),
@@ -1601,7 +1605,9 @@ describe("next-load suggestions (APP-1223)", () => {
 		]);
 		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
 		expect(
-			screen.queryAllByRole("button", { name: "Accept suggestion +2.5" }),
+			screen.queryAllByRole("button", {
+				name: /^Accept suggestion:/,
+			}),
 		).toHaveLength(0);
 		await fireEvent.press(
 			(await screen.findAllByLabelText("Log Barbell Back Squat 62.5 × 8"))[0],
@@ -1651,7 +1657,9 @@ describe("next-load suggestions (APP-1223)", () => {
 	it("accepts one row from its own pill", async () => {
 		suggestionHistory = lastTime([8, 8]);
 		await mount();
-		await screen.findAllByRole("button", { name: "Accept suggestion +2.5" });
+		await screen.findAllByRole("button", {
+			name: "Accept suggestion: 62.5 kilograms, 8 reps",
+		});
 		const [first] = rows();
 		expectSeparateTargets(first.id);
 		await fireEvent.press(screen.getByTestId(`session-suggest-${first.id}`));
@@ -1705,6 +1713,10 @@ describe("next-load suggestions (APP-1223)", () => {
 		const [first] = squats() as [PlanSet];
 		const pill = await screen.findByTestId(`session-suggest-${first.id}`);
 		expect(pill).toHaveTextContent("+2.5");
+		expect(pill).toHaveAccessibleName(
+			"Accept suggestion: 62.5 kilograms, 8 reps",
+		);
+		expect(pill).toBeEnabled();
 		expectSeparateTargets(first.id);
 		await fireEvent.press(pill);
 		expect(add).not.toHaveBeenCalled();
@@ -1713,11 +1725,143 @@ describe("next-load suggestions (APP-1223)", () => {
 		expect(screen.queryByTestId(`session-suggest-${first.id}`)).toBeNull();
 	});
 
+	it.each([
+		[
+			"en",
+			"barbell-back-squat",
+			61.5,
+			8,
+			"+1",
+			"Accept suggestion: 62.5 kilograms, 8 reps",
+		],
+		[
+			"nl",
+			"barbell-back-squat",
+			61.5,
+			8,
+			"+1",
+			"Voorstel overnemen: 62,5 kilo, 8 herhalingen",
+		],
+		["en", "chin-up", 0, 8, "+1", "Accept suggestion: 9 reps"],
+		["nl", "chin-up", 0, 8, "+1", "Voorstel overnemen: 9 herhalingen"],
+		["en", "plank", 0, 30, "+5 s", "Accept suggestion: 35 seconds"],
+		["nl", "plank", 0, 30, "+5 s", "Voorstel overnemen: 35 seconden"],
+		[
+			"en",
+			"barbell-back-squat",
+			60,
+			7,
+			"+2.5 +1",
+			"Accept suggestion: 62.5 kilograms, 8 reps",
+		],
+	] as const)(
+		"speaks the %s target for %s at %s × %s",
+		async (locale, exercise, weight, reps, change, name) => {
+			writeLocal(PREFERENCE_KEYS.locale, locale);
+			try {
+				const previousReps = exercise === "plank" ? 30 : 8;
+				suggestionHistory = lastTime(
+					[previousReps],
+					[weight ? 60 : 0],
+					previousReps,
+				);
+				currentSession = {
+					...currentSession,
+					exercises: [
+						{
+							exerciseId: `shipped:exercise:${exercise}`,
+							plannedSets: [
+								{ weight, reps, unit: "kg", percentOfOneRepMax: null },
+							],
+						},
+					],
+				};
+				await mount();
+				const pill = await screen.findByRole("button", { name });
+				expect(pill).toHaveTextContent(change);
+			} finally {
+				writeLocal(PREFERENCE_KEYS.locale, "en");
+			}
+		},
+	);
+
+	it.each([
+		["en", "Accept suggestion: 137.8 pounds, 8 reps"],
+		["nl", "Voorstel overnemen: 137,8 pond, 8 herhalingen"],
+	] as const)(
+		"reads the converted target in pounds in %s",
+		async (locale, name) => {
+			// Switching units normally makes a planned row ineligible. Isolate the
+			// button's presentation while keeping the real conversion and acceptance.
+			writeLocal(PREFERENCE_KEYS.locale, locale);
+			const offer = jest
+				.spyOn(sessionPlan, "suggestionFor")
+				.mockImplementation((_plan, row) =>
+					row.unit === "lbs" && row.kg === 60
+						? { kg: 62.5, reps: 8, load: 5.5, count: 0 }
+						: null,
+				);
+			try {
+				await mount();
+				const plan = workspaceStore.plan(planKey()) as SessionPlan;
+				const [row] = allRows(plan) as [PlanSet];
+				await act(async () =>
+					workspaceStore.setPlan(
+						planKey(),
+						updateRow(plan, row.id, { ...row, unit: "lbs" }),
+					),
+				);
+				await fireEvent.press(await screen.findByRole("button", { name }));
+				expect(
+					findRow(workspaceStore.plan(planKey()) as SessionPlan, row.id),
+				).toMatchObject({ unit: "lbs", kg: 62.5, reps: 8 });
+			} finally {
+				offer.mockRestore();
+				writeLocal(PREFERENCE_KEYS.locale, "en");
+			}
+		},
+	);
+
+	it("keeps the suggestion readable but disabled offline", async () => {
+		suggestionHistory = lastTime([8, 8]);
+		online = false;
+		await mount();
+		const pills = await screen.findAllByRole("button", {
+			name: "Accept suggestion: 62.5 kilograms, 8 reps",
+			disabled: true,
+		});
+		await fireEvent.press(pills[0]);
+		expect(
+			screen.getAllByLabelText("Log Barbell Back Squat 60 × 8"),
+		).toHaveLength(2);
+	});
+
 	it("holds after a miss, so nothing changes", async () => {
 		suggestionHistory = lastTime([8, 6]);
 		await mount();
 		await screen.findAllByLabelText("Log Barbell Back Squat 60 × 8");
 		expect(screen.queryByTestId("session-now-suggestion")).toBeNull();
+	});
+
+	it("keeps accepted targets when another device switches suggestions off mid-session", async () => {
+		suggestionHistory = lastTime([8, 8]);
+		await mount();
+		await screen.findByTestId("session-now-suggestion");
+		const [first, second] = rows();
+		await fireEvent.press(screen.getByTestId(`session-suggest-${first.id}`));
+		const remaining = `session-suggest-${second.id}`;
+		expect(screen.getByTestId(remaining)).toBeTruthy();
+
+		// Render the new query result without remounting the session.
+		suggestionHistory = { enabled: false, sessions: [] };
+		await act(async () =>
+			workspaceStore.update(planKey(), (plan) => ({ ...plan })),
+		);
+		expect(screen.queryByTestId(remaining)).toBeNull();
+		expect(
+			screen.getByLabelText("Log Barbell Back Squat 62.5 × 8"),
+		).toBeTruthy();
+		expect(screen.getByLabelText("Log Barbell Back Squat 60 × 8")).toBeTruthy();
 	});
 
 	it("shows nothing when the routine switched suggestions off", async () => {

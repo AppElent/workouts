@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Profile, settings, account actions, or sign-out.
-version: 2.3.1
+version: 2.4.0
 status: current
 ---
 
@@ -51,10 +51,17 @@ tap. Study: [profile](../../designs/app/profile_final.html).
   - *Shared login.* Gather, Foundry, Fairway and Arcade Club share one
     AppElent (Clerk) login, so deletion offers two choices, Foundry data only
     first ([APP-392](https://linear.app/appelent/issue/APP-392)).
-  - *Delete Foundry data only.* After one destructive confirmation, deletes all
+  - *Both deletion choices.* Web and mobile remember the user and session
+    that opened the confirmation. After confirmation they reload the live
+    Clerk session and require the five-minute check below before the first
+    batch. A missing or changed session, failed reload, cancellation or failed
+    check leaves the data and local stores intact. Web offers Clerk verification
+    for an old sign-in. Mobile offers **Sign in again** and directs the person
+    back to the same deletion choice. Each batch checks the confirmed identity.
+  - *Delete Foundry data only.* Deletes all
     personal training and nutrition records, goal preferences, and uploaded Food
     photos in resumable server batches, clears this device's account state, and
-    signs out this device. The AppElent login stays: no Clerk deletion and no
+    signs out only the confirming session. The AppElent login stays: no Clerk deletion and no
     Apple revocation. On iOS the sign-in screen then confirms the deletion and
     says the login still works in the other apps; a signed-in toast would
     unmount with the session. Foundry keeps no profile row, so signing in again starts with an
@@ -119,7 +126,7 @@ tap. Study: [profile](../../designs/app/profile_final.html).
     queries, so neither deletion needs a local reset. Delete Foundry data only
     leaves the signed-in pages, signs out the confirming session, and confirms
     on the signed-out start; Delete my whole AppElent account ends on the
-    signed-out start with a full page load. Before Delete account deletes
+    signed-out start with a full page load. Before either choice deletes
     anything, Clerk asks the person to confirm their sign-in when it is older
     than half of Clerk's reverification window (5 of 10 minutes), so a stale
     session does not delete the data and keep the account, and the window

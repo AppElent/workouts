@@ -27,14 +27,17 @@ import { useToast } from "../../ui/toast";
 import { writeFailureMessage } from "../../ui/use-screen-write";
 import { isRecentSignInRefusal } from "../profile/recent-sign-in";
 
-type Request = {
-	mode: "load" | "clear" | "deleteData" | "deleteAccount";
+type Deletion = {
+	mode: "deleteData" | "deleteAccount";
 	subject: string;
-	/** Delete account only: how Sign in with Apple ended, for the notice. */
+	sessionId: string;
+	isCurrent: () => boolean;
 	apple?: AppleRevocation;
 };
+type ResetMode = "load" | "clear";
+type Request = Deletion | { mode: ResetMode; subject: string };
 const AccountDataContext = createContext<
-	((mode: Request["mode"], apple?: AppleRevocation) => void) | null
+	((action: ResetMode | Deletion) => void) | null
 >(null);
 
 /** Unmount data providers while resetting, then reopen them without stale memory. */
@@ -55,21 +58,27 @@ export function AccountDataMaintenanceProvider({
 	const deleting =
 		request?.mode === "deleteData" || request?.mode === "deleteAccount";
 	const c = deleting ? t.account.deletion : t.testData;
-	const [cleanupFailed, setCleanupFailed] = useState(false);
+	const [failedCleanup, setFailedCleanup] = useState<Request | null>(null);
 	const running = useRef(false);
 	const processed = useRef<Request | null>(null);
 	const owner = useRef(userId);
 	owner.current = userId;
 	const finishCleanup = useCallback(
 		async (subject: string) => {
+			if (request && "isCurrent" in request && !request.isCurrent()) {
+				setFailedCleanup(null);
+				toast.error(t.account.deletion.error);
+				setRequest(null);
+				return;
+			}
 			try {
 				clearAccountStores(subject);
 			} catch {
 				// clearAccountStores reported what failed; the screen offers a retry.
-				setCleanupFailed(true);
+				setFailedCleanup(request);
 				return;
 			}
-			setCleanupFailed(false);
+			setFailedCleanup(null);
 			if (request?.mode === "deleteData") {
 				// Delete Foundry data only: the shared AppElent login stays, so no
 				// `user.delete()` and no Apple revocation; this device signs out.
@@ -77,7 +86,7 @@ export function AccountDataMaintenanceProvider({
 				// screen shows the confirmation instead.
 				leaveSignedOutNotice("dataDeleted");
 				try {
-					await signOut();
+					await signOut({ sessionId: request.sessionId });
 				} catch {
 					leaveSignedOutNotice(null);
 					toast.error(t.account.deletion.signOutError);
@@ -96,7 +105,7 @@ export function AccountDataMaintenanceProvider({
 				});
 				try {
 					// No user: nothing was deleted, so no confirmation either.
-					if (!user) throw new Error("No Clerk user to delete");
+					if (user?.id !== subject) throw new Error("No Clerk user to delete");
 					await user.delete();
 				} catch (error) {
 					leaveSignedOutNotice(null);
@@ -116,29 +125,27 @@ export function AccountDataMaintenanceProvider({
 			setRequest(null);
 			toast.success(t.testData.success);
 		},
-		[
-			toast,
-			request?.mode,
-			request?.apple,
-			user,
-			signOut,
-			t.account.deletion,
-			t.testData,
-		],
+		[toast, request, user, signOut, t.account.deletion, t.testData],
 	);
 	useEffect(() => {
 		if (!request || processed.current === request) return;
 		processed.current = request;
 		running.current = true;
 		// This effect runs after the old data providers' unmount cleanup.
-		const { mode, subject } = request;
-		const remote =
-			mode === "load" || mode === "clear"
-				? reset({ mode, today: todayIsoDate(), expectedSubject: subject })
-				: (async () => {
-						// Each batch commits; a retry after an error resumes deleting.
-						while (!(await deleteData({ expectedSubject: subject })).done);
-					})();
+		const { subject } = request;
+		const remote = !("isCurrent" in request)
+			? reset({
+					mode: request.mode,
+					today: todayIsoDate(),
+					expectedSubject: subject,
+				})
+			: (async () => {
+					// Each batch commits; a retry after an error resumes deleting.
+					do {
+						if (!request.isCurrent())
+							throw new Error("Deletion session changed");
+					} while (!(await deleteData({ expectedSubject: subject })).done);
+				})();
 		void remote
 			.then(() => finishCleanup(subject))
 			.catch((error) => {
@@ -156,7 +163,7 @@ export function AccountDataMaintenanceProvider({
 		return (
 			<FormScreen>
 				<AppText variant="heading">{c.title}</AppText>
-				{cleanupFailed ? (
+				{failedCleanup === request ? (
 					<>
 						<AppText accessibilityRole="alert">{c.cleanupError}</AppText>
 						<PrimaryButton
@@ -174,16 +181,24 @@ export function AccountDataMaintenanceProvider({
 		);
 	return (
 		<AccountDataContext
-			value={(mode, apple) => {
+			value={(action) => {
 				if (!online || !owner.current || running.current) {
 					toast.error(
-						mode === "load" || mode === "clear"
+						typeof action === "string"
 							? t.testData.offline
 							: t.account.deletion.offline,
 					);
 					return;
 				}
-				setRequest({ mode, subject: owner.current, apple });
+				if (typeof action === "string") {
+					setRequest({ mode: action, subject: owner.current });
+					return;
+				}
+				if (action.subject !== owner.current || !action.isCurrent()) {
+					toast.error(t.account.deletion.signInCheckError);
+					return;
+				}
+				setRequest(action);
 			}}
 		>
 			<AppQueryCacheProvider scope={sessionId ?? userId ?? "signed-out"}>
@@ -196,7 +211,7 @@ export function AccountDataMaintenanceProvider({
 export function useTestDataReset() {
 	const reset = use(AccountDataContext);
 	if (!reset) throw new Error("AccountDataMaintenanceProvider is missing");
-	return reset;
+	return (mode: ResetMode) => reset(mode);
 }
 
 /**
@@ -207,6 +222,5 @@ export function useTestDataReset() {
 export function useAccountDeletion() {
 	const maintain = use(AccountDataContext);
 	if (!maintain) throw new Error("AccountDataMaintenanceProvider is missing");
-	return (mode: "deleteData" | "deleteAccount", apple?: AppleRevocation) =>
-		maintain(mode, apple);
+	return (request: Deletion) => maintain(request);
 }

@@ -44,6 +44,8 @@ export const account = {
 		offline: "Maak verbinding om je gegevens te verwijderen.",
 		accountError:
 			"Je gegevens zijn verwijderd, maar het account kon niet worden verwijderd. Probeer Mijn hele AppElent-account verwijderen opnieuw.",
+		dataSignInCheckError:
+			"Je login kon niet worden bevestigd. Er is niets verwijderd. Probeer Alleen Foundry-gegevens verwijderen opnieuw.",
 		signInCheckError:
 			"Je inlog kon niet worden bevestigd. Er is niets verwijderd. Probeer Mijn hele AppElent-account verwijderen opnieuw.",
 		signInCheckAfterApple:
