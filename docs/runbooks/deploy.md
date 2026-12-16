@@ -109,9 +109,8 @@ accepts means dev is behind; to compare a function's arguments, run
   Sentry's latest `foundry` release matches its `release`.
 - A manual run from a branch other than `main` fails at `Guard ref`.
 - The next Convex drift run is green.
-- A backend merge's **Convex dev** run is green, and
-  `CONVEX_DEPLOY_KEY= CONVEX_DEPLOYMENT_TOKEN= CONVEX_DEPLOYMENT=dev:colorless-sturgeon-704 pnpm exec convex function-spec`
-  lists a function that merge added. A dispatch from another branch fails at
+- A backend merge's **Convex dev** run is green, and its summary ("Functions on
+  dev") lists a function that merge added. A dispatch from another branch fails at
   `Guard ref`; without a `dev:` key in the Environment, at `Check dev key`.
 
 ## Troubleshooting
