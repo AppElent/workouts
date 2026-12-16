@@ -97,13 +97,15 @@ public struct WatchSession: Codable, Equatable, Sendable {
     public let weight: Double
     public let reps: Double
     public let setType: String?
+    public let plannedReps: Double?
 
-    public init(setId: String? = nil, setNumber: Int? = nil, weight: Double, reps: Double, setType: String? = "working") {
+    public init(setId: String? = nil, setNumber: Int? = nil, weight: Double, reps: Double, setType: String? = "working", plannedReps: Double? = nil) {
       self.setId = setId
       self.setNumber = setNumber
       self.weight = weight
       self.reps = reps
       self.setType = setType
+      self.plannedReps = plannedReps
     }
   }
 }

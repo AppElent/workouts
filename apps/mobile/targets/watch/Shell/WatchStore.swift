@@ -374,10 +374,10 @@ final class WatchStore: ObservableObject {
     startOpened = nil
     let change = LocalSet.change(
       sessionId: session.id, exerciseId: next.exerciseId, weight: weight, reps: reps, unit: next.unit,
-      loggedAt: Date())
+      loggedAt: Date(), plannedReps: next.plannedReps)
     let set = LocalSet(
       key: change.key, sessionId: session.id, exerciseId: next.exerciseId, weight: weight, reps: reps,
-      unit: next.unit, waiting: true)
+      unit: next.unit, waiting: true, plannedReps: next.plannedReps)
     local.append(set)
     rest = Rest(startedAt: Date(), seconds: pairing?.defaultRestSeconds ?? 90)
     refused = nil
@@ -385,7 +385,7 @@ final class WatchStore: ObservableObject {
     // An exercise without a plan (added on the watch) stays chosen.
     if let chosen = chosenExercise, let exercise = session.exercises.first(where: { $0.exerciseId == chosen }),
       !exercise.planned.isEmpty,
-      Training.done(exercise, local: local).count >= exercise.planned.count
+      Training.remaining(exercise, local: local).isEmpty
     {
       chosenExercise = nil
     }

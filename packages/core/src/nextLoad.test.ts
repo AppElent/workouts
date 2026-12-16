@@ -18,6 +18,23 @@ const session = (
 const barbell = { timed: false, bodyweight: false, stepKg: 2.5 };
 
 describe("suggestNextLoad", () => {
+	it.each([
+		[5, "hold"],
+		[8, "increase"],
+	] as const)(
+		"checks the second set of a 5/8 plan at %i reps",
+		(actual, kind) => {
+			const last = session(
+				[
+					set(60, 5, { rpe: 8 }),
+					set(40, 3, { setType: "drop" }),
+					set(60, actual, { rpe: 8 }),
+				],
+				[5, 8],
+			);
+			expect(suggestNextLoad({ ...barbell, last })?.kind).toBe(kind);
+		},
+	);
 	it("returns null without a previous working set", () => {
 		expect(suggestNextLoad({ ...barbell, last: null })).toBeNull();
 		expect(

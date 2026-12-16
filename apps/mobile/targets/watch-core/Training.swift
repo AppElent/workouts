@@ -9,11 +9,12 @@ public struct LocalSet: Codable, Equatable, Sendable {
   public let exerciseId: String
   public let weight: Double
   public let reps: Double
+  public let plannedReps: Double?
   public let unit: WeightUnit
   /// Still in the outbox: shown as "Wacht op verbinding".
   public var waiting: Bool
 
-  public init(key: String, sessionId: String, exerciseId: String, weight: Double, reps: Double, unit: WeightUnit, waiting: Bool) {
+  public init(key: String, sessionId: String, exerciseId: String, weight: Double, reps: Double, unit: WeightUnit, waiting: Bool, plannedReps: Double? = nil) {
     self.key = key
     self.sessionId = sessionId
     self.exerciseId = exerciseId
@@ -21,23 +22,24 @@ public struct LocalSet: Codable, Equatable, Sendable {
     self.reps = reps
     self.unit = unit
     self.waiting = waiting
+    self.plannedReps = plannedReps
   }
 
   /// The `set.log` change for this set (`docs/contracts/watch-api.md`).
   public static func change(
     key: String = UUID().uuidString.lowercased(), sessionId: String, exerciseId: String, weight: Double, reps: Double,
-    unit: WeightUnit, loggedAt: Date
+    unit: WeightUnit, loggedAt: Date, plannedReps: Double? = nil
   ) -> Change {
-    Change(
-      key: key, kind: "set.log",
-      fields: [
-        "sessionId": .string(sessionId),
-        "exerciseId": .string(exerciseId),
-        "weight": .number(weight),
-        "reps": .number(reps),
-        "unit": .string(unit.rawValue),
-        "loggedAt": .number((loggedAt.timeIntervalSince1970 * 1000).rounded()),
-      ])
+    var fields: [String: JSONValue] = [
+      "sessionId": .string(sessionId),
+      "exerciseId": .string(exerciseId),
+      "weight": .number(weight),
+      "reps": .number(reps),
+      "unit": .string(unit.rawValue),
+      "loggedAt": .number((loggedAt.timeIntervalSince1970 * 1000).rounded()),
+    ]
+    if let plannedReps, plannedReps > 0 { fields["plannedReps"] = .number(plannedReps) }
+    return Change(key: key, kind: "set.log", fields: fields)
   }
 
   /// Reads a queued `set.log` back, or nil for any other change.
@@ -49,9 +51,11 @@ public struct LocalSet: Codable, Equatable, Sendable {
       case .number(let reps)? = change.fields["reps"],
       let unit = change.fields["unit"]?.string.flatMap(WeightUnit.init(wire:))
     else { return nil }
+    let plannedReps: Double?
+    if case .number(let target)? = change.fields["plannedReps"] { plannedReps = target } else { plannedReps = nil }
     return LocalSet(
       key: change.key, sessionId: sessionId, exerciseId: exerciseId, weight: weight, reps: reps, unit: unit,
-      waiting: true)
+      waiting: true, plannedReps: plannedReps)
   }
 }
 
@@ -72,6 +76,7 @@ public struct NextSet: Equatable, Sendable {
   public let setCount: Int
   public let weight: Double?
   public let reps: Double?
+  public let plannedReps: Double?
   public let unit: WeightUnit
   public let step: Double
   public let bodyweight: Bool
@@ -88,6 +93,25 @@ public enum Training {
     return (exercise.logged.count + mine.count, mine.filter(\.waiting).count)
   }
 
+  /// Mirror remainingPlan in core. A free drop or failure never consumes a working slot.
+  public static func remaining(_ exercise: WatchSession.Exercise, local: [LocalSet]) -> [WatchSession.Load] {
+    var open = exercise.planned
+    let working = exercise.logged.filter { $0.setType == nil || $0.setType == "working" }
+    let mine = local.filter { $0.exerciseId == exercise.exerciseId }
+    let logged = exercise.logged.filter { $0.setType != "warmup" }
+    let targets = (logged.compactMap(\.plannedReps) + mine.compactMap(\.plannedReps)).filter { $0 > 0 }
+    if targets.isEmpty { return Array(open.dropFirst(working.count + mine.count)) }
+    var unmatched = 0
+    for target in targets {
+      if let index = open.firstIndex(where: { $0.reps == target }) {
+        open.remove(at: index)
+      } else {
+        unmatched += 1
+      }
+    }
+    return Array(open.dropFirst(unmatched))
+  }
+
   /// The set to do next: on the chosen exercise if there is one, otherwise
   /// the first open planned set across the exercises in order. Nil when every
   /// planned set is done and nothing is chosen.
@@ -96,7 +120,7 @@ public enum Training {
     if let chosen, let exercise = session.exercises.first(where: { $0.exerciseId == chosen }) {
       return next(in: exercise, local: mine)
     }
-    for exercise in session.exercises where done(exercise, local: mine).count < exercise.planned.count {
+    for exercise in session.exercises where !remaining(exercise, local: mine).isEmpty {
       return next(in: exercise, local: mine)
     }
     return nil
@@ -105,8 +129,9 @@ public enum Training {
   static func next(in exercise: WatchSession.Exercise, local: [LocalSet]) -> NextSet {
     let mine = local.filter { $0.exerciseId == exercise.exerciseId }
     let doneCount = exercise.logged.count + mine.count
-    let load = suggestion(exercise, mine: mine, index: doneCount)
-    let setCount = max(exercise.planned.count, doneCount + 1)
+    let open = remaining(exercise, local: mine)
+    let load = open.first ?? suggestion(exercise, mine: mine, index: doneCount)
+    let setCount = doneCount + max(open.count, 1)
     var dots: [NextSet.Dot] = []
     for index in 0..<setCount {
       if index < exercise.logged.count {
@@ -119,15 +144,14 @@ public enum Training {
     }
     return NextSet(
       exerciseId: exercise.exerciseId, exercise: exercise.name, setIndex: doneCount + 1, setCount: setCount,
-      weight: load?.weight, reps: load?.reps, unit: exercise.unit, step: exercise.step,
+      weight: load?.weight, reps: load?.reps, plannedReps: open.first?.reps, unit: exercise.unit, step: exercise.step,
       bodyweight: exercise.bodyweight, dots: dots,
       lastTime: exercise.planned.isEmpty && !exercise.lastTime.isEmpty ? exercise.lastTime : nil)
   }
 
-  /// What the fields start at: the planned set, else the last set done now,
+  /// With no open plan, use the last set done now,
   /// else the same set last time.
   static func suggestion(_ exercise: WatchSession.Exercise, mine: [LocalSet], index: Int) -> WatchSession.Load? {
-    if index < exercise.planned.count { return exercise.planned[index] }
     if let last = mine.last { return .init(weight: last.weight, reps: last.reps) }
     if let last = exercise.logged.last { return .init(weight: last.weight, reps: last.reps) }
     if !exercise.lastTime.isEmpty { return exercise.lastTime[min(index, exercise.lastTime.count - 1)] }
@@ -157,7 +181,7 @@ public enum Training {
     return session.exercises.map { exercise in
       let count = done(exercise, local: mine).count
       let state: Row.State =
-        exercise.exerciseId == current ? .current : (exercise.planned.count > 0 && count >= exercise.planned.count) ? .done : .open
+        exercise.exerciseId == current ? .current : (exercise.planned.count > 0 && remaining(exercise, local: mine).isEmpty) ? .done : .open
       let ownLast = mine.last { $0.exerciseId == exercise.exerciseId }
       let load =
         ownLast.map { WatchSession.Load(weight: $0.weight, reps: $0.reps) }
@@ -190,7 +214,7 @@ public enum Training {
       sets += exercise.logged.count + own.count
       for set in exercise.logged { volume += kg(set.weight, exercise.unit) * set.reps }
       for set in own { volume += kg(set.weight, set.unit) * set.reps }
-      open += max(0, exercise.planned.count - exercise.logged.count - own.count)
+      open += remaining(exercise, local: own).count
     }
     return Summary(sets: sets, volumeKg: volume, openPlanned: open, waiting: mine.filter(\.waiting).count)
   }
