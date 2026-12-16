@@ -176,6 +176,22 @@ describe("Convex drift against git history", () => {
 		commit("convex/foods.ts", "v1", "revert");
 		expect(drift(deployed)).toEqual([]);
 	});
+
+	it("allows a JS-only hotfix branch behind deployed main, and flags an undeployed Convex hotfix", () => {
+		const v1 = git("rev-parse", "HEAD");
+		const deployed = commit("convex/foods.ts", "v2", "newer deployed change");
+
+		git("checkout", "-qb", "release/1.0.0", v1);
+		const jsHotfix = commit("apps/mobile/src/fix.ts", "js", "mobile hotfix");
+		expect(drift(deployed, jsHotfix)).toEqual([]);
+
+		const coreHotfix = commit(
+			"packages/core/src/fix.ts",
+			"core",
+			"undeployed core hotfix",
+		);
+		expect(drift(deployed, coreHotfix)).toEqual(["undeployed core hotfix"]);
+	});
 });
 
 describe("release guard", () => {
