@@ -298,7 +298,7 @@ still increment remotely, so the duplicate-upload rule above applies.
 > `ANDROID_ENABLED` is `true`, Mobile Build ignores `build:android`, and both
 > Mobile Update workflows publish iOS only. Re-enable with
 > `gh variable set ANDROID_ENABLED --body true` (developer-home
-> `standards/releases.md`, "Android pause").
+> `toolkit/standards/releases.md`, "Android pause").
 
 `.github/workflows/mobile-build.yml` runs `eas build --local` on GitHub-hosted
 runners (`macos-26` for iOS, Ubuntu for Android). This spends no EAS Build
@@ -339,7 +339,7 @@ builds, and Sentry source-map upload is disabled in CI.
 
 ## Automatic OTA updates
 
-The release standard (developer-home `standards/releases.md`) ships the app's
+The release standard (developer-home `toolkit/standards/releases.md`) ships the app's
 JavaScript without anyone running a command:
 
 | Channel | When | Workflow | Gates |

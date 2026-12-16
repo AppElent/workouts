@@ -1,5 +1,5 @@
 {
-  "$comment": "Labels the store-screenshots flow taps or waits for, per language (developer-home scripts/store-screenshots.mjs passes them with maestro -e). Tab names: apps/mobile/src/i18n/messages/tabs.ts; others from diary.ts, nutrition-meals.ts, week-review.ts and workout-summary.ts. Exercise names are English in both languages. L_BACK is the system back button.",
+  "$comment": "Labels the store-screenshots flow taps or waits for, per language (developer-home toolkit/scripts/store-screenshots.mjs passes them with maestro -e). Tab names: apps/mobile/src/i18n/messages/tabs.ts; others from diary.ts, nutrition-meals.ts, week-review.ts and workout-summary.ts. Exercise names are English in both languages. L_BACK is the system back button.",
   "languages": {
     "en": {
       "L_TRAIN": "Train",

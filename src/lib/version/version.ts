@@ -1,5 +1,5 @@
 /**
- * What `/version` reports (developer-home standards/releases.md): the app
+ * What `/version` reports (developer-home toolkit/standards/releases.md): the app
  * version, the commit, the environment, and when the deployed bundle was built.
  */
 export interface VersionInfo {

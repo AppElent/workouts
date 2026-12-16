@@ -1,6 +1,6 @@
 name: Mobile Update (production)
 
-# The daily production app update (developer-home standards/releases.md), per
+# The daily production app update (developer-home toolkit/standards/releases.md), per
 # platform. Once a day, for iOS and Android separately, it publishes the
 # `production` channel with the newest commit that has run on that platform's
 # `preview` channel for at least 24 hours, only when:
@@ -60,7 +60,7 @@ jobs:
       fail-fast: false
       matrix:
         # Android is paused until the repository variable ANDROID_ENABLED is
-        # `true` (developer-home standards/releases.md, "Android pause").
+        # `true` (developer-home toolkit/standards/releases.md, "Android pause").
         platform: ${{ fromJSON(vars.ANDROID_ENABLED == 'true' && '["ios","android"]' || '["ios"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30

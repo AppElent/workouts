@@ -41,7 +41,7 @@ tap. Study: [profile](../../designs/app/profile_final.html).
     system share sheet. Receipts and counters are omitted; Food photo files are
     not included.
   - *Account portal.* `convex/accountPortal.ts` serves the AppElent account
-    portal (developer-home `standards/account-portal.md`, contract 1):
+    portal (developer-home `toolkit/standards/account-portal.md`, contract 1):
     `summary` counts each exported table (capped at 1,000), `deletionBlocker`
     wraps the one above, and `exportPage` pages the same export. Foundry
     tracks no latest write, so `lastActiveAt` is `null`. `deleteAppData`
