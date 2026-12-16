@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running checks, dev servers, or test login for Foundry.
-version: 2.5.0
+version: 2.5.1
 ---
 
 # Verify Foundry
@@ -45,7 +45,9 @@ CI still runs it through `pnpm verify`.
 ## Compatibility comment
 
 The **Compatibility** workflow posts one comment per pull request and updates it
-on each push. It compares the proposed merge with its base on
+on each push or base change. The comment names the head and base it compared. If
+main moved during the run it says unknown: re-run the latest run that was not
+skipped. It compares the proposed merge with its base on
 [five checks](../standards/baseline.md#compatibility-evidence). It is advisory:
 CI's `check` stays the required status, and a pass authorizes no merge. Forks and
 Dependabot pull requests get no comment.
