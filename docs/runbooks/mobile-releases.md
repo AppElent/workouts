@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 3.2.0
+version: 3.2.1
 ---
 
 # iOS test builds and OTA updates
@@ -132,16 +132,17 @@ export (or the same line in your shell profile) prevents it.
 This compiles and installs the development client and starts Metro. JavaScript
 changes then use Fast Refresh. Metro listens on `runMobile.port` from
 `apps/mobile/package.json` (8090), the port `scripts/run-mobile.mjs` also uses;
-pass `--port <port>` for another one. The build bakes that port in, even with
-`--no-bundler`, which skips Metro; Expo then does not reconnect the app to a
-Metro that already runs. When `run-mobile.mjs` owns Metro, build with
-`--no-bundler` and then run `node scripts/run-mobile.mjs up`, which installs the
-new build and opens it on its own Metro ([mobile run](../standards/mobile-run.md#dev-client)). A bare `--device` takes the one connected iPhone; name a simulator
-or iPhone with `--device "<name|udid>"`. Without `--device` it takes the first
-booted iPhone simulator, whatever its name (else the first available one), which
-can be another thread's: agents pass their own with
-`--device "$(node scripts/run-mobile.mjs udid)"` from the repo root.
-`APP_VARIANT` defaults to `development`.
+pass `--port <port>` for another one. The build bakes that port in. With
+`--no-bundler` the script installs without opening the app or starting Metro,
+and prints the Metro command to run. A bare `--device` takes the one connected
+iPhone; name a simulator, iPhone or iPad with `--device "<name|udid>"`. Without
+`--device` it takes the first booted iPhone simulator, whatever its name (else
+the first available one). `APP_VARIANT` defaults to `development`.
+
+Agents build with `--build-only`, which installs nothing and boots no simulator.
+They lease a simulator through T3's `device_open` and run
+`node scripts/run-mobile.mjs up --device <command>`, which installs the new
+build and opens it on its own Metro ([mobile run](../standards/mobile-run.md#dev-client)).
 
 `devbuild:ios` (and `pnpm ios`) runs `scripts/devbuild-ios.mjs`, a copy of the
 toolkit's [`devbuild-ios.mjs` template](../standards/mobile-baseline/templates/devbuild-ios.mjs);
