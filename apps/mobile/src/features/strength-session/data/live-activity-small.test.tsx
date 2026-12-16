@@ -9,6 +9,8 @@ const modifiers = jest.requireMock<Record<string, unknown>>(
 	"@expo/ui/swift-ui/modifiers",
 );
 
+const frame = modifiers.frame as (params: object) => unknown;
+
 /** See `live-activity-layout.test.tsx`: the source string, UI as globals. */
 function smallOf(props: LiveActivityProps, isStale = false): ReactNode {
 	const scope = { ...ui, _jsx: jsx, _jsxs: jsxs, _Fragment: Fragment };
@@ -72,6 +74,16 @@ function masksOf(node: ReactNode): { texts: string[]; mask: unknown }[] {
 	];
 }
 
+/** The modifiers on the "Rest over" text. */
+function overModifiersOf(node: ReactNode): unknown[] {
+	if (Array.isArray(node)) return node.flatMap(overModifiersOf);
+	if (!isValidElement(node)) return [];
+	const props = node.props as { children?: ReactNode; modifiers?: unknown[] };
+	if (node.type === ui.Text && props.children === resting.labels.restOver)
+		return props.modifiers ?? [];
+	return overModifiersOf(props.children);
+}
+
 const T0 = 1_700_000_000_000;
 const resting: LiveActivityProps = {
 	title: "Push A",
@@ -133,6 +145,19 @@ describe("bannerSmall", () => {
 			textsOf(smallOf({ ...resting, restEndsAt: null, restOver: true })),
 		).toEqual(over);
 		expect(textsOf(smallOf(resting, true))).toEqual(over);
+	});
+
+	// Without its own height the line shrinks once the countdown is gone, and the
+	// card jumps when the phone's update arrives (APP-1756).
+	it("keeps the over text's line the same height after the rest", () => {
+		const during = overModifiersOf(smallOf(resting));
+		expect(during).toContainEqual(frame({ height: 29 }));
+		expect(overModifiersOf(smallOf(resting, true))).toEqual(during);
+		expect(
+			overModifiersOf(
+				smallOf({ ...resting, restEndsAt: null, restOver: true }),
+			),
+		).toEqual(during);
 	});
 
 	it("shows the current set between rests, and nothing for an empty session", () => {
