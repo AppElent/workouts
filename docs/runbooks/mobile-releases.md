@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 3.2.1
+version: 3.2.2
 ---
 
 # iOS test builds and OTA updates
@@ -563,8 +563,8 @@ bundle: `pnpm --filter @foundry/core build`.
 
    Run it again on the day of the shoot: every date is relative to now, so
    "today" is empty once the date has rolled over.
-3. Run the script. It claims `store-<device>` simulators (respecting the
-   simulator cap), starts its own Metro, signs in with the pre-filled form and
+3. Run the script, one job at a time. It claims `store-<device>` simulators
+   in Xcode's device set, outside Simlock's cap, starts its own Metro, signs in with the pre-filled form and
    reads only. `--devices ipad` and `--langs nl` narrow the run.
 4. Open every PNG. The flow avoids Profile, sign-in, food search and food
    detail, which would show the test email or a third-party data credit.
