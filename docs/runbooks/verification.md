@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running checks, dev servers, or test login for Foundry.
-version: 2.4.2
+version: 2.5.0
 ---
 
 # Verify Foundry
@@ -41,6 +41,20 @@ run it when a change can affect bundling, plugins or SSR compilation. CI builds 
 `pnpm install` installs a lefthook pre-commit hook that runs
 `biome check --staged`. Skip it with `git commit --no-verify` or `LEFTHOOK=0`;
 CI still runs it through `pnpm verify`.
+
+## Compatibility comment
+
+The **Compatibility** workflow posts one comment per pull request and updates it
+on each push. It compares the proposed merge with its base on
+[five checks](../standards/baseline.md#compatibility-evidence). It is advisory:
+CI's `check` stays the required status, and a pass authorizes no merge. Forks and
+Dependabot pull requests get no comment.
+
+It does not read the HTTP routes in `convex/http.ts` (including `/watch/v1`),
+argument types, return shapes or MCP results. Review those by hand when a pull
+request changes them. To run it locally, install two checkouts side by side, run
+`pnpm build:packages` in each, then `node base/scripts/breaking.mjs base head`
+from the folder that holds them.
 
 ## Backend and login
 
