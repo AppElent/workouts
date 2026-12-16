@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { TextInput } from "react-native";
 import { LocaleProvider } from "../i18n";
+import { renderScreen } from "../test-support/render-screen";
 import { renderThemed } from "../test-support/render-themed";
 import { SignInScreen } from "./sign-in-screen";
 import { SignUpScreen } from "./sign-up-screen";
@@ -109,6 +110,17 @@ describe("SignInScreen", () => {
 				"Then open Profile, Account and choose Delete my whole AppElent account.",
 			),
 		).toBeTruthy();
+	});
+
+	it("keeps the data-only choice after signing out to reverify", async () => {
+		leaveSignedOutNotice("signInToDeleteData");
+		await renderScreen(<SignInScreen />);
+		expect(
+			screen.getByText(
+				"Then open Profile, Account and choose Delete Foundry data only.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/whole AppElent account/)).toBeNull();
 	});
 
 	it("shows no confirmation on an ordinary sign-in", async () => {

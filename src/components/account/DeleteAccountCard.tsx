@@ -142,6 +142,12 @@ export function DeleteAccountCard() {
 
 	async function run(mode: Mode) {
 		if (pending.current || disabled || !userId || !user) return;
+		const sessionId = clerk.session?.id;
+		if (!sessionId) {
+			toast.error(c.deletion.accountChanged);
+			return;
+		}
+		const account = { userId, sessionId };
 		pending.current = true;
 		try {
 			const confirmed = await confirm({
@@ -154,21 +160,13 @@ export function DeleteAccountCard() {
 			});
 			if (!confirmed) return;
 			setBusy(mode);
-			// Delete Foundry data only signs out this session, and no other.
-			const sessionId = clerk.session?.id;
-			// Only Delete account acts on the Clerk account.
-			const account: Confirmed | null =
-				mode === "deleteAccount" && clerk.session
-					? { userId, sessionId: clerk.session.id }
-					: null;
+			const refused =
+				mode === "deleteData"
+					? c.deletion.dataSignInCheckError
+					: c.deletion.signInCheckError;
+			if (!(await signInConfirmed(account, refused))) return;
 			let apple: AppleRevocation = "notLinked";
 			if (mode === "deleteAccount") {
-				if (!account || !sameAccount(account)) {
-					toast.error(c.deletion.accountChanged);
-					return;
-				}
-				if (!(await signInConfirmed(account, c.deletion.signInCheckError)))
-					return;
 				const appleReturnUrl = appleRevocationReturnUrl(user);
 				// The sign-in check (and any Clerk dialog) ends outside the
 				// person's click, so the browser would block Apple's popup; ask
@@ -225,7 +223,12 @@ export function DeleteAccountCard() {
 				// Each batch commits; a retry after an error resumes deleting.
 				// Deleting the profile can re-route and unmount this card; the
 				// loop and the steps after it still finish.
-				while (!(await deleteData({ expectedSubject: userId })).done);
+				do {
+					if (!sameAccount(account)) {
+						toast.error(c.deletion.accountChanged);
+						return;
+					}
+				} while (!(await deleteData({ expectedSubject: userId })).done);
 			} catch (error) {
 				// Known codes only: a raw server message would hide that deleting
 				// stopped part-way and can resume.
@@ -237,8 +240,7 @@ export function DeleteAccountCard() {
 				toast.error((isAppErrorCode(code) && words[code]) || c.deletion.error);
 				return;
 			}
-			// `account` is set for Delete account: it stops above without one.
-			if (mode === "deleteAccount" && account) {
+			if (mode === "deleteAccount") {
 				try {
 					// Ends the session. Clerk can still refuse after its dialog.
 					if (stillRefused(await deleteUser(account))) {
@@ -271,8 +273,16 @@ export function DeleteAccountCard() {
 			// The AppElent login stays: no `user.delete()`, no Apple revocation.
 			// Leave the signed-in pages first, so their redirect to sign-in does
 			// not race Clerk's navigation after signing out.
+			if (!sameAccount(account)) {
+				toast.error(c.deletion.accountChanged);
+				return;
+			}
 			await navigate({ to: "/", replace: true });
 			try {
+				if (!sameAccount(account)) {
+					toast.error(c.deletion.accountChanged);
+					return;
+				}
 				// A full load of the signed-out start, which confirms the deletion.
 				await clerk.signOut({
 					sessionId,
