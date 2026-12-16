@@ -51,20 +51,13 @@ added, renamed or removed, or the Convex CLI was upgraded, without committing th
 result. It pushes to a throwaway local backend, so it needs no credentials.
 `pnpm verify` does not run it.
 
-To fix a failure, commit the regenerated files. Any `convex dev` push writes them;
-so does applying the diff in the CI log. Without a deployment, in a worktree that
-has **no `.env.local`** (with one, these commands reach the deployment it names),
-run these one at a time:
+To fix a failure, commit the regenerated files. The step prints the exact diff to
+apply. Any `convex dev` push, such as a running `pnpm dev:watch`, also writes them.
+Don't run the step's commands locally: `convex env set` changes whichever
+deployment your shell, `.env.local` or `.env` selects.
 
-```sh
-pnpm build:packages
-CONVEX_AGENT_MODE=anonymous pnpm exec convex dev --once   # creates the backend, then stops on a missing variable
-CONVEX_AGENT_MODE=anonymous pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN https://example.clerk.accounts.dev
-CONVEX_AGENT_MODE=anonymous pnpm exec convex env set MCP_RESOURCE_URLS none
-CONVEX_AGENT_MODE=anonymous pnpm exec convex dev --once
-```
-
-They leave a git-ignored `.env.local` and `.convex/` in that worktree.
+If the step fails before it prints a diff, the Convex CLI could not download,
+start or push to the local backend. Read its error, then rerun the job.
 
 ## Compatibility comment
 
