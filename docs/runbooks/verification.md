@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running checks, dev servers, or test login for Foundry.
-version: 2.4.1
+version: 2.4.2
 ---
 
 # Verify Foundry
@@ -64,17 +64,19 @@ those under `_app/_authed/` need sign-in. Navigation comes from
 Use [mobile releases](mobile-releases.md) for a compatible development client.
 To launch, sign in, drive and screenshot the app on an iOS simulator, use
 `node scripts/run-mobile.mjs` ([mobile run](../standards/mobile-run.md)), the
-same script every app uses. `up` claims a simulator, starts Metro on port 8090
-(or the next free one) and stops when the bundle is not on the backend in `apps/mobile/.env.local`;
-`down` releases the simulator. Expo Go does not supply this app's custom
-native modules.
+same script every app uses. Lease a simulator with T3's `device_open` and pass its
+command to `up --device <command>`. `up` starts Metro on port 8090 (or the next
+free one) and stops when the bundle is not on the backend in `apps/mobile/.env.local`.
+`down` stops Metro; then return the simulator with `device_close` (`shutdown: true`).
+Expo Go does not supply this app's custom native modules.
 
 Maestro smoke flows in `apps/mobile/.maestro/` drive the development client
 through sign-in, the tabs, and an empty strength session (started, then discarded).
 That flow first cancels any active session on the signed-in account, so a leftover
 cannot block it; don't run it while someone is training on the shared test account.
-Install the CLI once (`brew install mobile-dev-inc/tap/maestro`), start the app
-with `run-mobile`'s `up`, then run from `apps/mobile`:
+Maestro cannot see a leased simulator, so it needs one in Xcode's own device set.
+Install the CLI once (`brew install mobile-dev-inc/tap/maestro`), install and open
+the app there with `pnpm devbuild:ios`, then run from `apps/mobile`:
 `maestro --device <udid> test -e METRO_PORT=<port> .maestro` (`pnpm test:e2e`
 uses one booted device and port 8090). Flows sign in with the pre-filled test
 account, select controls by `testID` or English labels, and force English at
