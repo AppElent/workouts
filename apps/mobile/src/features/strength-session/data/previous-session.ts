@@ -1,24 +1,12 @@
-/**
- * The last finished session of the same routine (or, without a routine, the
- * same name), so the recap can say how today compares (APP-255). Read-only,
- * from existing queries: no backend change.
- */
-import { type TimedLookup, toKg, workingVolume } from "@foundry/core";
+/** The live session compares with the latest completed match. History uses
+ * workoutSessions.previous to restrict matches to dates before the selected session. */
+import { toKg } from "@foundry/core";
 import { api, type Doc, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 
 const LOOKBACK = 50;
 
-export type SessionTotals = {
-	durationSeconds: number | null;
-	volume: number;
-	workingSets: number;
-	reps: number;
-	/** Heaviest working set per exercise, ties to more reps. */
-	top: Record<string, { kg: number; reps: number }>;
-	/** Working sets and kilograms moved per exercise. */
-	byExercise: Record<string, { sets: number; volume: number }>;
-};
+export { type SessionTotals, totalsOf } from "@foundry/core";
 
 type SetLike = {
 	exerciseId: string;
@@ -27,44 +15,6 @@ type SetLike = {
 	reps: number;
 	setType: string;
 };
-
-export function totalsOf(
-	sets: readonly SetLike[],
-	durationSeconds: number | null,
-	isTimed: TimedLookup,
-): SessionTotals {
-	const working = sets.filter((set) => set.setType !== "warmup");
-	const top: SessionTotals["top"] = {};
-	const byExercise: SessionTotals["byExercise"] = {};
-	for (const set of working) {
-		const kg = toKg(set.weight, set.unit);
-		const sum = byExercise[set.exerciseId] ?? { sets: 0, volume: 0 };
-		byExercise[set.exerciseId] = {
-			sets: sum.sets + 1,
-			volume:
-				sum.volume + (isTimed(set.exerciseId) ? 0 : Math.max(0, kg) * set.reps),
-		};
-		const best = top[set.exerciseId];
-		if (!best || kg > best.kg || (kg === best.kg && set.reps > best.reps))
-			top[set.exerciseId] = { kg, reps: set.reps };
-	}
-	return {
-		durationSeconds,
-		volume: workingVolume(
-			working.map((set) => ({
-				...set,
-				setType: set.setType as Doc<"sets">["setType"],
-			})),
-			isTimed,
-		),
-		workingSets: working.length,
-		reps: working
-			.filter((set) => !isTimed(set.exerciseId))
-			.reduce((sum, set) => sum + set.reps, 0),
-		top,
-		byExercise,
-	};
-}
 
 /**
  * The same set last time: the set of the same kind (warm-up or not) with this

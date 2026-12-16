@@ -156,7 +156,7 @@ function SuggestionPill({ row }: { row: PlanSet }) {
 			accessibilityRole="button"
 			accessibilityLabel={fmt(copy.rowSuggestion, { change })}
 			disabled={!workspace.writable}
-			hitSlop={4}
+			hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
 			onPress={accept}
 			style={[styles.suggestion, !workspace.writable && styles.off]}
 			testID={`session-suggest-${row.id}`}
@@ -556,6 +556,8 @@ const createStyles = (colors: Tokens) =>
 			minWidth: 44,
 			paddingHorizontal: spacing.sm,
 			marginLeft: spacing.xs,
+			// Leave room for both 4-point hit extensions before the log button.
+			marginRight: spacing.sm,
 			borderRadius: 14,
 			alignItems: "center",
 			justifyContent: "center",

@@ -32,8 +32,8 @@ Convex commits that production lacks: `pnpm production:ios:build:local`,
 [CI builds](#ci-builds). Development builds use the dev deployment and skip
 it. It checks commits only, so commit Convex edits before building.
 
-When it stops, run **Actions → Deploy → Run workflow** on `main`, wait for it to
-finish, and retry. Append `-- --allow-convex-drift` to a local build only when the
+When production lags `main`, run **Actions → Deploy → Run workflow** on `main`.
+Wait for it to finish and retry. Append `-- --allow-convex-drift` to a local build only when the
 missing commits are known not to matter to the app; the CI build's equivalent is
 the `allow_convex_drift` input. OTA updates have no override
 on purpose; an `--upload-only` source-map retry publishes no JavaScript and skips
@@ -41,6 +41,21 @@ the check. The check needs `gh auth login`; see
 [deploy](deploy.md#production-convex-drift) for how it finds the deployed commit. A
 raw `eas build` skips it, so run `pnpm convex:drift --target HEAD` from the
 repository root before one.
+
+### Store hotfixes that change shared code
+
+Convex imports `packages/core`, so the production drift check covers it even
+when a [hotfix branch](../standards/releases.md#hotfix-branch) leaves `convex/`
+untouched. Even after the same fix ships from `main`, the check can block the
+OTA if a file the hotfix changed differs from the deployed version. The
+workflow runs this check before the runtime fingerprint check. Only the
+fingerprint check accepts `force`.
+
+Compare the files changed by the reported commit with the deployed revision.
+Keep the fix mobile-only if possible. Otherwise, align the shared files with
+production and rerun `pnpm convex:drift --target HEAD` from the repository root.
+Avoid merging all of `main` to clear drift. Native changes can alter the runtime
+fingerprint, so the installed store build would never receive the update.
 
 ## Install variants
 
@@ -515,4 +530,4 @@ EXPO_NO_DOTENV=1 pnpm exec eas env:exec preview 'APP_VARIANT=preview pnpm exec e
 ```
 
 Check the native runtime against the intended binary using the shared
-[mobile release boundaries](../standards/mobile-baseline.md#build-and-release-boundaries).
+[OTA runtime rules](../standards/mobile-distribution.md#updates).

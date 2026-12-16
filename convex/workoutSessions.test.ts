@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import { SHIPPED_EXERCISES } from "@foundry/core/exercises";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -396,3 +397,194 @@ describe("return shapes", () => {
 			});
 	});
 });
+
+describe("past session", () => {
+	it("compares against the preceding match, never a later session", async () => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const first = await session(athlete, 0, { name: "Push" });
+		await session(athlete, 1, { name: "Pull" });
+		const middle = await session(athlete, 2, { name: "Push" });
+		await session(athlete, 3, { name: "Push" });
+		expect(
+			await athlete.query(api.workoutSessions.previous, { id: first }),
+		).toBeNull();
+		expect(
+			await athlete.query(api.workoutSessions.previous, { id: middle }),
+		).toMatchObject({ date: start, sets: [{ sessionId: first }] });
+	});
+	it("repeats interleaved exercises in membership order with suggested seconds and loads, no warm-ups or performance", async () => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const id = await session(athlete, 0, {
+			name: "Push",
+			sets: [],
+			end: "keep",
+		});
+		const plank = "shipped:exercise:plank";
+		await athlete.mutation(api.workoutSessions.addExercise, {
+			sessionId: id,
+			exerciseId: plank,
+		});
+		for (const [exerciseId, setNumber, reps, weight, setType] of [
+			[bench, 1, 6, 20, "warmup"],
+			[plank, 1, 30, 0, "working"],
+			[bench, 2, 5, 60, "working"],
+			[plank, 2, 30, 0, "working"],
+			[bench, 3, 5, 50, "drop"],
+		] as const) {
+			await athlete.mutation(api.sets.add, {
+				sessionId: id,
+				operationId: crypto.randomUUID(),
+				exerciseId,
+				setNumber,
+				reps,
+				weight,
+				unit: "kg",
+				setType,
+			});
+		}
+		await athlete.mutation(api.workoutSessions.finish, { id });
+		const result = await athlete.mutation(api.workoutSessions.repeat, { id });
+		expect(result.existing).toBe(false);
+		expect(
+			await athlete.query(api.workoutSessions.getActive, {}),
+		).toMatchObject({
+			name: "Push",
+			exercises: [
+				{ exerciseId: plank, plannedSets: [{ reps: 35 }, { reps: 35 }] },
+				{
+					exerciseId: bench,
+					plannedSets: [
+						{ reps: 5, weight: 62.5 },
+						{ reps: 5, weight: 50 },
+					],
+				},
+			],
+		});
+		expect(
+			await athlete.query(api.sets.listForSession, {
+				sessionId: result.sessionId,
+			}),
+		).toEqual([]);
+		expect(await athlete.mutation(api.workoutSessions.repeat, { id })).toEqual({
+			...result,
+			existing: true,
+		});
+		expect(
+			await athlete.query(api.workoutSessions.listRecent, {}),
+		).toHaveLength(2);
+	});
+	it("allows only the owner to rename or repeat and requires login for comparison", async () => {
+		const t = convexTest(schema, modules);
+		const athlete = t.withIdentity({ subject: "alice" });
+		const id = await session(athlete, 0, { name: "Push" });
+		for (const other of [t, t.withIdentity({ subject: "bob" })]) {
+			await expect(
+				other.mutation(api.workoutSessions.repeat, { id }),
+			).rejects.toThrow();
+			await expect(
+				other.mutation(api.workoutSessions.rename, { id, name: "Pull" }),
+			).rejects.toThrow();
+		}
+		await expect(
+			t.query(api.workoutSessions.previous, { id }),
+		).rejects.toThrow();
+		await athlete.mutation(api.workoutSessions.rename, { id, name: "Upper" });
+		expect(
+			await athlete.query(api.workoutSessions.getById, { id }),
+		).toMatchObject({ name: "Upper" });
+	});
+});
+
+it.each([true, false])(
+	"skips removed exercises and starts only if one remains (bench %s)",
+	async (keepBench) => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const custom = await athlete.mutation(api.exercises.create, {
+			name: "Paused press",
+			muscleGroups: ["chest"],
+			category: "compound",
+			equipment: "barbell",
+		});
+		const id = await session(athlete, 1, {
+			sets: keepBench ? [{ weight: 2000, reps: 5 }] : [],
+			end: "keep",
+		});
+		await athlete.mutation(api.sets.add, {
+			sessionId: id,
+			exerciseId: custom,
+			operationId: crypto.randomUUID(),
+			setNumber: 1,
+			reps: 5,
+			weight: 25,
+			unit: "kg",
+			setType: "working",
+		});
+		await athlete.mutation(api.workoutSessions.finish, { id });
+		await athlete.mutation(api.exercises.remove, { id: custom });
+		const result = athlete.mutation(api.workoutSessions.repeat, { id });
+		if (keepBench) {
+			await expect(result).resolves.toMatchObject({ existing: false });
+			// An increment above the load limit must keep the original target.
+			expect(
+				await athlete.query(api.workoutSessions.getActive, {}),
+			).toMatchObject({
+				exercises: [
+					{ exerciseId: bench, plannedSets: [{ weight: 2000, reps: 5 }] },
+				],
+			});
+		} else {
+			await expect(result).rejects.toThrow();
+			expect(await athlete.query(api.workoutSessions.getActive, {})).toBeNull();
+		}
+	},
+);
+
+it.each([
+	[51, 0],
+	[6, 501],
+])(
+	"rejects oversized repeats (%i exercises, %i targets) without starting",
+	async (count, targets) => {
+		const athlete = convexTest(schema, modules).withIdentity({
+			subject: "alice",
+		});
+		const id = await athlete.run(async (ctx) => {
+			const exercises = SHIPPED_EXERCISES.slice(0, count).map((e) => ({
+				exerciseId: e._id,
+				plannedSets: [],
+			}));
+			const id = await ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				status: "completed",
+				date: start,
+				startTime: start,
+				endTime: start + 60000,
+				exercises,
+			});
+			for (let i = 0; i < targets; i++)
+				await ctx.db.insert("sets", {
+					userId: "alice",
+					sessionId: id,
+					exerciseId: exercises[i % count].exerciseId,
+					setNumber: 1 + Math.floor(i / count),
+					reps: 5,
+					weight: 25,
+					unit: "kg",
+					setType: "drop",
+					performanceVerified: true,
+					loggedAt: start + i,
+				});
+			return id;
+		});
+		await expect(
+			athlete.mutation(api.workoutSessions.repeat, { id }),
+		).rejects.toMatchObject({ data: { code: "tooLarge" } });
+		expect(await athlete.query(api.workoutSessions.getActive, {})).toBeNull();
+	},
+);
