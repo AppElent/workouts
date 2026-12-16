@@ -166,4 +166,4 @@ allowBuilds:
   lefthook: true # postinstall installs the git hooks
 
 patchedDependencies:
-  convex-helpers@0.1.120: patches/convex-helpers@0.1.120.patch
+  convex-helpers@0.1.138: patches/convex-helpers@0.1.138.patch
