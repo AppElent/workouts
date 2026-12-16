@@ -39,6 +39,7 @@ const APP = ["local", "dev", "staging", "production"];
 const DEV_ONLY = ["local", "dev"];
 
 export const ENTRIES = [
+	{ key: "probe", infisicalKey: "probe", description: "x", secret: false, lands: {} },
 	{
 		key: "sentryDsn",
 		infisicalKey: "sentry-dsn",

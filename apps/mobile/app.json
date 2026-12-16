@@ -9,7 +9,7 @@
 		"updates": {
 			"url": "https://u.expo.dev/9cd74697-33c2-4706-a53e-89627a3b1994"
 		},
-		"orientation": "portrait",
+		"orientation": "default",
 		"userInterfaceStyle": "automatic",
 		"ios": {
 			"supportsTablet": true,

@@ -365,12 +365,10 @@ export default defineSchema({
 		.index("by_user_exercise", ["userId", "exerciseId"]),
 
 	bodyMetrics: defineTable({
-		probe: v.optional(v.string()),
 		userId: v.string(),
 		date: v.number(),
 		weight: v.optional(v.number()),
 		unit: loadUnit,
-		bodyFatPct: v.optional(v.number()),
 		measurements: v.optional(
 			v.object({
 				chest: v.optional(v.number()),
