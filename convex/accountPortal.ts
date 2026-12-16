@@ -15,7 +15,7 @@ import {
 
 /**
  * The AppElent account portal contract (developer-home
- * `standards/account-portal.md`, contract 1). Thin wrappers over the export
+ * `toolkit/standards/account-portal.md`, contract 1). Thin wrappers over the export
  * registry (`lib/personalData`), `account.deletionBlocker` and the shared
  * account purge; the caller comes from the token only. Foundry keeps no
  * profile row, so only `deleteAppData` writes, and only deletes.
