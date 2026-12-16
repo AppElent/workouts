@@ -26,6 +26,7 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as lib_clerkUsers from "../lib/clerkUsers.js";
 import type * as lib_connectedApps from "../lib/connectedApps.js";
 import type * as lib_diaryDays from "../lib/diaryDays.js";
+import type * as lib_documents from "../lib/documents.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_exerciseCatalog from "../lib/exerciseCatalog.js";
 import type * as lib_foodPhotos from "../lib/foodPhotos.js";
@@ -94,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clerkUsers": typeof lib_clerkUsers;
   "lib/connectedApps": typeof lib_connectedApps;
   "lib/diaryDays": typeof lib_diaryDays;
+  "lib/documents": typeof lib_documents;
   "lib/errors": typeof lib_errors;
   "lib/exerciseCatalog": typeof lib_exerciseCatalog;
   "lib/foodPhotos": typeof lib_foodPhotos;
