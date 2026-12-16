@@ -125,3 +125,4 @@ Report results in the PR. Write a record under `docs/records/` only when a contr
 or ADR cites the evidence; pending acceptance becomes a Linear issue.
 The [iOS checklist](ios-acceptance.md) supplements affected
 flow checks; its unchecked rows remain pending.
+<!-- temporary live test for APP-1751 -->
