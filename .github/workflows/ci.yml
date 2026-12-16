@@ -28,3 +28,22 @@ jobs:
       - run: pnpm build
         env:
           VITE_SENTRY_ENVIRONMENT: ci
+      # Regenerates convex/_generated with the installed Convex CLI and fails
+      # when the committed files differ. `convex codegen` needs a deployment, so
+      # this pushes to a throwaway local backend, without credentials; the two
+      # variables are dummies that convex/auth.config.ts requires. Last, because
+      # the CLI writes a .env.local that the build would read. CI only: with a
+      # cloud .env.local, `env set` would change that deployment.
+      - name: Check convex/_generated
+        env:
+          CONVEX_AGENT_MODE: anonymous
+        run: |
+          pnpm exec convex init
+          pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN https://example.clerk.accounts.dev
+          pnpm exec convex env set MCP_RESOURCE_URLS none
+          pnpm exec convex dev --once --typecheck=disable
+          git add --intent-to-add convex/_generated
+          if ! git diff --exit-code convex/_generated; then
+            echo "::error::convex/_generated is out of date with convex/. Regenerate and commit it, or apply the diff above; see docs/runbooks/verification.md."
+            exit 1
+          fi

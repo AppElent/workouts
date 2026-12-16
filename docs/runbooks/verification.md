@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running checks, dev servers, or test login for Foundry.
-version: 2.5.0
+version: 2.6.0
 ---
 
 # Verify Foundry
@@ -13,7 +13,8 @@ to Foundry targets and credentials.
 
 From the repository root, `pnpm verify` runs these commands in order and stops
 at the first failure. None needs credentials. CI's `check` job runs
-`pnpm verify`, then `pnpm build`.
+`pnpm verify`, then `pnpm build`, then the
+[generated Convex files check](#generated-convex-files).
 
 ```sh
 # verify:lint
@@ -41,6 +42,29 @@ run it when a change can affect bundling, plugins or SSR compilation. CI builds 
 `pnpm install` installs a lefthook pre-commit hook that runs
 `biome check --staged`. Skip it with `git commit --no-verify` or `LEFTHOOK=0`;
 CI still runs it through `pnpm verify`.
+
+## Generated Convex files
+
+The last step of CI's `check` job, **Check convex/_generated**, regenerates
+`convex/_generated` and fails when the committed files differ: a Convex module was
+added, renamed or removed, or the Convex CLI was upgraded, without committing the
+result. It pushes to a throwaway local backend, so it needs no credentials.
+`pnpm verify` does not run it.
+
+To fix a failure, commit the regenerated files. Any `convex dev` push writes them;
+so does applying the diff in the CI log. Without a deployment, in a worktree that
+has **no `.env.local`** (with one, these commands reach the deployment it names),
+run these one at a time:
+
+```sh
+pnpm build:packages
+CONVEX_AGENT_MODE=anonymous pnpm exec convex dev --once   # creates the backend, then stops on a missing variable
+CONVEX_AGENT_MODE=anonymous pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN https://example.clerk.accounts.dev
+CONVEX_AGENT_MODE=anonymous pnpm exec convex env set MCP_RESOURCE_URLS none
+CONVEX_AGENT_MODE=anonymous pnpm exec convex dev --once
+```
+
+They leave a git-ignored `.env.local` and `.convex/` in that worktree.
 
 ## Compatibility comment
 
