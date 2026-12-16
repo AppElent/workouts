@@ -1,7 +1,7 @@
 name: Deploy
 
 # A merge to main: checks → staging → production → preview app update
-# (developer-home standards/releases.md). Production deploys the commit staging
+# (developer-home toolkit/standards/releases.md). Production deploys the commit staging
 # just ran, through the same steps, once staging's smoke check passed.
 #
 # "Run workflow" redeploys main the same way (staging, then production). It

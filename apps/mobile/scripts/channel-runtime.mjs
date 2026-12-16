@@ -53,7 +53,7 @@ if (only && !PLATFORMS.includes(only)) {
 	process.exit(1);
 }
 // Android is paused until the repository variable ANDROID_ENABLED is `true`;
-// the workflows pass it in (developer-home standards/releases.md, "Android pause").
+// the workflows pass it in (developer-home toolkit/standards/releases.md, "Android pause").
 const active = PLATFORMS.filter(
 	(p) => p !== "android" || process.env.ANDROID_ENABLED === "true",
 );

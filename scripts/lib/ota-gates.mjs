@@ -1,4 +1,4 @@
-// Pure gates for the OTA workflows (developer-home standards/releases.md).
+// Pure gates for the OTA workflows (developer-home toolkit/standards/releases.md).
 // The CLIs that call EAS are apps/mobile/scripts/channel-runtime.mjs and
 // apps/mobile/scripts/soaked-commit.mjs; candidate selection lives in
 // scripts/production-ota-candidate.mjs.
