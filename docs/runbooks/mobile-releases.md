@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 3.0.0
+version: 3.0.1
 ---
 
 # iOS test builds and OTA updates
@@ -356,6 +356,13 @@ Sentry token; preview updates publish without maps for now. Neither waits for a
 person. A hotfix-branch publish (dispatch with `ref`), a forced production
 publish (dispatch with `force`, for a fingerprint mismatch), and every store
 build wait for Eric's decision card first.
+
+Run **Mobile Update (production)** from the `main` branch, including for
+hotfixes. The job checks the workflow ref. The `production` GitHub Environment
+independently allows only the `main` branch for both mobile updates and web
+deploys. It allows no tags and has no required reviewers or wait timer.
+For a hotfix, keep **Use workflow from** on `main`. Enter `release/<version>`
+in the `ref` input and the approved commit in `sha`.
 
 "Soaked" means published to `preview` at least 24 hours ago. A commit whose
 preview update was replaced by a fix less than 24 hours ago still ships; the

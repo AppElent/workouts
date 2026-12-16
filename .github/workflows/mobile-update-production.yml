@@ -24,7 +24,9 @@ name: Mobile Update (production)
 # run diffs against what production runs.
 #
 # The `production` GitHub Environment supplies the Sentry token the publish
-# script needs for source maps. The job guard restricts runs to main.
+# script needs for source maps. Both the job guard and the Environment
+# restrict the workflow run to the main branch. A hotfix ref selects only
+# the code to publish.
 # `deployment: false` records no deployment, so convex-drift.mjs keeps
 # reading the web deploy's commit. A regression is rolled back with
 # `eas update:rollback` and fixed forward. See docs/runbooks/mobile-releases.md.
