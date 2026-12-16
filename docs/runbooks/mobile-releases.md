@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 3.1.1
+version: 3.2.0
 ---
 
 # iOS test builds and OTA updates
@@ -451,6 +451,15 @@ first.
    in that same fix PR with the full published hotfix SHA as its only line.
    Daily updates skip divergent previews until the soaked commit contains
    that acknowledgement or descends from the published commit.
+
+   If the fix landed on `main` by squash or cherry-pick before the published
+   hotfix SHA was known, check that `main` still has the fix. Then add
+   `.github/landed-production-hotfix` in a follow-up PR, with the full
+   published SHA as its only line. That file is not bundled, so merging it
+   alone does not publish a preview, and earlier previews still lack it.
+   Daily promotion resumes on each platform once the next bundled change
+   publishes to `preview` with the file in its tree and soaks for 24 hours.
+   The other production gates still apply.
 
 ## Versioning
 
