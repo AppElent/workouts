@@ -237,9 +237,10 @@ function LogResultForm({
 	const draft = useWodScoreDraft(wod.type);
 	const [rx, setRx] = useState(true);
 	const [busy, setBusy] = useState(false);
+	const canLog = draft.complete && !busy;
 
 	const submit = async () => {
-		if (busy || !draft.complete) return;
+		if (!canLog) return;
 
 		setBusy(true);
 		try {
@@ -274,10 +275,10 @@ function LogResultForm({
 
 			<Pressable
 				accessibilityRole="button"
-				accessibilityState={{ disabled: busy }}
+				accessibilityState={{ disabled: !canLog }}
 				onPress={() => void submit()}
-				disabled={busy || !draft.complete}
-				style={[styles.submit, busy && styles.dimmed]}
+				disabled={!canLog}
+				style={[styles.submit, !canLog && styles.dimmed]}
 			>
 				<AppText style={styles.submitText}>
 					{busy ? copy.logging : copy.logResult}

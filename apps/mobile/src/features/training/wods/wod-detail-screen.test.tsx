@@ -7,6 +7,7 @@ import * as WodRoute from "../../../../app/(app)/wod/[id]";
 import * as WodsRoute from "../../../../app/(app)/wods";
 import { useI18n } from "../../../i18n";
 import { renderApp } from "../../../test-support/render-app";
+import { opacity } from "../../../theme";
 
 const wod = {
 	_id: "wod-1",
@@ -49,6 +50,28 @@ function WodsWithLanguage() {
 		</>
 	);
 }
+
+// APP-1536: the button kept its full colour while a tap did nothing.
+it("dims Log result until the score is complete", async () => {
+	await renderApp("/wod/wod-1", { "wod/[id]": WodRoute });
+	const submit = () => screen.getByRole("button", { name: "Log result" });
+	await screen.findByPlaceholderText("Rounds");
+
+	expect(submit()).toBeDisabled();
+	expect(submit()).toHaveStyle({ opacity: opacity.disabled });
+	await fireEvent.press(submit());
+	expect(log).not.toHaveBeenCalled();
+
+	await fireEvent.changeText(screen.getByPlaceholderText("Rounds"), "5");
+	await fireEvent.changeText(screen.getByPlaceholderText("+ reps"), "12");
+
+	expect(submit()).toBeEnabled();
+	expect(submit()).not.toHaveStyle({ opacity: opacity.disabled });
+	await fireEvent.press(submit());
+	expect(log).toHaveBeenCalledWith(
+		expect.objectContaining({ rounds: 5, reps: 12 }),
+	);
+});
 
 // APP-1552: the toast was English in Dutch and could read "+99996 reps".
 it.each([
