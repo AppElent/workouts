@@ -48,7 +48,7 @@ production secrets.
 
 | Where | What happens |
 | --- | --- |
-| `.github/workflows/convex-drift.yml` | Runs after every Deploy run and daily at 07:00 UTC. Undeployed Convex commits younger than 24 hours raise a warning; older ones fail the run, and GitHub emails the failed scheduled run |
+| `.github/workflows/convex-drift.yml` | Runs after every Deploy run and daily, at 07:00 UTC at the earliest: GitHub often starts it [many hours late](mobile-releases.md#late-scheduled-runs). Undeployed Convex commits younger than 24 hours raise a warning; older ones fail the run, and GitHub emails the failed scheduled run |
 | `pnpm convex:drift` | The same check from a checkout (needs `gh auth login`); `--target <ref>` compares another ref, `--deployed <sha>` a given commit |
 | Mobile release scripts | Refuse to build or publish when this checkout has Convex changes production lacks; see [mobile releases](mobile-releases.md#production-convex-first) |
 | Mobile Build (`preview-internal`) | The **Production Convex** job in `eas-local-build.yml` stops the CI build the same way; see [CI builds](mobile-releases.md#ci-builds) |
