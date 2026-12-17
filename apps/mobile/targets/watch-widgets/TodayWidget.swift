@@ -43,7 +43,7 @@ struct TodayGlanceView: View {
       GlanceCard(
         title: stale.map { Text("As of \(Look.day($0, now: entry.date))") } ?? Text("Left today"), tint: Look.energy,
         headline: energy.map(GoalText.energy) ?? protein.map(GoalText.protein) ?? Text(verbatim: "–"),
-        headlineTint: over ? Look.danger : .white,
+        headlineTint: over ? Look.danger : .white, isWide: over,
         detail: energy == nil ? nil : protein.map { GoalText.protein($0).lineLimit(1).minimumScaleFactor(0.7) })
     }
   }
@@ -86,7 +86,7 @@ struct GoalCircle: View {
       ring(energy, caption(Text("KCAL"), stale), label: label(GoalText.energy(energy), stale)) {
         switch Today.progress(energy) {
         case let .left(kcal): number(plain(kcal))
-        case let .over(kcal): number("+" + plain(kcal), Look.danger)
+        case let .over(kcal): surplus("+" + plain(kcal))
         case .reached: check
         }
       }
@@ -112,8 +112,22 @@ struct GoalCircle: View {
       ?? Text("Left today") + Text(verbatim: ", ") + text
   }
 
-  private func number(_ text: String, _ color: Color = .white) -> some View {
-    Text(verbatim: text).font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+  /// The face cuts "+1210" off before `minimumScaleFactor` shrinks it, so the
+  /// first size that fits is drawn. "+210" does shrink in place.
+  @ViewBuilder private func surplus(_ text: String) -> some View {
+    if text.count <= 4 {
+      number(text, Look.danger)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        number(text, Look.danger)
+        number(text, Look.danger, size: 13)
+        number(text, Look.danger, size: 11)
+      }
+    }
+  }
+
+  private func number(_ text: String, _ color: Color = .white, size: CGFloat = 15) -> some View {
+    Text(verbatim: text).font(.system(size: size, weight: .bold, design: .rounded).monospacedDigit())
       .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
   }
 

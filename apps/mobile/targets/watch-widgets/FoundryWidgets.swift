@@ -92,15 +92,18 @@ struct GlanceCard<Detail: View>: View {
   let tint: Color
   let headline: Text
   var headlineTint: Color = .white
+  /// Too wide to shrink in place, also on two lines.
+  var isWide = false
   let detail: Detail?
 
   var body: some View {
     Group {
-      if detail == nil {
+      if detail == nil, !isWide {
         card(.title3)
       } else {
-        // With three lines the face cuts a wide headline off before
-        // `minimumScaleFactor` shrinks it, so the first style that fits is drawn.
+        // With three lines, or with a wide headline on two, the face cuts the
+        // headline off before `minimumScaleFactor` shrinks it, so the first style
+        // that fits is drawn.
         ViewThatFits(in: .horizontal) {
           card(.title3)
           card(.headline)
