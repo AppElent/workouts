@@ -345,7 +345,7 @@ JavaScript without anyone running a command:
 | Channel | When | Workflow | Gates |
 | --- | --- | --- | --- |
 | `preview` | Every merge, after the production web and Convex deploy | `mobile-update.yml`, called by `deploy.yml` | Something under `apps/mobile`, `packages/core` or the lockfile changed since `ota-preview`; production Convex has the commit; per platform, an update or finished build on `preview` has this fingerprint |
-| `production` | Daily, 06:23 UTC (07:23 Amsterdam in winter) | `mobile-update-production.yml` | Per platform: publishes the newest commit that has been on that platform's `preview` for 24 hours; skips when nothing the app bundles changed since `ota-production-<platform>`; production Convex has the commit; an update or finished build on `production` has this fingerprint, otherwise the run reports **store build due** |
+| `production` | Daily, 06:23 UTC at the earliest (07:23 Amsterdam in winter), often [many hours later](#late-scheduled-runs) | `mobile-update-production.yml` | Per platform: publishes the newest commit that has been on that platform's `preview` for 24 hours; skips when nothing the app bundles changed since `ota-production-<platform>`; production Convex has the commit; an update or finished build on `production` has this fingerprint, otherwise the run reports **store build due** |
 
 Both move their tags (`ota-preview`; `ota-production-ios` and
 `ota-production-android`, per platform because each platform soaks and
@@ -367,9 +367,11 @@ in the `ref` input and the approved commit in `sha`.
 
 If Git rejects the production tag push or loses the reply, the job retries
 twice with the same expected tag value. A concurrent change is protected.
-If the job still fails, **do not rerun the publish**. Before the next daily
-run, compare the summary's full commit with the latest EAS production update
-for that platform and check the remote tag with `git ls-remote --refs origin
+If the job still fails, **do not rerun the publish**. Repair the tag before the
+next daily run. That run [can start at any time](#late-scheduled-runs), so start
+now and check that none is queued or in progress. First compare the summary's
+full commit with the latest EAS production update for that platform and check
+the remote tag with `git ls-remote --refs origin
 refs/tags/ota-production-ios` (substitute Android as needed). If it already
 points to that commit, no repair is needed. If EAS differs or the tag has
 moved since checkout, stop and reconcile the newer release. Otherwise get
@@ -379,8 +381,9 @@ the remote again before the next run.
 
 "Soaked" means published to `preview` at least 24 hours ago. A commit whose
 preview update was replaced by a fix less than 24 hours ago still ships; the
-fix follows the next day. To hold a bad commit back, roll back the production
-update or publish the fix by hand after Eric's card.
+fix follows in a later daily run, once it has soaked too. To hold a bad commit
+back, roll back the production update or publish the fix by hand after Eric's
+card.
 
 A Deploy run whose commit is no longer `main`'s tip (a slow run, or a re-run of
 an old one) skips its web deploys and its preview update: the newer run ships.
@@ -389,6 +392,18 @@ Rollback: `pnpm exec eas update:rollback` (from `apps/mobile`) or republish the
 previous group, then fix forward. A local build (`eas build --local`) is not
 recorded on EAS; after installing one, run the matching workflow by hand with
 `force` to seed the channel.
+
+### Late scheduled runs
+
+06:23 UTC is the earliest start of the daily production run, not a promise. In
+November and December 2026 GitHub started it 1 to 21 hours late, and it can miss
+a day. An update can therefore go live in the evening or at night. That is safe:
+every gate is checked when the run starts, so a late run never ships a commit
+that has soaked too briefly.
+
+To check a daily update, do not look at a fixed time. Find the actual run under
+**Actions → Mobile Update (production)**, filtered on the `schedule` event, or
+with `gh run list --workflow mobile-update-production.yml --event schedule`.
 
 ### Hotfix-branch production updates
 
@@ -445,7 +460,8 @@ first.
 4. After publishing, the workflow moves `ota-production-<platform>` to the
    hotfix commit before uploading source maps. If the upload fails, the
    update is live and the tag protects it. Do not republish. If the tag push
-   still fails after retries, follow the tag recovery steps above before the next daily run.
+   still fails after retries, follow the tag recovery steps above right
+   away: the next daily run can start at any time.
 5. Check Sentry for the new release, delete the `release/<version>` branch from
    `origin`, and land the same fix on `main` so the next store build does not
    lose it. For a squash or cherry-pick, include `.github/landed-production-hotfix`
