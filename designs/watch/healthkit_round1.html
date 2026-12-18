@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foundry Watch fase 2 ronde 1</title>
+<style>
+/* Page chrome follows the Foundry phone palette (apps/mobile/src/theme/palette.ts).
+   The watch itself is always black, as on watchOS. */
+:root{
+  --bg:#f4f5f0;--surface:#ffffff;--surface2:#e9ece3;--text:#1a2015;--muted:#535e49;--faint:#606b57;
+  --border:rgba(26,32,21,.12);--accent:#466400;--accentFill:#c8f73c;--accentDim:rgba(70,100,0,.10);
+  --danger:#b42332;--warn:#865500;--warnSoft:rgba(134,85,0,.09);--sep:rgba(60,62,50,.10);
+  --tileGreen:#34c759;--tileOrange:#ff9500;--tileBlue:#007aff;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--accent:#c8f73c;--accentDim:rgba(200,247,60,.13);
+  --danger:#ff6b6b;--warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--sep:rgba(255,255,255,.14);
+  --tileGreen:#30d158;--tileOrange:#ff9f0a;--tileBlue:#0a84ff;
+}}
+:root[data-theme="dark"]{
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--accent:#c8f73c;--accentDim:rgba(200,247,60,.13);
+  --danger:#ff6b6b;--warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--sep:rgba(255,255,255,.14);
+  --tileGreen:#30d158;--tileOrange:#ff9f0a;--tileBlue:#0a84ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,"SF Pro Text",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:20px;margin:56px 0 6px;letter-spacing:-.01em}
+h2 small{font-weight:500;color:var(--muted);font-size:14px;margin-left:8px}
+h3{font-size:15px;margin:20px 0 6px}
+p.lead{color:var(--muted);max-width:760px;margin:0 0 12px}
+.meta{color:var(--muted);font-size:13px}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:600 13px system-ui;background:var(--surface2);color:var(--text);border:0;border-radius:999px;padding:8px 14px;min-height:36px;cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px 18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.choice{display:flex;flex-direction:column;gap:6px}
+.choice h3{margin:0}
+.opt{border-top:1px solid var(--sep);padding:8px 0 2px;font-size:14px}
+.opt b{display:inline-block;min-width:22px}
+.rec{display:inline-block;font:700 11px system-ui;letter-spacing:.04em;text-transform:uppercase;background:var(--accentDim);color:var(--accent);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:1px}
+.row-figs{display:flex;flex-wrap:wrap;gap:26px 22px;margin-top:16px}
+figure{margin:0;display:flex;flex-direction:column;gap:12px;width:214px}
+figcaption{font-size:13px;color:var(--muted);line-height:18px}
+figcaption b{display:block;color:var(--text);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--sep);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+code{font:13px ui-monospace,"SF Mono",Menlo,monospace;background:var(--surface2);border-radius:6px;padding:1px 5px}
+.scroll{overflow-x:auto}
+
+/* ---------- watch (45 mm, points) ---------- */
+.w{width:198px;height:242px;border-radius:44px;background:#000;color:#f2f4ef;overflow:hidden;position:relative;
+   padding:12px 10px 8px;display:flex;flex-direction:column;gap:6px;
+   font:15px/1.25 -apple-system,"SF Pro Text",system-ui,sans-serif;box-shadow:0 0 0 7px #2a2d28,0 0 0 8px rgba(0,0,0,.25)}
+.w .bar{display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-size:14px;font-weight:600;min-height:18px}
+.w .bar .back{color:#c8f73c}
+.w .time{font-family:"SF Pro Rounded",ui-rounded,system-ui;font-weight:600;font-variant-numeric:tabular-nums}
+.w .num{font-family:"SF Pro Rounded",ui-rounded,system-ui;font-weight:700;font-variant-numeric:tabular-nums}
+.w .r{background:#1d201b;border-radius:14px;min-height:44px;padding:6px 10px;display:flex;gap:8px;align-items:center}
+.w .r .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w .r .s{display:block;color:#9ba095;font-size:12px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w .tile{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none}
+.w .msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:0 8px}
+.w .msg p{margin:0;font-size:14px;line-height:19px}
+.w .msg small{color:#9ba095;font-size:12px;line-height:16px}
+.w .btn{background:#262a23;color:#f2f4ef;border:0;border-radius:999px;min-height:44px;font:600 15px -apple-system,system-ui;width:100%}
+.w .btn.lime{background:#c8f73c;color:#0a0b09}
+.w .btn.red{background:#3a1d1d;color:#ff6b6b}
+.w .note{font-size:11px;color:#9ba095;text-align:center;display:flex;gap:4px;justify-content:center;align-items:center}
+.w .over{font:600 11px system-ui;letter-spacing:.05em;text-transform:uppercase;color:#9ba095;padding:0 4px}
+.w .big{font-family:"SF Pro Rounded",ui-rounded,system-ui;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.w .lime{color:#c8f73c}
+.w .dots{display:flex;gap:4px;justify-content:center}
+.w .dots i{width:16px;height:4px;border-radius:2px;background:#3a3f35}
+.w .dots i.on{background:#c8f73c}
+.w .dots i.cur{background:#f2f4ef}
+.w .fld{flex:1;border-radius:14px;background:#1d201b;padding:6px 8px;text-align:center;border:2px solid transparent}
+.w .fld.focus{border-color:#c8f73c}
+.w .fld small{display:block;color:#9ba095;font-size:11px}
+.w .crown{position:absolute;right:-2px;top:96px;width:6px;height:34px;border-radius:3px;background:#c8f73c;opacity:.9}
+.w .chk{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center}
+.w .chk.done{background:#c8f73c}
+.w .chk.open{border:2px solid #4a5043}
+.w .chk.wait{border:2px dashed #fbbf24}
+.w.big-text{font-size:19px}
+.w.big-text .r{min-height:54px}
+
+/* ---------- complications ---------- */
+.face{width:198px;height:242px;border-radius:44px;background:#000;box-shadow:0 0 0 7px #2a2d28;position:relative;overflow:hidden;color:#f2f4ef;font-family:-apple-system,system-ui}
+.circ{width:52px;height:52px;border-radius:50%;background:#1a1c18;display:grid;place-items:center;position:relative}
+.rect{background:#1a1c18;border-radius:12px;padding:8px 10px;font-size:13px;line-height:16px}
+
+/* ---------- iPhone ---------- */
+.phone{width:300px;border-radius:40px;background:var(--bg);border:8px solid #1b1d19;overflow:hidden;color:var(--text);font-size:15px}
+.phone .sb{display:flex;justify-content:space-between;padding:12px 22px 4px;font:600 14px system-ui}
+.phone .nav{padding:6px 16px 10px}
+.phone .nav .bk{color:var(--accent);font-size:16px}
+.phone .nav h4{margin:8px 0 0;font-size:28px;letter-spacing:-.01em}
+.phone .grp{margin:0 16px 18px;background:var(--surface);border-radius:14px;overflow:hidden}
+.phone .lbl{margin:0 32px 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.phone .help{margin:-12px 32px 18px;font-size:12px;color:var(--muted);line-height:16px}
+.phone .it{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px;border-top:1px solid var(--sep)}
+.phone .it:first-child{border-top:0}
+.phone .it .t{flex:1}
+.phone .it .v{color:var(--muted)}
+.phone .it.red .t{color:var(--danger)}
+.phone .tg{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none}
+.phone .sw{width:50px;height:30px;border-radius:999px;background:var(--tileGreen);position:relative;flex:none}
+.phone .sw::after{content:"";position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff}
+.phone .sw.off{background:var(--surface2)}
+.phone .sw.off::after{left:2px;right:auto}
+
+/* ---------- flows ---------- */
+.flow svg{width:100%;height:auto;display:block}
+.flow text{fill:var(--text);font:13px -apple-system,system-ui}
+.flow .bx{fill:var(--surface);stroke:var(--border)}
+.flow .bx.k{fill:var(--accentDim);stroke:var(--accent)}
+.flow .ln{stroke:var(--muted);stroke-width:1.4;fill:none;marker-end:url(#arr)}
+.flow .sub{fill:var(--muted);font-size:11px}
+
+.w{gap:5px}
+.w .m{display:flex;align-items:baseline;gap:5px;padding:0 4px;line-height:1}
+.w .m b{font:700 27px/1 "SF Pro Rounded",ui-rounded,system-ui;font-variant-numeric:tabular-nums}
+.w .m small{color:#9ba095;font-size:13px}
+.w .m.t b{font-size:36px}
+.w .stack{flex:1;display:flex;flex-direction:column;justify-content:space-evenly}
+.w .two{display:flex;gap:6px}.w .two .btn{font-size:14px;padding:0 4px}
+.w .hr{display:inline-flex;gap:4px;align-items:center;font:600 14px ui-rounded,system-ui;font-variant-numeric:tabular-nums}
+.w.s41{width:176px;height:215px;border-radius:38px;padding:10px 8px 7px}
+.w.s41 .m b{font-size:24px}.w.s41 .m.t b{font-size:32px}
+.w.dim .m b,.w.dim .bar{opacity:.62}
+.w .sys{background:#1c1c1e;border-radius:12px;padding:8px 10px;font-size:12px;line-height:16px;color:#c7c7cc}
+.tag{font:600 11px system-ui;color:var(--warn);background:var(--warnSoft);border-radius:999px;padding:2px 8px}
+figure.sel .w{box-shadow:0 0 0 7px #2a2d28,0 0 0 10px var(--accent)}
+main a{color:var(--accent)}
+.w.big-text .m b{font-size:36px}.w.big-text .m.t b{font-size:50px}.w.big-text .m small{font-size:19px}.w.big-text .btn{font-size:20px}
+ul.plain{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="toolbar" role="toolbar" aria-label="Weergave"><button type="button" onclick="setTheme('light')">Licht</button><button type="button" onclick="setTheme('dark')">Donker</button><button type="button" onclick="setTheme('')">Systeem</button></div>
+<main>
+<h1>Foundry Watch fase 2: hartslag, Run en Ride · ronde 1</h1>
+<p class="meta">APP-1184 · voorstel, nog niet goedgekeurd · bouwt voort op <a href="watch_final.html">het goedgekeurde watch-ontwerp</a> (<a href="watch_final.md">companion</a>, keuze 2A)</p>
+<h2>Brief</h2>
+<p class="lead"><b>Uitkomst:</b> je start een Run of Ride op je pols, ziet tijd, afstand, tempo en hartslag, en bewaart hem in Foundry. Alleen als de watch geen afstand meet, zoals op een fiets binnen, vul je die zelf in. Tijdens een krachtsessie blijft Foundry op het scherm, zie je je hartslag en tellen de ringen mee. <b>Techniek:</b> één Apple-workout (HKWorkoutSession) per activiteit. <b>Grens:</b> geen trainingsschema’s, geen kaart en geen intervallen.</p>
+<h2>Keuzes <small>advies is steeds A</small></h2><div class="grid2">
+<div class="card choice"><h3>1 · Afstand en route</h3><div class="opt"><b>A</b> Alleen de afstand die de watch zelf meet; geen route, geen locatievraag <span class="rec">Advies</span><br><span class="meta">Eén toestemming minder en geen locatiegegevens. Past bij de afspraak dat GPS buiten Foundry valt. De nauwkeurigheid buiten meten we eerst op je eigen watch.</span></div><div class="opt"><b>B</b> Ook je route vastleggen (GPS)<br><span class="meta">Extra locatievraag, meer batterijverbruik en een kaart die nog ontworpen moet worden.</span></div></div>
+<div class="card choice"><h3>2 · Apple-workout bij kracht</h3><div class="opt"><b>A</b> Start vanzelf zodra een lopende krachtsessie op de watch open is <span class="rec">Advies</span><br><span class="meta">Foundry blijft voorop tussen sets en de ringen tellen mee. Uit te zetten op je iPhone. Start je op je telefoon, dan telt de workout vanaf het moment dat je de watch-app opent.</span></div><div class="opt"><b>B</b> Alleen bij Run en Ride<br><span class="meta">Kracht blijft zoals nu: geen hartslag en de watch kan terugvallen naar de wijzerplaat.</span></div></div>
+<div class="card choice"><h3>3 · Wat Foundry van je hartslag bewaart</h3><div class="opt"><b>A</b> Alleen het gemiddelde van een Run of Ride <span class="rec">Advies</span><br><span class="meta">Het veld bestaat al, dus geen wijziging in het datamodel. Hartslag bij kracht zie je op de watch en staat daarna alleen in Apple Gezondheid.</span></div><div class="opt"><b>B</b> Ook het gemiddelde per krachtsessie<br><span class="meta">Nieuw veld op de sessie en een plek in de samenvatting.</span></div><div class="opt"><b>C</b> Niets<br><span class="meta">Hartslag alleen live en in Gezondheid.</span></div></div>
+<div class="card choice"><h3>4 · Pauzeren en stoppen</h3><div class="opt"><b>A</b> Een Pauze-knop onder de cijfers; daarna "Ga door" of "Stop" <span class="rec">Advies</span><br><span class="meta">Altijd zichtbaar, geen verborgen veeg. Stoppen kost twee tikken, dus niet per ongeluk.</span></div><div class="opt"><b>B</b> Knoppen op een aparte pagina links, zoals Apple’s Workout-app<br><span class="meta">Meer ruimte voor cijfers, maar je moet de veeg kennen.</span></div></div>
+</div><h2>Vergelijking keuze 4</h2>
+<div class="row-figs">
+<figure class=sel><div class="w "><div class="bar"><span>Run</span><span class="time">18:24</span></div><div class="stack"><div class="m t"><b>24:10</b><small></small></div><div class="m "><b>4,82</b><small>km</small></div><div class="m "><b>5:01</b><small>/km</small></div><div class="m"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg><b>148</b><small>bpm</small></div></div><button class="btn " type="button">Pauze</button></div><figcaption><b>A · Pauze onder de cijfers</b>Eén scherm voor de hele Run.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Run</span><span class="time">18:24</span></div><div class="stack"><div class="m t"><b>24:10</b><small></small></div><div class="m "><b>4,82</b><small>km</small></div><div class="m "><b>5:01</b><small>/km</small></div><div class="m"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg><b>148</b><small>bpm</small></div></div><div class="dots"><i style="width:6px;height:6px;border-radius:50%"></i><i class="cur" style="width:6px;height:6px;border-radius:50%"></i></div></div><figcaption><b>B · cijferpagina</b>Veeg naar rechts voor de knoppen.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Run</span><span class="time">18:24</span></div><div style="flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center"><button class="btn " type="button">Pauze</button><button class="btn red" type="button">Stop</button></div><div class="dots"><i class="cur" style="width:6px;height:6px;border-radius:50%"></i><i style="width:6px;height:6px;border-radius:50%"></i></div></div><figcaption><b>B · knoppenpagina</b>Links van de cijfers.</figcaption></figure></div>
+<h2>Run en Ride <small>starten, bezig, bewaren</small></h2>
+<div class="row-figs">
+<figure><div class="w "><div class="bar"><span>Foundry</span><span class="time">18:00</span></div><div class="r" style=""><span class="tile" style="background:#c8f73c"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a0b09" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></span><span class="t">Training<span class="s ">Push A · 4 oefeningen</span></span></div><div class="r" style=""><span class="tile" style="background:#0a84ff"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="4" r="1.6"/><path d="M6 10l4-3 4 2-3 5 4 2v5M11 14l-2 4H5M14 9l2 2h3"/></svg></span><span class="t">Run &amp; Ride<span class="s ">1 run · 8,2 km deze week</span></span></div><div class="r" style=""><span class="tile" style="background:#ff9f0a"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d1100" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg></span><span class="t">Vandaag<span class="s ">Nog 640 kcal · 38 g eiwit</span></span></div></div><figcaption><b>Derde rij op de lijst</b>Cijfers uit de bestaande weeksamenvatting. Zonder activiteiten: "Start een run of ride".</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Run &amp; Ride</span><span class="time">18:00</span></div><div class="r" style=""><span class="t">Hardlopen<span class="s ">Buiten</span></span></div><div class="r" style=""><span class="t">Hardlopen<span class="s ">Binnen</span></span></div><div class="r" style=""><span class="t">Fietsen<span class="s ">Buiten</span></span></div><div class="r" style=""><span class="t">Fietsen<span class="s ">Binnen</span></span></div></div><figcaption><b>Kiezen en starten</b>De laatst gebruikte staat bovenaan. Een tik start meteen, met een tik op de pols. Werkt ook offline.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Run</span><span class="time">18:24</span></div><div class="stack"><div class="m t"><b>24:10</b><small></small></div><div class="m "><b>4,82</b><small>km</small></div><div class="m "><b>5:01</b><small>/km</small></div><div class="m"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg><b>148</b><small>bpm</small></div></div><button class="btn " type="button">Pauze</button></div><figcaption><b>Bezig · Run</b>Tempo is het gemiddelde over de hele Run, zonder pauzes, zoals op je iPhone.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Ride</span><span class="time">18:41</span></div><div class="stack"><div class="m t"><b>41:20</b><small></small></div><div class="m "><b>17,4</b><small>km</small></div><div class="m "><b>25,3</b><small>km/u</small></div><div class="m"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg><b>136</b><small>bpm</small></div></div><button class="btn " type="button">Pauze</button></div><figcaption><b>Bezig · Ride</b>Snelheid in plaats van tempo.</figcaption></figure>
+<figure><div class="w dim"><div class="bar"><span>Run</span><span class="time">18:24</span></div><div class="stack"><div class="m t"><b>24</b><small>min</small></div><div class="m "><b>4,82</b><small>km</small></div><div class="m "><b>5:01</b><small>/km</small></div><div class="m"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg><b>148</b><small>bpm</small></div></div></div><figcaption><b>Pols omlaag</b>Altijd-aan scherm: gedimd, hele minuten, geen knop. Na polsbeweging komt alles terug.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Pauze</span><span class="time">18:25</span></div><div class="stack"><div class="m t"><b>24:10</b><small></small></div><div class="m "><b>4,82</b><small>km</small></div><div class="m "><b>5:01</b><small>/km</small></div></div><div class="two"><button class="btn red" type="button">Stop</button><button class="btn lime" type="button">Ga door</button></div></div><figcaption><b>Gepauzeerd</b>Tijd en afstand staan stil. Geen automatische pauze.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Verder</span><span class="time">18:42</span></div><div class="over">Run bewaren?</div><div class="r" style=""><span class="t">8,20 km<span class="s ">Tik om aan te passen</span></span></div><div style="padding:0 6px;font-size:13px;line-height:18px">41:06 · 5:01 /km<br><span style="color:#9ba095">Gem. hartslag 148</span></div><div style="flex:1"></div><div class="two"><button class="btn red" type="button">Wis</button><button class="btn lime" type="button">Bewaar</button></div></div><figcaption><b>Bewaren</b>"Verder" gaat terug naar de pauze. Wis vraagt één bevestiging.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Annuleer</span><span class="time">18:42</span></div><div class="over">Afstand</div><div class="fld focus" style="flex:none"><span class="big" style="font-size:38px">8,20</span><small>km</small></div><div class="note">Draai de Crown · stap 0,05 km</div><div style="flex:1"></div><button class="btn lime" type="button">Klaar</button><span class="crown" aria-hidden="true"></span></div><figcaption><b>Afstand aanpassen</b>Voor de loopband of een fiets binnen. Geldt alleen in Foundry; Gezondheid houdt de gemeten afstand.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Foundry</span><span class="time">18:42</span></div><div class="msg"><p>Run bewaard</p><small>8,20 km · 41:06. Je vindt hem ook op je iPhone.</small><button class="btn " type="button">OK</button></div></div><figcaption><b>Bewaard</b>Terug naar de lijst. Details bewerk je op je iPhone.</figcaption></figure></div>
+<h2>Run en Ride <small>als het anders loopt</small></h2>
+<div class="row-figs">
+<figure><div class="w "><div class="bar"><span>Foundry</span><span class="time">18:42</span></div><div class="msg"><p>Run bewaard op je watch</p><small>Gaat naar Foundry zodra er verbinding is.</small><button class="btn " type="button">OK</button></div></div><figcaption><b>Offline</b>De Run wacht in dezelfde wachtrij als sets. De lijst toont "Offline · 1 activiteit wacht".</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Run</span><span class="time">18:24</span></div><div class="stack"><div class="m t"><b>24:10</b><small></small></div><div class="m "><b>4,82</b><small>km</small></div><div class="m "><b>5:01</b><small>/km</small></div><div class="m"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg><b>– –</b><small>bpm</small></div></div><button class="btn " type="button">Pauze</button></div><figcaption><b>Geen hartslag</b>Losse band of geen leestoestemming: Apple vertelt een app niet welke van de twee. Na 30 seconden staat er één keer "Geen hartslag".</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Verder</span><span class="time">18:42</span></div><div class="over">Ride bewaren?</div><div class="r" style="border:1.5px dashed #fbbf24"><span class="t">Vul afstand in<span class="s ">Niet gemeten</span></span></div><div style="padding:0 6px;font-size:13px;line-height:18px">45:00<br><span style="color:#9ba095">Gem. hartslag 132</span></div><div style="flex:1"></div><div class="two"><button class="btn red" type="button">Wis</button><button class="btn" type="button" disabled style="color:#9ba095">Bewaar</button></div></div><figcaption><b>Geen afstand</b>Foundry bewaart een Run of Ride alleen met een afstand boven nul. Bij fietsen binnen is invullen de normale stap.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Terug</span><span class="time">18:42</span></div><div class="msg"><p>Run wissen?</p><small>Hij komt niet in Foundry en niet in Gezondheid.</small><button class="btn red" type="button">Wis</button></div></div><figcaption><b>Wissen bevestigen</b>"Terug" houdt de Run.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Run</span><span class="time">18:31</span></div><div class="r" style="background:#33270d;min-height:36px"><span class="t" style="font-size:13px;color:#fbbf24;white-space:normal">Gestopt door een andere workout</span></div><div style="padding:0 6px;font-size:14px;line-height:19px"><span class="num">3,20 km</span> · 16:04<br><span style="color:#9ba095">Gem. hartslag 145</span></div><div style="flex:1"></div><div class="two"><button class="btn red" type="button">Wis</button><button class="btn lime" type="button">Bewaar</button></div></div><figcaption><b>Andere app neemt over</b>Een watch draait één workout tegelijk. Wat er al was, kun je bewaren.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Run &amp; Ride</span><span class="time">18:00</span></div><div class="msg"><p>Push A loopt nog</p><small>Rond die eerst af. Daarna kun je een Run starten.</small><button class="btn lime" type="button">Naar Push A</button></div></div><figcaption><b>Krachtsessie loopt</b>Andersom: begint er op je telefoon een krachtsessie tijdens een Run, dan gaat de Run voor.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Foundry</span><span class="time">18:43</span></div><div class="r" style="background:#3a1d1d;min-height:36px"><span class="t" style="font-size:13px;color:#ff6b6b">Run niet in Foundry<span class="s" style="color:#f2c3c3">Afstand klopt niet</span></span></div><div style="padding:0 6px;font-size:13px;line-height:18px">8,20 km · 41:06<br><span style="color:#9ba095">Hij staat wel in Gezondheid.</span></div><div style="flex:1"></div><div class="two"><button class="btn red" type="button">Wis</button><button class="btn lime" type="button">Pas aan</button></div></div><figcaption><b>Geweigerd door Foundry</b>Bij een weigering, of als versturen vijf keer mislukt; dan heet de knop "Opnieuw". Anders dan een set valt een Run nooit stil uit de wachtrij.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Foundry</span><span class="time">18:43</span></div><div class="msg"><p>Deze watch is ontkoppeld</p><small>1 run was nog niet verstuurd. Hij staat in Gezondheid. Koppel opnieuw op je iPhone, bij Profiel › Apple Watch.</small></div></div><figcaption><b>Ontkoppeld met een wachtende Run</b>Ontkoppelen wist de wachtrij, zoals nu. De watch zegt voortaan wat er nog wachtte.</figcaption></figure>
+<figure><div class="w s41"><div class="bar"><span>Run</span><span class="time">18:24</span></div><div class="stack"><div class="m t"><b>24:10</b><small></small></div><div class="m "><b>4,82</b><small>km</small></div><div class="m "><b>5:01</b><small>/km</small></div><div class="m"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg><b>148</b><small>bpm</small></div></div><button class="btn " type="button">Pauze</button></div><figcaption><b>Kleine watch (41 mm)</b>Dezelfde vier cijfers. Na een crash opent de app weer in de lopende Run.</figcaption></figure>
+<figure><div class="w big-text"><div class="bar"><span>Run</span><span class="time">18:24</span></div><div class="stack"><div class="m t"><b>24:10</b><small></small></div><div class="m "><b>4,82</b><small>km</small></div></div><button class="btn " type="button">Pauze</button></div><figcaption><b>Grote tekst</b>Tijd en afstand eerst; tempo en hartslag staan eronder, scrollen met de Crown.</figcaption></figure></div>
+<h2>Kracht <small>met hartslag</small></h2>
+<div class="row-figs">
+<figure><div class="w "><div class="bar"><span class=back>‹ Foundry</span><span class="time">24:10</span></div><div class="over" style="display:flex;justify-content:space-between"><span>Bankdrukken</span><span>set 3/4</span></div><div style="display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 0 0"><span class="big" style="font-size:40px">80</span><span style="color:#9ba095;font-size:15px">kg</span><span class="big" style="font-size:40px;margin-left:6px">× 8</span></div><div class="dots"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div><div style="flex:1;display:grid;place-items:center"><span class="hr" role="img" aria-label="Hartslag 112"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg>112</span></div><button class="btn lime" type="button">Log set</button></div><figcaption><b>Volgende set</b>Hartslag op de vrije regel. Niets anders verandert.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Foundry</span><span class="time">25:02</span></div><div class="over" style="text-align:center">Rust</div><div style="position:relative;width:118px;height:118px;margin:0 auto"><svg width="118" height="118" viewBox="0 0 118 118" aria-hidden="true"><circle cx="59" cy="59" r="52" stroke="#262a23" stroke-width="9" fill="none"/><circle cx="59" cy="59" r="52" stroke="#c8f73c" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="114" transform="rotate(-90 59 59)"/></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px"><span class="big" style="font-size:32px">1:12</span><span class="hr" role="img" aria-label="Hartslag 134"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f2f4ef" aria-hidden="true"><path d="M12 21S3 14.5 3 8.5A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.5C21 14.5 12 21 12 21z"/></svg>134</span></div></div><div class="two"><button class="btn " type="button">+30 s</button><button class="btn " type="button">Klaar</button></div></div><figcaption><b>Rust</b>Hartslag in de ring, zodat je ziet dat je herstelt.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Foundry</span><span class="time">24:10</span></div><div class="over" style="display:flex;justify-content:space-between"><span>Bankdrukken</span><span>set 3/4</span></div><div style="display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 0 0"><span class="big" style="font-size:40px">80</span><span style="color:#9ba095;font-size:15px">kg</span><span class="big" style="font-size:40px;margin-left:6px">× 8</span></div><div class="dots"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div><div style="flex:1;display:grid;place-items:center"></div><button class="btn lime" type="button">Log set</button></div><figcaption><b>Zonder hartslag</b>Geen toestemming, uitgezet of een andere workout loopt: precies het scherm van nu. Loggen werkt altijd.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Push A</span><span class="time">48:20</span></div><div class="msg"><p>Push A afronden?</p><small>14 sets · 5.320 kg · gem. hartslag 118. Samenvatting op je iPhone.</small><button class="btn lime" type="button">Afronden</button></div></div><figcaption><b>Afronden</b>Stopt ook de Apple-workout en bewaart hem in Gezondheid. Annuleer je de sessie, dan wordt hij weggegooid. </figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Foundry</span><span class="time">19:02</span></div><div class="msg"><p>Push A is afgerond</p><small>Op je iPhone. 14 sets · 48 min.</small><button class="btn " type="button">OK</button></div></div><figcaption><b>Elders afgerond</b>Het scherm van nu. De Apple-workout stopt op het eindmoment van de sessie en wordt bewaard; bij annuleren weggegooid. Offline gebeurt dat zodra er weer verbinding is.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Foundry</span><span class="time">24:10</span></div><div class="over" style="display:flex;justify-content:space-between"><span>Bankdrukken</span><span>set 3/4</span></div><div style="display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 0 0"><span class="big" style="font-size:40px">80</span><span style="color:#9ba095;font-size:15px">kg</span><span class="big" style="font-size:40px;margin-left:6px">× 8</span></div><div class="dots"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div><div style="flex:1;display:grid;place-items:center"><span style="font-size:12px;color:#9ba095">Workout gestopt</span></div><button class="btn lime" type="button">Log set</button></div><figcaption><b>Vergeten af te ronden</b>Na 60 minuten zonder set stopt alleen de Apple-workout, met de laatste set als eindtijd. De sessie blijft open; een nieuwe set start een nieuwe workout.</figcaption></figure></div>
+<h2>Toestemming voor Gezondheid</h2><p class="lead">Foundry vraagt dit pas als je het nodig hebt: bij je eerste Run, Ride of krachtsessie op de watch. Daarna vraagt watchOS het zelf, één keer.</p>
+<div class="row-figs">
+<figure><div class="w "><div class="bar"><span>Foundry</span><span class="time">18:00</span></div><div class="msg"><p>Hartslag en ringen</p><small>Foundry leest je hartslag en afstand, en bewaart je training in Gezondheid.</small><button class="btn lime" type="button">Ga verder</button></div></div><figcaption><b>Uitleg vooraf</b>Eén knop die altijd naar de vraag van Apple leidt, zoals Apple het wil. Weigeren doe je daar.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span>Gezondheid</span><span class="time">18:00</span></div><div class="sys"><b style="color:#fff">"Foundry" wil toegang tot je gezondheidsgegevens</b></div><div class="sys">Schrijven: workouts, actieve energie, afstand<br>Lezen: hartslag, actieve energie, afstand</div><div style="flex:1"></div><button class="btn" type="button" style="background:#0a84ff">Bekijk</button></div><figcaption><b>De vraag van watchOS</b>Schets: Apple bepaalt dit scherm. Foundry vraagt niets over gewicht, slaap of medische gegevens.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Run &amp; Ride</span><span class="time">18:00</span></div><div class="msg"><p>Foundry mag geen workouts bewaren</p><small>Zet Workouts aan voor Foundry in de Gezondheid-app op je iPhone.</small><button class="btn " type="button">Opnieuw</button></div></div><figcaption><b>Geweigerd · Run en Ride</b>Zonder deze toestemming kan een Run niet betrouwbaar doorlopen. Loggen op je iPhone blijft mogelijk.</figcaption></figure>
+<figure><div class="w "><div class="bar"><span class=back>‹ Foundry</span><span class="time">24:10</span></div><div class="over" style="display:flex;justify-content:space-between"><span>Bankdrukken</span><span>set 3/4</span></div><div style="display:flex;align-items:baseline;justify-content:center;gap:6px;padding:4px 0 0"><span class="big" style="font-size:40px">80</span><span style="color:#9ba095;font-size:15px">kg</span><span class="big" style="font-size:40px;margin-left:6px">× 8</span></div><div class="dots"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></div><div style="flex:1;display:grid;place-items:center"></div><button class="btn lime" type="button">Log set</button></div><figcaption><b>Geweigerd · kracht</b>Geen melding en geen herhaalde vraag. De sessie werkt zoals nu.</figcaption></figure></div>
+<h2>iPhone · Profiel › Apple Watch</h2><div class="row-figs" style="gap:28px">
+
+<figure style="width:300px"><div class="phone" style="--bg:#f4f5f0;--surface:#fff;--surface2:#e9ece3;--text:#1a2015;--muted:#535e49;--sep:rgba(60,62,50,.1);--accent:#466400;--danger:#b42332;--tileGreen:#34c759"><div class="sb"><span>9:41</span><span>100%</span></div><div class="nav"><span class="bk">‹ Profiel</span><h4>Apple Watch</h4></div><div class="lbl">Op de watch</div><div class="grp"><div class="it"><span class="t">Training</span><span class="sw"></span></div><div class="it"><span class="t">Run &amp; Ride</span><span class="sw"></span></div><div class="it"><span class="t">Vandaag</span><span class="sw"></span></div></div><div class="lbl">Training</div><div class="grp"><div class="it"><span class="t">Tik bij einde rust</span><span class="sw"></span></div><div class="it"><span class="t">Hartslag en ringen</span><span class="sw"></span></div></div><div class="help">Bewaart je krachtsessie als workout in Apple Gezondheid en houdt Foundry op het scherm. Gebruikt meer batterij.</div><div class="grp"><div class="it red"><span class="t">Ontkoppelen</span></div></div></div><figcaption><b>Licht</b>Nieuw: de rij "Run &amp; Ride" en de schakelaar "Hartslag en ringen".</figcaption></figure>
+<figure style="width:300px"><div class="phone" style="--bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--text:#f2f4ef;--muted:#9ba095;--sep:rgba(255,255,255,.14);--accent:#c8f73c;--danger:#ff6b6b;--tileGreen:#30d158"><div class="sb"><span>9:41</span><span>100%</span></div><div class="nav"><span class="bk">‹ Profiel</span><h4>Apple Watch</h4></div><div class="lbl">Op de watch</div><div class="grp"><div class="it"><span class="t">Training</span><span class="sw"></span></div><div class="it"><span class="t">Run &amp; Ride</span><span class="sw"></span></div><div class="it"><span class="t">Vandaag</span><span class="sw"></span></div></div><div class="lbl">Training</div><div class="grp"><div class="it"><span class="t">Tik bij einde rust</span><span class="sw"></span></div><div class="it"><span class="t">Hartslag en ringen</span><span class="sw off"></span></div></div><div class="help">Bewaart je krachtsessie als workout in Apple Gezondheid en houdt Foundry op het scherm. Gebruikt meer batterij.</div><div class="grp"><div class="it red"><span class="t">Ontkoppelen</span></div></div></div><figcaption><b>Donker, hartslag uit</b>De watch vraagt dan bij kracht ook geen toestemming. Run en Ride blijven hun hartslag tonen.</figcaption></figure></div>
+<h2>Gegevens <small>geen nieuwe tabel of nieuw veld</small></h2>
+<div class="card scroll"><table>
+<tr><th>Wat</th><th>In Foundry</th><th>In Apple Gezondheid</th></tr>
+<tr><td>Run of Ride</td><td>Sport, begin, duur zonder pauzes, afstand, binnen/buiten, gemiddelde hartslag</td><td>Workout met hartslag, energie en afstand</td></tr>
+<tr><td>Krachtsessie</td><td>Zoals nu: sets en tijden. Geen hartslag.</td><td>Workout met hartslag en energie</td></tr>
+<tr><td>Actieve energie</td><td>Nooit. Verandert je voedingsdoel niet.</td><td>Ja, voor de ringen</td></tr>
+</table>
+<ul class="plain">
+<li>De watch-API krijgt één nieuwe wijziging, <code>activity.log</code>. Die gebruikt de bestaande tabellen <code>activities</code> en <code>enduranceActivityDetails</code>, en de bestaande bon <code>watchChange</code> tegen dubbel opslaan. De sleutel van de wijziging wordt ook <code>clientEntryId</code>. Bestaande gegevens veranderen niet.</li>
+<li>De schakelaars reizen mee met de koppeling, zoals de huidige instellingen. Standaard staan ze aan; zonder iPhone in de buurt geldt de laatst ontvangen stand.</li>
+<li>Het endurance-contract verandert: opnemen en offline bewaren mag voortaan op de watch. GPS-routes en schema’s blijven erbuiten.</li>
+<li>Verwijder je een Run in Foundry, dan blijft hij in Gezondheid staan, en andersom.</li>
+<li>De gemiddelde hartslag gaat naar de Foundry-server. Daarom passen we de privacyverklaring en het App Store-privacylabel aan vóór de release.</li>
+<li>De import uit Gezondheid (APP-1220) slaat workouts van Foundry over. De toestemming komt nu alleen op de watch; de iPhone krijgt hem pas bij APP-1220.</li>
+</ul></div>
+<h2>Na goedkeuring <small>losse bouwissues</small></h2>
+<div class="card scroll"><table>
+<tr><th>Stap</th><th>Inhoud</th><th>Risico</th></tr>
+<tr><td>1 · Basis en kracht</td><td>HealthKit op de watch, toestemming, workout bij kracht, schakelaar op de iPhone. Nieuwe build en de HealthKit-rechten bij Apple nodig.</td><td>high</td></tr>
+<tr><td>2 · API</td><td><code>activity.log</code>, een wachtrij die een Run vasthoudt tot je kiest, contracten en tests. De server gaat live vóór de nieuwe watch-app.</td><td>med</td></tr>
+<tr><td>3 · Run en Ride</td><td>Alle schermen hierboven. Eerst een meting op je eigen watch: klopt de afstand buiten zonder locatietoestemming?</td><td>high</td></tr>
+<tr><td>4 · Privacy</td><td>Privacyverklaring en App Store-label.</td><td>med</td></tr>
+</table></div>
+<p class="meta" style="margin-top:24px">Bronnen: <a href="https://developer.apple.com/documentation/healthkit/running-workout-sessions">Apple · Running workout sessions</a> (afstand, hartslag en voorop blijven), <a href="https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data">Apple · Authorizing access to health data</a> (geweigerd lezen is niet zichtbaar). Nog te meten op een echte watch: afstand buiten zonder locatietoestemming en batterijverbruik per uur.</p>
+</main>
+<script>
+function setTheme(t){try{if(t){document.documentElement.setAttribute('data-theme',t)}else{document.documentElement.removeAttribute('data-theme')}}catch(e){}}
+const q=new URLSearchParams(location.search).get('theme');if(q)setTheme(q);
+</script>
+</body>
+</html>
