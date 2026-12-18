@@ -17,7 +17,7 @@ Eric chose A for every choice; the screens show A.
 
 ## Import (phase 1)
 
-- **Entry:** Profile › Preferences › Apple Health, iPhone only, value On or Off. The empty Running, Cycling and Body states link to it. Android and web have no row, but show imported data.
+- **Entry:** Profile › Preferences › Apple Health, iPhone only, value On or Off. On iPhone, the empty Running, Cycling and Body states link to it. Android and web have no row and no link, but show imported data.
 - **Order:** explanation, the iOS permission sheet, review, save. Closing the review saves nothing and leaves the import off.
 - **Review:** the last 90 local days, everything checked except likely duplicates. A duplicate overlaps in time with a Foundry activity of the same sport, or with another Health workout of the same sport. Of overlapping Health workouts, the Apple Watch one stays checked. The reason is on the row.
 - **Skipped:** workouts Foundry wrote itself (source bundle id starts with `com.appelent.foundry`), workouts without distance (counted under the list), and sports other than running and cycling.
@@ -35,10 +35,13 @@ Eric chose A for every choice; the screens show A.
 | Reading Health, loading | Review with the standard skeleton rows; the button is disabled |
 | Saving | Button shows "Importeren…" and is disabled; closing is blocked until the batch ends |
 | Offline before saving | Review stays readable; the button is disabled with the standard offline line |
+| Weekly goal invalid (empty, 0, over 1000, decimals) | Bewaar is disabled and the help line names the range; decimals are rounded down on entry |
 | Automatic import fails | Silent; the Apple Health screen shows the last successful check, the next open retries |
 | Health not available (iPad without Health) | No row in Profile |
 
 Large text: the XXXL screenshots show that rows wrap and values move under their label.
+
+Agreed deviation from the design-studies standard: Reading, Saving, Offline and Weekly goal invalid are described here, not drawn, because they reuse the standard skeleton rows, disabled button and offline line unchanged. The build PRs attach screenshots of them as evidence.
 
 ## Progress (phase 2)
 
@@ -59,7 +62,7 @@ Large text: the XXXL screenshots show that rows wrap and values move under their
 | No distance | {n} activiteiten zonder afstand kunnen niet mee. | {n} activities without distance can't be imported. |
 | Import | Importeer {n} items | Import {n} items |
 | Nothing found | Niets gevonden in Gezondheid | Nothing found in Health |
-| Partial | {n} van {m} activiteiten opgeslagen | {n} of {m} activities saved |
+| Partial | {n} van {m} items opgeslagen | {n} of {m} items saved |
 | Delete | Deze activiteit verdwijnt uit je geschiedenis en komt niet terug bij een volgende import. In Apple Gezondheid blijft hij staan. | This activity is removed from your history and won't return with a later import. It stays in Apple Health. |
 | Weight not counted | telt niet mee, je eigen meting gaat voor | not counted, your own entry comes first |
 | Goal | Weekdoel · Nog {n} km · Doel gehaald | Weekly goal · {n} km to go · Goal reached |
@@ -76,12 +79,12 @@ Two new tables, three new optional fields. No existing field changes, so there i
 // Phase 1
 healthImports: defineTable({
   userId: v.string(),
-  key: v.string(), // workout: "workout:<HealthKit UUID>"; weight: "weight:<YYYY-MM-DD>"
+  key: v.string(), // workout: "workout:<HealthKit UUID>"; weight: "weight:<YYYY-MM-DD>" (see "Weight per day")
 }).index("by_user_key", ["userId", "key"]),
 
 activities:               source:       v.optional(v.literal("appleHealth"))
 bodyMetrics:              source:       v.optional(v.literal("appleHealth"))
-enduranceActivityDetails: maxHeartRate: v.optional(v.number())
+enduranceActivityDetails: maxHeartRate: v.optional(v.number()) // read-only, set by the import
 
 // Phase 2
 enduranceGoals: defineTable({
@@ -92,11 +95,14 @@ enduranceGoals: defineTable({
 ```
 
 - **Ledger:** a row means "seen": imported, or unchecked in the review. It is written in the same transaction as the record. Deleting an activity or weigh-in leaves the row, so the item cannot return and the existing delete mutations do not change. The key is stored, not the content.
-- **Weight per day:** the key is the local day and not the sample's UUID. Otherwise, deleting a weigh-in would bring in the next measurement of that day.
+- **Weight per day:** the key is the day and not the sample's UUID. Otherwise, deleting a weigh-in would bring in the next measurement of that day. The day comes from the sample's own time zone (`HKMetadataKeyTimeZone`) when Health stores one, otherwise the reading iPhone's zone. Foundry stores no account time zone, so two iPhones in different zones can file a measurement near midnight under two days; the result is at most one extra weigh-in, which can be deleted. Accepted for phase 1.
 - **`source` absent** means logged by hand. It is set by the import only and cannot be edited.
-- **Same-day weight:** both records stay. Every reader (Body, the trend, the latest weight used for bodyweight exercises, connected apps) uses one rule in `packages/core`: a manual weigh-in wins over a Health one on the same local day.
+- **`clientEntryId`:** an imported activity uses its ledger key (`workout:<uuid>`), so the existing idempotency index also rejects a second insert.
+- **`maxHeartRate`:** shown on the detail screen, not editable and not added to `editableFields`; an edit keeps it.
+- **Same-day weight:** both records stay. One rule in `packages/core` decides: on the same day, a manual row with a weight wins over a Health one; a manual row with only body fat or measurements does not hide it. The Convex `bodyMetrics.latest` and `list` queries apply the rule on the server, so connected apps and the latest weight for bodyweight exercises get it too; Body and the trend read those queries.
 - **Server checks:** the import mutation requires the signed-in account, takes at most 50 items, applies the limits of the existing create mutations, and skips keys already in the ledger. A retry is safe.
 - **Export and deletion:** `enduranceGoals` and the new fields are exported. `healthImports` is bookkeeping (`export: false`) and is removed with the account.
+- **Test-data reset:** Load and Clear remove `healthImports` with the other personal records (it is not a `preference`), so a later "Check now" may offer Health items again in a review. Phase 1 adds this line to [test data](../../docs/contracts/test-data.md).
 - **Against option B:** B needs an `externalId` and index on two tables, a third table for deleted items, and changes to two delete mutations.
 
 ## Platform
@@ -119,4 +125,4 @@ To prove on a device in phase 1: workout UUIDs are the same on two iPhones that 
 
 `apps/mobile/src/features/profile/profile-screen.tsx`, `training/endurance/endurance-progress.tsx`, `training/endurance/endurance-detail-screen.tsx`, `training/activity/activity-row.tsx`, `training/progress/body-metrics-panel.tsx`, `src/components/progress/BodyMetricsPanel.tsx`, `convex/enduranceActivities.ts`, `convex/activities.ts`, `convex/bodyMetrics.ts`, `convex/lib/personalData.ts`. Row, card, chart and badge styles come from [cards-charts_final](cards-charts_final.md).
 
-Sources: the issue, the shipped screens above, Apple's HealthKit authorization documentation and the library's README. Values on the screens are made up.
+Sources: the issue, the shipped screens above, Apple's HealthKit authorization documentation and the library's README. Values on the screens are made up. The five rides on the review screen all fall in one week, which is why Fietsen shows no speed line.
