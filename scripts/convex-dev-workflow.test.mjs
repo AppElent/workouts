@@ -63,19 +63,23 @@ describe("Convex dev workflow", () => {
 		expect(steps).not.toMatch(/prod:\*\)|preview:\*\)/);
 	});
 
-	it("checks the ref and key before installing, then pushes only functions", () => {
+	it("checks the ref and key before installing, then pushes only functions and lists them", () => {
 		const guard = stepIndex("name: Guard ref");
 		const key = stepIndex("name: Check dev key");
 		const checkout = stepIndex("uses: actions/checkout@");
 		const setup = stepIndex("uses: ./.github/actions/setup");
 		const build = stepIndex("run: pnpm build:packages");
-		const push = stepIndex("run: pnpm exec convex deploy");
+		const push = stepIndex("run: pnpm exec convex deploy\n");
+		const spec = stepIndex("name: Function spec");
 		expect(guard).toBeLessThan(key);
 		expect(key).toBeLessThan(checkout);
 		expect(checkout).toBeLessThan(setup);
 		expect(setup).toBeLessThan(build);
 		expect(build).toBeLessThan(push);
-		expect(steps).toMatch(/run: pnpm exec convex deploy\s*$/);
+		expect(push).toBeLessThan(spec);
+		expect(steps.slice(spec)).toContain("pnpm exec convex function-spec >");
+		expect(steps.slice(spec)).toContain('>> "$GITHUB_STEP_SUMMARY"');
+		expect(steps.match(/convex deploy/g)).toHaveLength(1);
 		expect(steps).not.toMatch(/--cmd|wrangler|CONVEX_DEPLOYMENT=/);
 	});
 
