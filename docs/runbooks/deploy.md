@@ -26,6 +26,7 @@ previews are in `.github/workflows/preview.yml`.
 | Credentials | GitHub Environments `staging` and `production`, written by `pnpm env:apply <environment> --only github`. The `Check environment` step checks the `prod:` key prefix and every GitHub-routed name before anything ships |
 | Build | Both targets run `pnpm build:packages`, then `convex deploy --cmd` with `pnpm build`. `CLOUDFLARE_ENV` (`staging`, or empty for production) picks the Worker at build time; the `Guard Worker name` step compares `dist/server/wrangler.json` with the expected Worker |
 | Sentry | Release `foundry@<version>+<short sha>` (or `SENTRY_RELEASE`) for the client, the Worker and the source maps. The client reads `VITE_SENTRY_ENVIRONMENT` (`staging` or `production`); the Worker reads its Wrangler var `environment_name` |
+| Migrations | `convex/migrations.ts` lists the backfills (`@convex-dev/migrations`). The **Run migrations** step runs them on staging and production after `convex deploy` and before the Worker, and **Convex dev** runs them on shared dev; the run summary lists each one. `pnpm deploy:staging` / `deploy:production` skip it, so the next CI deploy finishes the backfill |
 | Mobile | The installed preview app (EAS `preview`) stays on the production backend; staging web does not change what it sees |
 | By hand | `pnpm deploy:staging` / `pnpm deploy:production` run the same steps through `env.mjs exec <environment> --only github`, with the values read from Infisical |
 

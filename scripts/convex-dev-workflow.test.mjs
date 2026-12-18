@@ -69,7 +69,8 @@ describe("Convex dev workflow", () => {
 			workflow.indexOf("    steps:"),
 		);
 		expect(job).not.toMatch(/\n {4}env:/);
-		expect(job).toMatch(/\n {4}timeout-minutes: 15\n/);
+		// 15 minutes for the push plus 30 for Run migrations (APP-1860).
+		expect(job).toMatch(/\n {4}timeout-minutes: 45\n/);
 		const keyed = [
 			...steps.matchAll(
 				/\n {6}- name: ([^\n]+)\n(?:(?! {6}- )[^\n]*\n)*? {10}CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/g,
@@ -78,6 +79,7 @@ describe("Convex dev workflow", () => {
 		expect(keyed).toEqual([
 			"Check dev key",
 			"Push functions to dev",
+			"Run migrations",
 			"Function spec",
 		]);
 		expect(workflow.match(/secrets\.CONVEX_DEPLOY_KEY/g)).toHaveLength(

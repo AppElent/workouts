@@ -302,9 +302,30 @@ export default defineSchema({
 		// Read-only, set by the Apple Health import.
 		maxHeartRate: v.optional(v.number()),
 		effort: v.optional(v.number()),
+		// Best-effort ranking (APP-1860, ADR 0019): `bestEffortRank` from
+		// `@foundry/core`, written with the Activity. Absent only on rows from
+		// before the `backfillBestEffortRank` migration; the narrow step makes
+		// `sport` and `occurredAt` required.
+		sport: v.optional(enduranceSport),
+		occurredAt: v.optional(v.number()),
+		paceBandMeters: v.optional(v.number()),
+		secondsPerKm: v.optional(v.number()),
 	})
 		.index("by_activity", ["activityId"])
-		.index("by_user", ["userId"]),
+		.index("by_user", ["userId"])
+		.index("by_user_sport_band_pace", [
+			"userId",
+			"sport",
+			"paceBandMeters",
+			"secondsPerKm",
+			"occurredAt",
+		])
+		.index("by_user_sport_distance", [
+			"userId",
+			"sport",
+			"distanceMeters",
+			"occurredAt",
+		]),
 
 	// One optional weekly distance goal per sport (APP-1816). Whole kilometres.
 	enduranceGoals: defineTable({

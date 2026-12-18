@@ -86,6 +86,9 @@ const RULES: Record<
 	longestRide: { sport: "cycling", minMeters: 0 },
 };
 
+// Run minimums are stored per Activity as `paceBandMeters` (APP-1860): a new
+// running kind needs a backfill of that field.
+
 /** A badge needs at least this many qualifying activities. */
 export const BEST_EFFORT_MIN_QUALIFYING = 2;
 
@@ -112,6 +115,46 @@ function compare(
 				a.durationSeconds * b.distanceMeters -
 				b.durationSeconds * a.distanceMeters;
 	return better || a.occurredAt - b.occurredAt || a.id.localeCompare(b.id);
+}
+
+/**
+ * Values stored with each Activity's details so an index can rank best
+ * efforts without reading the whole history (APP-1860, ADR 0019). Written in
+ * the same mutation as the Activity, so they never lag behind it.
+ */
+export type BestEffortRank = {
+	sport: EnduranceSport;
+	occurredAt: number;
+	/** Runs only: the largest best-effort minimum the run reaches, else 0. */
+	paceBandMeters?: number;
+	/** Runs only, when distance and duration are above zero. */
+	secondsPerKm?: number;
+};
+
+/** The run distance bands that hold best-effort candidates, longest first. */
+export const BEST_EFFORT_PACE_BANDS = [
+	...new Set(
+		BEST_EFFORT_KINDS.map((kind) => RULES[kind])
+			.filter((rule) => rule.sport === "running" && rule.minMeters > 0)
+			.map((rule) => rule.minMeters),
+	),
+].sort((a, b) => b - a);
+
+export function bestEffortRank(activity: {
+	sport: EnduranceSport;
+	occurredAt: number;
+	distanceMeters: number;
+	durationSeconds: number;
+}): BestEffortRank {
+	const { sport, occurredAt, distanceMeters, durationSeconds } = activity;
+	if (sport !== "running") return { sport, occurredAt };
+	const paceBandMeters =
+		BEST_EFFORT_PACE_BANDS.find((band) => distanceMeters >= band) ?? 0;
+	const secondsPerKm =
+		distanceMeters > 0 && durationSeconds > 0
+			? (durationSeconds * 1000) / distanceMeters
+			: undefined;
+	return { sport, occurredAt, paceBandMeters, secondsPerKm };
 }
 
 /**

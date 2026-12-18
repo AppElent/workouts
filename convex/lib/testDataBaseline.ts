@@ -1,4 +1,5 @@
 import {
+	bestEffortRank,
 	ENDURANCE_SPORTS,
 	type EnduranceSport,
 	normalizePersonalFood,
@@ -140,12 +141,19 @@ export async function loadTestDataBaseline(
 			createdAt: now,
 			updatedAt: now,
 		});
+		const distanceMeters = index === 0 ? 5000 : 25000;
 		await ctx.db.insert("enduranceActivityDetails", {
 			userId,
 			activityId,
-			distanceMeters: index === 0 ? 5000 : 25000,
+			distanceMeters,
 			environment: "outdoor",
 			effort: 5,
+			...bestEffortRank({
+				sport,
+				occurredAt: at(2 + index * 3),
+				distanceMeters,
+				durationSeconds: 1800 + index * 1800,
+			}),
 		});
 	}
 	for (const daysAgo of [0, 10, 20])

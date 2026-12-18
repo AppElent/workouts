@@ -49,6 +49,7 @@ import type * as lib_watchHttp from "../lib/watchHttp.js";
 import type * as lib_watchKeys from "../lib/watchKeys.js";
 import type * as lib_watchRateLimits from "../lib/watchRateLimits.js";
 import type * as lib_wods from "../lib/wods.js";
+import type * as migrations from "../migrations.js";
 import type * as nutritionActivityMarker from "../nutritionActivityMarker.js";
 import type * as nutritionAi from "../nutritionAi.js";
 import type * as nutritionDiary from "../nutritionDiary.js";
@@ -121,6 +122,7 @@ declare const fullApi: ApiFromModules<{
   "lib/watchKeys": typeof lib_watchKeys;
   "lib/watchRateLimits": typeof lib_watchRateLimits;
   "lib/wods": typeof lib_wods;
+  migrations: typeof migrations;
   nutritionActivityMarker: typeof nutritionActivityMarker;
   nutritionAi: typeof nutritionAi;
   nutritionDiary: typeof nutritionDiary;
@@ -173,5 +175,6 @@ export declare const internal: FilterApi<
 >;
 
 export declare const components: {
+  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
 };

@@ -1,10 +1,12 @@
 import {
 	BEST_EFFORT_KINDS,
+	BEST_EFFORT_PACE_BANDS,
+	bestEffortRank,
 	bestEfforts as findBestEfforts,
 	validateEnduranceInput,
 } from "@foundry/core";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { getOwned, requireOwned, requireUserId } from "./lib/auth";
@@ -126,6 +128,7 @@ export const create = mutation({
 			elevationGainMeters: args.elevationGainMeters,
 			averageHeartRate: args.averageHeartRate,
 			effort: args.effort,
+			...bestEffortRank(args),
 		});
 		return id;
 	},
@@ -175,6 +178,7 @@ export const update = mutation({
 			updatedAt: Date.now(),
 		});
 		await ctx.db.patch(detail._id, {
+			...bestEffortRank({ ...input, sport: activity.sport }),
 			distanceMeters: input.distanceMeters,
 			environment:
 				input.environment === null
@@ -211,16 +215,14 @@ export const remove = mutation({
 	},
 });
 
-/**
- * Bounds the best-efforts read: two index ranges joined in memory, so the
- * query stays within Convex's per-call limits. An Activity without details is
- * skipped rather than failing every badge.
- */
-const BEST_EFFORT_SCAN = 4000;
+/** Enough rows per index range for the "at least two qualifying" rule. */
+const BEST_EFFORT_TAKE = 2;
 
 /**
- * Best efforts from whole Activities (ADR 0019): computed on every read and
- * never stored, so an edit or delete corrects them at once.
+ * Best efforts from whole Activities (ADR 0019): computed on every read from
+ * per-Activity ranking written with the Activity (APP-1860), so an edit or
+ * delete corrects them at once, at any history length. Reads a few index rows;
+ * `@foundry/core` still makes the exact comparison and applies the rules.
  */
 export const bestEfforts = query({
 	args: {},
@@ -235,31 +237,15 @@ export const bestEfforts = query({
 	),
 	handler: async (ctx) => {
 		const userId = await requireUserId(ctx);
-		const activities = await ctx.db
-			.query("activities")
-			.withIndex("by_user_occurred_at", (q) => q.eq("userId", userId))
-			.order("desc")
-			.take(BEST_EFFORT_SCAN);
-		const details = await ctx.db
+		const unranked = await ctx.db
 			.query("enduranceActivityDetails")
-			.withIndex("by_user", (q) => q.eq("userId", userId))
-			.take(BEST_EFFORT_SCAN);
-		const distanceById = new Map(
-			details.map((detail) => [detail.activityId, detail.distanceMeters]),
-		);
-		const candidates = activities.flatMap((activity) => {
-			const distanceMeters = distanceById.get(activity._id);
-			if (distanceMeters === undefined) return [];
-			return [
-				{
-					id: activity._id,
-					sport: activity.sport,
-					occurredAt: activity.occurredAt,
-					durationSeconds: activity.durationSeconds,
-					distanceMeters,
-				},
-			];
-		});
+			.withIndex("by_user_sport_distance", (q) =>
+				q.eq("userId", userId).eq("sport", undefined),
+			)
+			.first();
+		const candidates = unranked
+			? await unrankedCandidates(ctx, userId)
+			: await rankedCandidates(ctx, userId);
 		return findBestEfforts(candidates).map((effort) => ({
 			kind: effort.kind,
 			id: effort.id as Id<"activities">,
@@ -269,3 +255,91 @@ export const bestEfforts = query({
 		}));
 	},
 });
+
+type Detail = Doc<"enduranceActivityDetails">;
+
+/**
+ * The fastest runs of each pace band and the longest rides, plus the earliest
+ * ride that ties the longest (the distance index orders ties newest first).
+ */
+async function rankedCandidates(ctx: QueryCtx, userId: string) {
+	const details = ctx.db.query("enduranceActivityDetails");
+	const runs = await Promise.all(
+		BEST_EFFORT_PACE_BANDS.map((band) =>
+			details
+				.withIndex("by_user_sport_band_pace", (q) =>
+					q
+						.eq("userId", userId)
+						.eq("sport", "running")
+						.eq("paceBandMeters", band),
+				)
+				.take(BEST_EFFORT_TAKE),
+		),
+	);
+	const rides = await details
+		.withIndex("by_user_sport_distance", (q) =>
+			q.eq("userId", userId).eq("sport", "cycling"),
+		)
+		.order("desc")
+		.take(BEST_EFFORT_TAKE);
+	const longest = rides[0];
+	const earliestLongest = longest
+		? await details
+				.withIndex("by_user_sport_distance", (q) =>
+					q
+						.eq("userId", userId)
+						.eq("sport", "cycling")
+						.eq("distanceMeters", longest.distanceMeters),
+				)
+				.first()
+		: null;
+	const found = new Map<Id<"activities">, Detail>();
+	for (const detail of [...runs.flat(), ...rides, earliestLongest])
+		if (detail) found.set(detail.activityId, detail);
+	const candidates = await Promise.all(
+		[...found.values()].map(async (detail) => {
+			const activity = await ctx.db.get(detail.activityId);
+			return activity ? [candidate(activity, detail.distanceMeters)] : [];
+		}),
+	);
+	return candidates.flat();
+}
+
+/**
+ * The read from before APP-1860, while any of the user's rows still lacks the
+ * ranking. Retired with the `backfillBestEffortRank` migration's narrow step.
+ * Bounded by two index ranges joined in memory; an Activity without details
+ * is skipped rather than failing every badge.
+ */
+const UNRANKED_SCAN = 4000;
+
+async function unrankedCandidates(ctx: QueryCtx, userId: string) {
+	const activities = await ctx.db
+		.query("activities")
+		.withIndex("by_user_occurred_at", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(UNRANKED_SCAN);
+	const details = await ctx.db
+		.query("enduranceActivityDetails")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.take(UNRANKED_SCAN);
+	const distanceById = new Map(
+		details.map((detail) => [detail.activityId, detail.distanceMeters]),
+	);
+	return activities.flatMap((activity) => {
+		const distanceMeters = distanceById.get(activity._id);
+		return distanceMeters === undefined
+			? []
+			: [candidate(activity, distanceMeters)];
+	});
+}
+
+function candidate(activity: Doc<"activities">, distanceMeters: number) {
+	return {
+		id: activity._id,
+		sport: activity.sport,
+		occurredAt: activity.occurredAt,
+		durationSeconds: activity.durationSeconds,
+		distanceMeters,
+	};
+}
