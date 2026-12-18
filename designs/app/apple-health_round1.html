@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Foundry Apple Gezondheid</title><style>
+/* Layout: phones in rows per flow, same shared styles as cards-charts_final.html. Colours are the runtime tokens from apps/mobile/src/theme/palette.ts
+   and tokens.ts (sportMeta / lightSportMeta). Type sizes follow tokens.ts `type`, multiplied by --k. */
+:root{
+  --bg:#f4f5f0;--surface:#ffffff;--surface2:#e9ece3;--surface3:#dfe3d7;--text:#1a2015;--muted:#535e49;--faint:#606b57;
+  --border:rgba(26,32,21,.12);--sep:rgba(60,62,50,.10);--accent:#466400;--accentFill:#c8f73c;--accentDim:rgba(70,100,0,.10);--onAccent:#0a0b09;
+  --warn:#865500;--warnSoft:rgba(134,85,0,.09);--danger:#b42332;
+  --sStr:#466400;--sStrDim:rgba(70,100,0,.10);--sRun:#9d430a;--sRunDim:rgba(157,67,10,.10);
+  --sRide:#086878;--sRideDim:rgba(8,104,120,.10);--sWod:#b42342;--sWodDim:rgba(180,35,66,.10);
+  --bar:#cfd5c4;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--surface3:#262a23;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--sep:rgba(255,255,255,.14);--accent:#c8f73c;--accentFill:#c8f73c;--accentDim:rgba(200,247,60,.13);--onAccent:#0a0b09;
+  --warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--danger:#ff6b6b;
+  --sStr:#c8f73c;--sStrDim:rgba(200,247,60,.14);--sRun:#ff8a4c;--sRunDim:rgba(255,138,76,.14);
+  --sRide:#4fd1e3;--sRideDim:rgba(79,209,227,.14);--sWod:#ff5d73;--sWodDim:rgba(255,93,115,.14);
+  --bar:#33382f;color-scheme:dark;
+}}
+:root[data-theme="dark"], .force-dark{
+  --bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--surface3:#262a23;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;
+  --border:rgba(255,255,255,.07);--sep:rgba(255,255,255,.14);--accent:#c8f73c;--accentFill:#c8f73c;--accentDim:rgba(200,247,60,.13);--onAccent:#0a0b09;
+  --warn:#fbbf24;--warnSoft:rgba(251,191,36,.12);--danger:#ff6b6b;
+  --sStr:#c8f73c;--sStrDim:rgba(200,247,60,.14);--sRun:#ff8a4c;--sRunDim:rgba(255,138,76,.14);
+  --sRide:#4fd1e3;--sRideDim:rgba(79,209,227,.14);--sWod:#ff5d73;--sWodDim:rgba(255,93,115,.14);
+  --bar:#33382f;color-scheme:dark;
+}
+.force-light{
+  --bg:#f4f5f0;--surface:#ffffff;--surface2:#e9ece3;--surface3:#dfe3d7;--text:#1a2015;--muted:#535e49;--faint:#606b57;
+  --border:rgba(26,32,21,.12);--sep:rgba(60,62,50,.10);--accent:#466400;--accentFill:#c8f73c;--accentDim:rgba(70,100,0,.10);--onAccent:#0a0b09;
+  --warn:#865500;--warnSoft:rgba(134,85,0,.09);--danger:#b42332;
+  --sStr:#466400;--sStrDim:rgba(70,100,0,.10);--sRun:#9d430a;--sRunDim:rgba(157,67,10,.10);
+  --sRide:#086878;--sRideDim:rgba(8,104,120,.10);--sWod:#b42342;--sWodDim:rgba(180,35,66,.10);
+  --bar:#cfd5c4;color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,"SF Pro Text",system-ui,sans-serif}
+main{max-width:1500px;margin:0 auto;padding-block:24px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:21px;margin:56px 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h2 small{font-weight:500;color:var(--muted);font-size:14px;margin-left:8px}
+h3{font-size:16px;margin:28px 0 6px}
+p.lead{color:var(--muted);max-width:780px;margin:0 0 12px}
+.meta{color:var(--muted);font-size:13px}
+a{color:var(--accent)}
+code{font:13px ui-monospace,"SF Mono",Menlo,monospace;background:var(--surface2);border-radius:6px;padding:1px 5px}
+.toolbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding-block:8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:flex-end}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px}
+.seg button{font:600 13px system-ui;background:transparent;color:var(--text);border:0;border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.seg button:focus-visible,.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seglabel{font:600 12px system-ui;color:var(--muted);margin-right:6px}
+.card-doc{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px 18px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.opt{border-top:1px solid var(--sep);padding:8px 0 2px;font-size:14px}
+.opt b{display:inline-block;min-width:22px}
+.rec{display:inline-block;font:700 11px system-ui;letter-spacing:.04em;text-transform:uppercase;background:var(--accentDim);color:var(--accent);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:1px}
+.rule{font-size:15px;max-width:860px}
+.rule li{margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--sep);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto}
+
+/* ---------- matrix ---------- */
+.matrix{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:12px}
+.cell{border-radius:22px;background:var(--bg);color:var(--text);border:1px solid var(--border);padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.cell > .tag{font:600 11px system-ui;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.spec{margin-top:8px;color:var(--muted);font-size:14px;max-width:900px}
+.spec b{color:var(--text)}
+
+/* ---------- phone ---------- */
+.pair{display:flex;flex-wrap:wrap;gap:22px;margin-top:14px;align-items:flex-start}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;width:360px;max-width:100%}
+figcaption{font-size:13px;color:var(--muted);line-height:18px}
+figcaption b{display:block;color:var(--text);font-weight:600}
+.ph{--k:1;width:360px;max-width:100%;border-radius:40px;background:var(--bg);color:var(--text);border:1px solid var(--borderStrong,var(--border));box-shadow:0 0 0 6px var(--surface2);padding:10px 16px 22px;display:flex;flex-direction:column;gap:calc(var(--k)*10px);overflow:hidden;font-size:calc(var(--k)*15px)}
+.xxxl{--k:1.35}
+.cell{--k:1}
+.cell.xxxl{--k:1.35}
+.sb{display:flex;justify-content:space-between;font:600 14px system-ui;padding:4px 12px 6px}
+.lt{font:700 calc(var(--k)*34px)/1.1 system-ui;letter-spacing:-.8px;margin:6px 0 0;color:var(--text)}
+.lt.before-lime{color:var(--accent)}
+.sub{color:var(--muted);font-size:calc(var(--k)*15px)}
+.nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:44px}
+.nav .t{text-align:center;font:600 calc(var(--k)*17px) system-ui}
+.circ{width:40px;height:40px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;color:var(--text)}
+.eyebrow{font:800 calc(var(--k)*11px)/1.3 system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.over{font:700 calc(var(--k)*12px)/1.3 system-ui;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.over.acc{color:var(--accent)}
+.num{font-variant-numeric:tabular-nums}
+
+/* components */
+.card{background:var(--surface);border-radius:18px;padding:calc(var(--k)*14px) 16px;display:flex;flex-direction:column;gap:calc(var(--k)*10px);min-width:0}
+.card.tap{position:relative}
+.chead{display:flex;align-items:center;gap:8px;min-width:0}
+.chead .ct{font:700 calc(var(--k)*18px)/1.25 system-ui;flex:1;min-width:0}
+.chev{color:var(--faint);flex:none}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tiles.two{grid-template-columns:repeat(2,1fr)}
+.tile{background:var(--surface);border-radius:14px;padding:calc(var(--k)*11px) 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile.in{background:var(--surface2)}
+.tile .v{font:800 calc(var(--k)*21px)/1.15 system-ui;font-variant-numeric:tabular-nums;color:var(--text);overflow-wrap:anywhere}
+.tile .v small{font:600 calc(var(--k)*13px) system-ui;color:var(--muted);margin-left:2px}
+.tile .l{font:800 calc(var(--k)*11px)/1.3 system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.tile.hl .v{color:var(--accent)}
+.tile.miss .v{color:var(--faint)}
+.xxxl .tiles{grid-template-columns:1fr;gap:0;background:var(--surface);border-radius:14px}
+.xxxl .tiles .tile{display:grid;grid-template-columns:1fr auto;align-items:baseline;border-radius:0;gap:2px 10px;background:transparent}
+.xxxl .tiles .tile .l{grid-column:1;grid-row:1}
+.xxxl .tiles .tile .v{grid-column:2;grid-row:1;text-align:right}
+.xxxl .tiles .tile .d{grid-column:1 / -1;grid-row:2}
+.xxxl .tiles .tile + .tile{border-top:1px solid var(--sep)}
+.d{font:500 calc(var(--k)*13px)/1.35 system-ui;color:var(--muted);display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}
+.d .ar{font-size:.85em}
+.d b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:4px;background:var(--accentDim);color:var(--accent);border-radius:999px;padding:2px 9px;font:700 calc(var(--k)*12px)/1.5 system-ui;white-space:nowrap}
+.statrow{display:flex;flex-wrap:wrap;gap:6px 20px}
+.statrow .s{display:flex;flex-direction:column;min-width:0}
+.statrow .s .v{font:800 calc(var(--k)*21px)/1.15 system-ui;font-variant-numeric:tabular-nums}
+.statrow .s .v small{font:600 calc(var(--k)*13px) system-ui;color:var(--muted);margin-left:2px}
+.statrow .s .l{font:500 calc(var(--k)*13px) system-ui;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--sep);padding-top:calc(var(--k)*10px);font:500 calc(var(--k)*15px) system-ui;min-height:44px;gap:8px}
+.foot .lnk{color:var(--accent);font-weight:600}
+.empty{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.empty .ic{width:calc(var(--k)*36px);height:calc(var(--k)*36px);border-radius:10px;background:var(--surface2);display:grid;place-items:center;color:var(--muted)}
+.empty .et{font:700 calc(var(--k)*17px)/1.3 system-ui}
+.empty .eb{color:var(--muted);font-size:calc(var(--k)*15px);line-height:1.4}
+.pill{display:flex;justify-content:center;align-items:center;gap:6px;min-height:calc(var(--k)*50px);border-radius:999px;background:var(--accentFill);color:var(--onAccent);font:700 calc(var(--k)*17px) system-ui;padding:0 18px;text-align:center}
+.pill.sec{background:var(--surface2);color:var(--text)}
+.tact{color:var(--accent);font:600 calc(var(--k)*15px) system-ui;min-height:44px;display:flex;align-items:center}
+.vo{display:flex;gap:8px;align-items:flex-start;font:500 12px/1.4 system-ui;color:var(--muted);border:1px dashed var(--borderStrong,var(--sep));border-radius:10px;padding:7px 9px;background:transparent}
+.vo svg{flex:none;margin-top:1px}
+.vo i{font-style:normal;color:var(--text)}
+svg text{font-family:-apple-system,system-ui,sans-serif}
+
+/* highlight */
+.hlc{display:flex;gap:12px;align-items:flex-start}
+.trophy{width:calc(var(--k)*40px);height:calc(var(--k)*40px);border-radius:12px;background:var(--accentDim);color:var(--accent);display:grid;place-items:center;flex:none}
+.hlc .h1{font:700 calc(var(--k)*17px)/1.3 system-ui}
+.hlc .h2{color:var(--muted);font-size:calc(var(--k)*14px);line-height:1.4}
+.chg{display:flex;flex-direction:column}
+.chg .r{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:calc(var(--k)*8px) 0;border-top:1px solid var(--sep);align-items:baseline}
+.chg .r:first-child{border-top:0}
+.chg .n{font:600 calc(var(--k)*15px) system-ui;min-width:0}
+.chg .ft{grid-column:1;color:var(--muted);font-size:calc(var(--k)*13px);font-variant-numeric:tabular-nums}
+.chg .dl{grid-row:1 / span 2;grid-column:2;font:700 calc(var(--k)*14px) system-ui;font-variant-numeric:tabular-nums;text-align:right;color:var(--text)}
+.chg .dl.isrec{color:var(--accent)}
+.chg .dl small{display:block;font:500 calc(var(--k)*12px) system-ui;color:var(--muted)}
+.xxxl .chg .r{grid-template-columns:1fr}
+.xxxl .chg .dl{grid-row:auto;grid-column:1;text-align:left}
+
+/* activity row */
+.arow{display:flex;gap:12px;align-items:center;background:var(--surface);border-radius:14px;padding:calc(var(--k)*10px) 12px;min-height:calc(var(--k)*60px)}
+.alist{display:flex;flex-direction:column;background:var(--surface);border-radius:14px;overflow:hidden}
+.alist .arow{border-radius:0}
+.alist .arow + .arow{box-shadow:inset 64px 1px 0 -63px var(--sep)}
+.alist .arow + .arow{border-top:1px solid var(--sep)}
+.stile{width:calc(var(--k)*40px);height:calc(var(--k)*40px);border-radius:11px;display:grid;place-items:center;flex:none}
+.amain{flex:1;min-width:0}
+.at{font:600 calc(var(--k)*17px)/1.25 system-ui;letter-spacing:-.2px;overflow-wrap:anywhere}
+.as{color:var(--muted);font-size:calc(var(--k)*14px);font-variant-numeric:tabular-nums}
+.am{text-align:right;flex:none}
+.am .mv{font:700 calc(var(--k)*16px) system-ui;font-variant-numeric:tabular-nums}
+.am .ml{color:var(--muted);font-size:calc(var(--k)*12px)}
+.am2{display:none}
+.xxxl .arow{align-items:flex-start}
+.xxxl .am{display:none}
+.xxxl .am2{display:block;font:700 calc(var(--k)*15px) system-ui;font-variant-numeric:tabular-nums;margin-top:2px}
+
+/* macro */
+.mac{display:flex;gap:16px;align-items:center}
+.xxxl .mac{flex-direction:column;align-items:stretch}
+.xxxl .mac .ringwrap{align-self:center}
+.ringwrap{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
+.ringwrap .rl{font:600 calc(var(--k)*13px)/1.3 system-ui;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums;max-width:calc(var(--k)*130px)}
+.ringwrap .rl.warn{color:var(--warn)}
+.mrows{flex:1;display:flex;flex-direction:column;gap:calc(var(--k)*9px);min-width:0}
+.mr{display:flex;flex-direction:column;gap:4px}
+.mr .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mr .nm{font:600 calc(var(--k)*14px) system-ui;color:var(--muted)}
+.mr .vl{font:700 calc(var(--k)*15px) system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mr .vl small{font-weight:500;color:var(--muted)}
+.mr .track{height:6px;border-radius:3px;background:var(--surface3);overflow:hidden}
+.mr .fill{height:100%;background:var(--accent);border-radius:3px}
+.meal{background:var(--surface);border-radius:18px;padding:calc(var(--k)*12px) 16px;display:flex;align-items:center;gap:10px}
+.meal .mt{font:700 calc(var(--k)*17px) system-ui}
+.meal .ms{color:var(--muted);font-size:calc(var(--k)*14px)}
+.meal .k{margin-left:auto;font:600 calc(var(--k)*15px) system-ui;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.plus{width:36px;height:36px;border-radius:50%;background:var(--surface2);color:var(--accent);display:grid;place-items:center;flex:none;font:400 24px/1 system-ui}
+.wstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.wstrip div{border-radius:12px;padding:6px 0;font:600 calc(var(--k)*12px)/1.3 system-ui;color:var(--muted)}
+.wstrip div b{display:block;font:600 calc(var(--k)*18px) system-ui;color:var(--text)}
+.wstrip .sel{background:var(--accentFill);color:var(--onAccent)}
+.wstrip .sel b{color:var(--onAccent)}
+.chips{display:flex;gap:8px;overflow:hidden}
+.chip{background:var(--surface2);border-radius:999px;padding:8px 14px;font:600 calc(var(--k)*14px) system-ui;white-space:nowrap;color:var(--muted)}
+.ghost{border:1px solid var(--sep);border-radius:999px;padding:12px 18px;font:500 calc(var(--k)*16px) system-ui;align-self:flex-start}
+.note{font-size:13px;color:var(--muted);max-width:900px}
+.dont{color:var(--danger);font-weight:700}
+.do{color:var(--accent);font-weight:700}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+.ph{flex:none}
+.pill.off{opacity:.5}
+.grp{background:var(--surface);border-radius:14px;overflow:hidden}
+.row{display:flex;gap:12px;align-items:center;padding:calc(var(--k)*11px) 14px;min-height:calc(var(--k)*48px)}
+.row + .row{border-top:1px solid var(--sep)}
+.row>.lk{min-height:0}.row .m{flex:1;min-width:0}.row .t{font:600 calc(var(--k)*16px)/1.3 system-ui;overflow-wrap:anywhere}
+.row .s{color:var(--muted);font-size:calc(var(--k)*13px);line-height:1.4;font-variant-numeric:tabular-nums}
+.row .v{color:var(--muted);font-size:calc(var(--k)*15px);flex:none}
+.ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none}
+.ck{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;border:2px solid var(--faint)}
+.ck.on{background:var(--accentFill);border-color:var(--accentFill);color:var(--onAccent)}
+.sw{width:51px;height:31px;border-radius:99px;background:var(--surface3);position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw.on{background:var(--accentFill)}.sw.on::after{left:22px}
+.help{color:var(--muted);font-size:calc(var(--k)*13px);line-height:1.45;padding:0 14px}
+.lk{color:var(--accent);font:600 calc(var(--k)*15px) system-ui;min-height:44px;display:flex;align-items:center}
+.red{color:var(--danger)}
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 2px 0}
+.sec .eyebrow{margin:0}.sec .lk{min-height:0;font-size:calc(var(--k)*14px)}
+.warnbox{background:var(--warnSoft);border-radius:14px;padding:12px 14px;font-size:calc(var(--k)*14px);line-height:1.4}
+.warnbox b{color:var(--warn)}
+.sg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface2);border-radius:99px;padding:3px;text-align:center;font:600 calc(min(var(--k),1.15)*12px) system-ui}
+.sg span{padding:8px 2px;border-radius:99px;min-width:0}.sg .on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.track{height:8px;border-radius:4px;background:var(--surface3);overflow:hidden}.track i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.big{font:800 calc(var(--k)*28px)/1.1 system-ui;font-variant-numeric:tabular-nums}.big small{font:600 calc(var(--k)*15px) system-ui;color:var(--muted)}
+.fld{background:var(--surface2);border-radius:14px;padding:14px;text-align:center;font:800 calc(var(--k)*40px)/1.1 system-ui}
+.fld small{font:600 calc(var(--k)*17px) system-ui;color:var(--muted)}
+.choice{border-left:3px solid var(--accent);padding-left:12px}
+body.shot .toolbar,body.shot main>*:not(.on){display:none}body.shot main{max-width:none;padding:24px}body.shot .flow h2{margin-top:0}body.shot .flow .pair{flex-wrap:nowrap}
+pre{background:var(--surface2);border-radius:12px;padding:14px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,monospace}
+</style></head><body>
+<div class="toolbar" role="toolbar" aria-label="Weergave"><span class="seg" data-k="theme"><button data-v="light">Licht</button><button data-v="dark">Donker</button></span><span class="seg" data-k="size"><button data-v="1">Standaard</button><button data-v="1.35">XXXL</button></span></div>
+<main><h1>Apple Gezondheid, beste prestaties en weekdoel · ronde 1</h1>
+<p class="meta"><a href="https://linear.app/appelent/issue/APP-1220">APP-1220</a> · ronde 1 · gekozen: <a href="apple-health_final.html">apple-health_final.html</a></p>
+<p class="lead">Runs, ritten en gewicht uit Apple Gezondheid, met controle vooraf (fase 1). Daarna een weekdoel, een tempolijn en beste prestaties (fase 2). Voorbeeldgegevens, woensdag 16 december 2026.</p>
+<section class="flow" id="import"><h2>Importeren <small>fase 1 · iPhone</small></h2><div class="pair"><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="lt">Profiel</div><div class="sec"><span class="eyebrow">Voorkeuren</span></div><div class="grp"><div class="row"><span class="ico" style="background:#5e5ce6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></span><div class="m"><div class="t ">Weergave</div></div><span class="v">Systeem ›</span></div><div class="row"><span class="ico" style="background:#0a84ff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c5 5 5 11 0 16-5-5-5-11 0-16"/></svg></span><div class="m"><div class="t ">Taal</div></div><span class="v">Nederlands ›</span></div><div class="row"><span class="ico" style="background:#ff2d55"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/></svg></span><div class="m"><div class="t ">Apple Gezondheid</div></div><span class="v">Uit ›</span></div></div></div><figcaption><b>1 · Profiel</b>Eén rij onder Voorkeuren, alleen op iPhone. Dezelfde rij opent de import vanuit de lege staten van Lopen, Fietsen en Lichaam.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">‹</span><span class="t">Apple Gezondheid</span><span></span></div><div class="sub">Haal runs, ritten en je gewicht op uit Apple Gezondheid, zodat je ze niet zelf hoeft te loggen.</div><div class="sec"><span class="eyebrow">Dit leest Foundry</span></div><div class="grp"><div class="row"><span class="stile" style="background:var(--sRunDim);color:var(--sRun)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4.5" r="2"/><path d="M7 21l3-6 3 2 1 5M6 12l3-4 5 1 2 4 3 1M11 9l-1 6"/></svg></span><div class="m"><div class="t ">Hardlopen en fietsen</div><div class="s">Afstand, duur, hartslag, hoogtemeters</div></div></div><div class="row"><span class="stile" style="background:var(--surface2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9a6 6 0 0 1 8 0M12 12l1.5-4"/></svg></span><div class="m"><div class="t ">Gewicht</div><div class="s">Eén meting per dag</div></div></div></div><div class="help">Je kiest eerst zelf wat je importeert. Wat je importeert, hoort bij je Foundry-account: het staat ook op het web, in je export en in apps die je aan Foundry koppelt. Foundry schrijft niets naar Gezondheid.</div><div class="pill ">Verder</div></div><figcaption><b>2 · Uit: eerst uitleg</b>De knop opent het iOS-venster waarin je per soort toestemming geeft. Daarna volgt de controle.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">✕</span><span class="t">Controleren</span><span></span></div><div class="sub">17 september tot en met vandaag. Haal weg wat je niet wilt.</div><div class="sec"><span class="eyebrow">Gewicht</span></div><div class="grp"><div class="row"><span class="ck on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4 4 8-9"/></svg></span><div class="m"><div class="t ">71 dagen</div><div class="s">82,4 → 81,1 kg</div></div></div></div><div class="sec"><span class="eyebrow">Hardlopen · 33 van 35</span><span class="lk">Geen</span></div><div class="grp"><div class="row"><span class="ck on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4 4 8-9"/></svg></span><div class="m"><div class="t ">Di 15 dec · 8,2 km</div><div class="s">44:41 · Apple Watch</div></div></div><div class="row"><span class="ck on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4 4 8-9"/></svg></span><div class="m"><div class="t ">Ma 14 dec · 6,4 km</div><div class="s">32:13 · Apple Watch</div></div></div><div class="row"><span class="ck"></span><div class="m"><div class="t ">Za 12 dec · 10,3 km</div><div class="s">Lijkt op een run die je zelf hebt gelogd</div></div></div><div class="row"><span class="ck"></span><div class="m"><div class="t ">Zo 6 dec · 12,1 km</div><div class="s">Strava · zelfde run als die van je Apple Watch</div></div></div><div class="row"><span class="lk">Toon alle 35</span></div></div><div class="sec"><span class="eyebrow">Fietsen · 5 van 5</span><span class="lk">Geen</span></div><div class="grp"><div class="row"><span class="ck on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4 4 8-9"/></svg></span><div class="m"><div class="t ">Zo 11 okt · 64,2 km</div><div class="s">2:21:00 · Apple Watch</div></div></div></div><div class="help">2 activiteiten zonder afstand kunnen niet mee.</div><div class="pill ">Importeer 109 items</div></div><figcaption><b>3 · Controleren</b>Laatste 90 dagen. Er is nog niets opgeslagen. Dubbele staan uit, met de reden erbij.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">‹</span><span class="t">Apple Gezondheid</span><span></span></div><div class="card"><div class="empty"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/></svg></span><div class="et">Niets gevonden in Gezondheid</div><div class="eb">Er staan geen runs, ritten of metingen in de laatste 90 dagen, of Foundry mag ze niet lezen.</div><div class="eb">Toestemming wijzig je in Instellingen › Apps › Gezondheid › Gegevenstoegang › Foundry.</div></div></div><div class="pill ">Opnieuw controleren</div><div class="help">Zelf loggen blijft gewoon werken.</div></div><figcaption><b>4 · Niets gevonden</b>iOS vertelt een app niet of je toestemming hebt geweigerd. Daarom noemt dit scherm beide oorzaken.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">‹</span><span class="t">Apple Gezondheid</span><span></span></div><div class="grp"><div class="row"><div class="m"><div class="t">Hardlopen en fietsen</div><div class="s">38 geïmporteerd</div></div><span class="sw on"></span></div><div class="row"><div class="m"><div class="t">Gewicht</div><div class="s">71 geïmporteerd</div></div><span class="sw on"></span></div></div><div class="help">Foundry kijkt bij het openen of er iets nieuws is. Laatst gekeken: vandaag 09:40.</div><div class="grp"><div class="row"><span class="lk">Nu controleren</span></div></div><div class="help">Verwijder je een geïmporteerde activiteit of meting, dan komt die niet terug. Ook wat je bij het controleren hebt uitgezet, blijft weg.</div></div><figcaption><b>5 · Aan</b>Nieuwe activiteiten komen binnen als je Foundry opent. Uitzetten laat staan wat er al is.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">✕</span><span class="t">Controleren</span><span></span></div><div class="warnbox"><b>20 van 38 activiteiten opgeslagen</b><br>De verbinding viel weg. Probeer het opnieuw voor de rest.</div><div class="sec"><span class="eyebrow">Hardlopen · nog 13</span></div><div class="grp"><div class="row"><span class="ck on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4 4 8-9"/></svg></span><div class="m"><div class="t ">Vr 6 nov · 7,1 km</div><div class="s">38:20 · Apple Watch</div></div></div><div class="row"><span class="ck on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4 4 8-9"/></svg></span><div class="m"><div class="t ">Wo 4 nov · 5,3 km</div><div class="s">28:54 · Apple Watch</div></div></div></div><div class="pill ">Opnieuw proberen</div></div><figcaption><b>6 · Offline of mislukt</b>Je keuze blijft staan. Opnieuw proberen maakt geen dubbele aan.</figcaption></figure></div></section><section class="flow" id="bron"><h2>Wat je daarna ziet <small>fase 1 · ook op Android en web</small></h2><div class="pair"><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="lt">Activiteiten</div><div class="alist"><div class="arow"><span class="stile" style="background:var(--sRunDim);color:var(--sRun)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4.5" r="2"/><path d="M7 21l3-6 3 2 1 5M6 12l3-4 5 1 2 4 3 1M11 9l-1 6"/></svg></span><div class="amain"><div class="at">Hardloopsessie</div><div class="as">15 dec · 44:41 · Gezondheid</div><div class="am2">8,2 km · 5:27 /km</div></div><div class="am"><div class="mv">8,2 km</div><div class="ml">5:27 /km</div></div></div><div class="arow"><span class="stile" style="background:var(--sRunDim);color:var(--sRun)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4.5" r="2"/><path d="M7 21l3-6 3 2 1 5M6 12l3-4 5 1 2 4 3 1M11 9l-1 6"/></svg></span><div class="amain"><div class="at">Hardloopsessie</div><div class="as">14 dec · 32:13 · Gezondheid</div><div class="am2">6,4 km · 5:02 /km</div></div><div class="am"><div class="mv">6,4 km</div><div class="ml">5:02 /km</div></div></div><div class="arow"><span class="stile" style="background:var(--sRunDim);color:var(--sRun)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4.5" r="2"/><path d="M7 21l3-6 3 2 1 5M6 12l3-4 5 1 2 4 3 1M11 9l-1 6"/></svg></span><div class="amain"><div class="at">Duurloop met Tom</div><div class="as">12 dec · 55:06</div><div class="am2">10,3 km · 5:21 /km</div></div><div class="am"><div class="mv">10,3 km</div><div class="ml">5:21 /km</div></div></div><div class="arow"><span class="stile" style="background:var(--sRideDim);color:var(--sRide)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l4 8"/></svg></span><div class="amain"><div class="at">Fietstocht</div><div class="as">11 okt · 2:21:00 · Gezondheid</div><div class="am2">64,2 km · 27,3 km/u</div></div><div class="am"><div class="mv">64,2 km</div><div class="ml">27,3 km/u</div></div></div></div></div><figcaption><b>7 · Geschiedenis</b>Een geïmporteerde activiteit is een gewone activiteit. De bron staat klein bij de datum.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">‹</span><span class="t">Details</span><span></span></div><div><div class="lt" style="font-size:calc(var(--k)*24px)">Hardloopsessie</div><div class="sub">maandag 14 december 2026 om 07:12</div></div><div class="card"><div class="statrow"><div class="s"><span class="l">Afstand</span><span class="v">6,4<small>km</small></span></div><div class="s"><span class="l">Duur</span><span class="v">32:13</span></div><div class="s"><span class="l">Gemiddeld tempo</span><span class="v">5:02<small>/km</small></span></div></div></div><div class="sec"><span class="eyebrow">Details</span></div><div class="grp"><div class="row"><div class="m"><div class="t ">Gemiddelde hartslag</div></div><span class="v">158 bpm</span></div><div class="row"><div class="m"><div class="t ">Hoogste hartslag</div></div><span class="v">176 bpm</span></div><div class="row"><div class="m"><div class="t ">Locatie</div></div><span class="v">Buiten</span></div><div class="row"><div class="m"><div class="t ">Bron</div></div><span class="v">Apple Gezondheid</span></div></div><div class="pill ">Bewerken</div><div class="lk red" style="justify-content:center">Hardloopsessie verwijderen</div></div><figcaption><b>8 · Details</b>Nieuw: hoogste hartslag en bron. Bewerken mag; een latere import overschrijft je wijziging niet.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">‹</span><span class="t">Details</span><span></span></div><div class="card" style="margin-top:60px;text-align:center"><div class="et" style="font:700 calc(var(--k)*17px) system-ui">Deze activiteit verwijderen?</div><div class="sub">Deze activiteit verdwijnt uit je geschiedenis en komt niet terug bij een volgende import. In Apple Gezondheid blijft hij staan.</div><div class="lk red" style="justify-content:center">Hardloopsessie verwijderen</div><div class="lk" style="justify-content:center;color:var(--text)">Activiteit behouden</div></div></div><figcaption><b>9 · Verwijderen</b>Alleen bij een geïmporteerde activiteit krijgt de bestaande vraag deze extra zin.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="lt">Voortgang</div><div class="sg"><span class="">Oefen.</span><span class="">Lopen</span><span class="">Fietsen</span><span class="on">Lichaam</span></div><div class="tiles two"><div class="tile"><span class="v">81,1<small>kg</small></span><span class="l">Gewicht</span></div><div class="tile"><span class="v">17<small>%</small></span><span class="l">Vetpercentage</span></div></div><div class="sec"><span class="eyebrow">Geschiedenis</span></div><div class="grp"><div class="row"><div class="m"><div class="t ">81,1 kg</div><div class="s">wo 16 dec · Apple Gezondheid</div></div><span class="v"><span class="red">Verwijder</span></span></div><div class="row"><div class="m"><div class="t ">81,3 kg · 17%</div><div class="s">di 15 dec</div></div><span class="v"><span class="red">Verwijder</span></span></div><div class="row"><div class="m"><div class="t ">81,6 kg</div><div class="s">di 15 dec · Apple Gezondheid · telt niet mee, je eigen meting gaat voor</div></div><span class="v"><span class="red">Verwijder</span></span></div><div class="row"><div class="m"><div class="t ">81,4 kg</div><div class="s">ma 14 dec · Apple Gezondheid</div></div><span class="v"><span class="red">Verwijder</span></span></div></div></div><figcaption><b>10 · Lichaam</b>Elke meting toont haar bron. Op een dag met beide telt je eigen meting.</figcaption></figure></div></section><section class="flow" id="voortgang"><h2>Voortgang <small>fase 2</small></h2><div class="pair"><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="lt">Voortgang</div><div class="sg"><span class="">Oefen.</span><span class="on">Lopen</span><span class="">Fietsen</span><span class="">Lichaam</span></div><div class="card"><div class="chead"><span class="ct">Deze week</span><span class="lk" style="min-height:0">Wijzig</span></div><div class="big">14,6 <small>van 25 km</small></div><div class="track"><i style="width:58%"></i></div><div class="d">Nog 10,4 km · 2 runs · 1:16:54 · gem. 5:16 /km</div></div><div class="card"><div class="chead"><span class="ct">Afstand per week</span><span class="d">14,6 km</span></div><svg viewBox="0 0 296 142" width="100%" role="img" aria-label="Afstand per week"><rect x="3.0" y="53.7" width="18.7" height="66.3" rx="4" fill="var(--bar)"/><text x="0.0" y="136" text-anchor="start" font-size="11" font-weight="400" fill="var(--muted)">wk 40</text><rect x="27.7" y="43.5" width="18.7" height="76.5" rx="4" fill="var(--bar)"/><rect x="52.3" y="74.8" width="18.7" height="45.2" rx="4" fill="var(--bar)"/><rect x="77.0" y="30.8" width="18.7" height="89.2" rx="4" fill="var(--bar)"/><rect x="101.7" y="39.5" width="18.7" height="80.5" rx="4" fill="var(--bar)"/><text x="111.0" y="136" text-anchor="middle" font-size="11" font-weight="400" fill="var(--muted)">44</text><rect x="126.3" y="58.8" width="18.7" height="61.2" rx="4" fill="var(--bar)"/><rect x="151.0" y="27.8" width="18.7" height="92.2" rx="4" fill="var(--bar)"/><rect x="175.7" y="48.2" width="18.7" height="71.8" rx="4" fill="var(--bar)"/><rect x="200.3" y="20.9" width="18.7" height="99.1" rx="4" fill="var(--bar)"/><text x="209.7" y="136" text-anchor="middle" font-size="11" font-weight="400" fill="var(--muted)">48</text><rect x="225.0" y="34.0" width="18.7" height="86.0" rx="4" fill="var(--bar)"/><rect x="249.7" y="16.6" width="18.7" height="103.4" rx="4" fill="var(--bar)"/><rect x="274.3" y="66.8" width="18.7" height="53.2" rx="4" fill="var(--accent)"/><text x="283.7" y="136" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">51</text></svg></div><div class="card"><div class="chead"><span class="ct">Tempo over 4 weken</span></div><div class="big">5:21 <small>/km</small></div><div class="d">▲ <b>17 s per km sneller</b> dan 11 weken geleden</div><svg viewBox="0 0 296 98" width="100%" role="img" aria-label="Tempo, laatste 12 weken"><path d="M6.0,70.0 L31.8,62.9 L57.6,66.5 L83.5,52.4 L109.3,45.3 L135.1,48.8 L160.9,34.7 L186.7,38.2 L212.5,24.1 L238.4,20.6 L264.2,13.5 L290.0,10.0 L290.0,80 L6,80Z" fill="var(--surface2)"/><path d="M6.0,70.0 L31.8,62.9 L57.6,66.5 L83.5,52.4 L109.3,45.3 L135.1,48.8 L160.9,34.7 L186.7,38.2 L212.5,24.1 L238.4,20.6 L264.2,13.5 L290.0,10.0" fill="none" stroke="var(--muted)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="290.0" cy="10.0" r="5" fill="var(--accent)"/><text x="0" y="94" font-size="11" fill="var(--muted)">wk 40</text><text x="296" y="94" text-anchor="end" font-size="11" font-weight="700" fill="var(--text)">wk 51</text></svg><div class="help" style="padding:0">Hoger is sneller. Elk punt is het gemiddelde over die week en de drie ervoor.</div></div><div class="card"><div class="chead"><span class="ct">Beste prestaties</span></div><div class="chg"><div class="r"><span class="n">Snelste run van 5 km of meer</span><span class="ft">6,4 km · 14 dec</span><span class="dl">5:02 /km</span></div><div class="r"><span class="n">Snelste run van 10 km of meer</span><span class="ft">10,1 km · 28 nov</span><span class="dl">5:14 /km</span></div></div><div class="help" style="padding:0">Gemiddeld tempo over de hele run, niet over een stuk ervan.</div></div></div><figcaption><b>11 · Lopen</b>Weekdoel, afstand, tempolijn en beste prestaties. De weekkiezer en weektotalen van nu blijven, onder de weekkaart.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="lt">Voortgang</div><div class="sg"><span class="">Oefen.</span><span class="">Lopen</span><span class="on">Fietsen</span><span class="">Lichaam</span></div><div class="card"><div class="chead"><span class="ct">Deze week</span></div><div class="big">0 <small>km</small></div><span class="lk">Weekdoel instellen ›</span></div><div class="card"><div class="chead"><span class="ct">Snelheid over 4 weken</span></div><div class="empty"><div class="eb">Je ziet hier een lijn zodra je in minstens twee weken hebt gefietst.</div></div></div><div class="card"><div class="chead"><span class="ct">Beste prestaties</span></div><div class="chg"><div class="r"><span class="n">Langste rit</span><span class="ft">27,3 km/u · 11 okt</span><span class="dl">64,2 km</span></div></div></div></div><figcaption><b>12 · Fietsen, zonder doel</b>Zonder doel geen balk, alleen het totaal. Met minder dan twee punten geen lijn.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav" style="grid-template-columns:90px 1fr 90px"><span class="lk" style="color:var(--text)">Annuleer</span><span class="t">Weekdoel</span><span class="lk" style="justify-content:flex-end">Bewaar</span></div><div class="sub">Hoeveel wil je per week hardlopen?</div><div class="fld">25 <small>km</small></div><div class="help">De laatste 4 weken liep je gemiddeld 24,7 km per week.</div><div class="lk red" style="justify-content:center">Doel verwijderen</div></div><figcaption><b>13 · Weekdoel</b>Per sport één doel in hele kilometers. Geldt meteen, ook voor deze week.</figcaption></figure><figure><div class="ph"><div class="sb"><span>09:41</span><span>100%</span></div><div class="nav"><span class="circ">‹</span><span class="t">Details</span><span></span></div><div><div class="lt" style="font-size:calc(var(--k)*24px)">Hardloopsessie</div><div class="sub">maandag 14 december 2026 om 07:12</div></div><div><span class="badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM12 14v5M8 20h8M7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5"/></svg> Snelste 5 km of meer</span></div><div class="card"><div class="statrow"><div class="s"><span class="l">Afstand</span><span class="v">6,4<small>km</small></span></div><div class="s"><span class="l">Duur</span><span class="v">32:13</span></div><div class="s"><span class="l">Gemiddeld tempo</span><span class="v">5:02<small>/km</small></span></div></div></div><div class="sec"><span class="eyebrow">Details</span></div><div class="grp"><div class="row"><div class="m"><div class="t ">Gemiddelde hartslag</div></div><span class="v">158 bpm</span></div><div class="row"><div class="m"><div class="t ">Hoogste hartslag</div></div><span class="v">176 bpm</span></div><div class="row"><div class="m"><div class="t ">Locatie</div></div><span class="v">Buiten</span></div><div class="row"><div class="m"><div class="t ">Bron</div></div><span class="v">Apple Gezondheid</span></div></div></div><figcaption><b>14 · Badge</b>Op de activiteit die nu de beste is, ook in de geschiedenis. Pas vanaf twee runs die meetellen.</figcaption></figure></div></section>
+<section id="keuzes"><h2>Keuzes</h2><div class="grid2"><div class="card-doc"><h3 style="margin-top:0">1 · Nieuwe activiteiten na de eerste keer</h3><div class="opt"><b>A</b> Komen vanzelf binnen als je Foundry opent. <span class="rec">advies</span></div><div class="opt"><b>B</b> Elke keer eerst controleren.</div></div><div class="card-doc"><h3 style="margin-top:0">2 · Tempolijn</h3><div class="opt"><b>A</b> Eigen grafiek onder de afstand, met dezelfde weken. <span class="rec">advies</span></div><div class="opt"><b>B</b> Over de staven heen, met een tweede schaal. Compacter, maar moeilijker te lezen.</div></div><div class="card-doc"><h3 style="margin-top:0">3 · Snelste 5 en 10 km</h3><div class="opt"><b>A</b> Het gemiddelde tempo over de hele run van 5 of 10 km en meer. <span class="rec">advies</span></div><div class="opt"><b>B</b> Een omgerekende tijd op 5 of 10 km. Herkenbaarder, maar die tijd heb je nooit gelopen.</div></div><div class="card-doc"><h3 style="margin-top:0">4 · Weekdoel</h3><div class="opt"><b>A</b> Een doel per sport. <span class="rec">advies</span></div><div class="opt"><b>B</b> Eén doel voor alles samen. Dan telt een kilometer fietsen net zo zwaar als een kilometer lopen.</div></div></div></section>
+</main><script>
+const q=new URLSearchParams(location.search),r=document.documentElement;
+function set(k,v){if(k==='theme')r.dataset.theme=v;else document.querySelectorAll('.ph').forEach(p=>p.classList.toggle('xxxl',v==='1.35'));document.querySelectorAll('[data-k='+k+'] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+set('theme',q.get('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));set('size',q.get('size')||'1');
+document.querySelectorAll('[data-k] button').forEach(b=>b.onclick=()=>set(b.parentElement.dataset.k,b.dataset.v));
+if(q.get('only')){document.body.classList.add('shot');document.getElementById(q.get('only')).classList.add('on')}
+</script></body></html>
