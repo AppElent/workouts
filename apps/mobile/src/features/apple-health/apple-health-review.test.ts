@@ -97,6 +97,7 @@ describe("buildHealthReview", () => {
 		});
 		expect(result.running).toEqual([]);
 		expect(result.weights).toEqual([]);
+		expect(result.alreadySeen).toBe(2);
 	});
 
 	it("unchecks a workout that overlaps a run logged in Foundry", () => {

@@ -65,6 +65,8 @@ export type HealthReview = {
 	weights: ReviewWeightDay[];
 	/** Running and cycling workouts without a distance. */
 	withoutDistance: number;
+	/** Items Health returned that the account has already seen. */
+	alreadySeen: number;
 };
 
 /** A Foundry activity in the checked window (`api.activities.list`). */
@@ -156,12 +158,16 @@ export function buildHealthReview({
 		cycling: [],
 		weights: [],
 		withoutDistance: 0,
+		alreadySeen: 0,
 	};
 	if (kinds.has("workouts")) {
 		const candidates: (HealthWorkout & { distanceMeters: number })[] = [];
 		for (const workout of workouts) {
 			if (isOwnWatch(workout)) continue;
-			if (seen.has(workoutKey(workout.uuid))) continue;
+			if (seen.has(workoutKey(workout.uuid))) {
+				review.alreadySeen++;
+				continue;
+			}
 			if (workout.distanceMeters === undefined) {
 				review.withoutDistance++;
 				continue;
@@ -234,10 +240,15 @@ export function buildHealthReview({
 	}
 	if (kinds.has("weight")) {
 		const byDay = new Map<IsoDate, ReviewWeightDay>();
+		const seenDays = new Set<IsoDate>();
 		for (const sample of [...weights].sort((a, b) => a.at - b.at)) {
 			if (!Number.isFinite(sample.kg) || sample.kg <= 0) continue;
 			const day = localDay(sample.at, sample.timeZone);
-			if (byDay.has(day) || seen.has(weightKey(day))) continue;
+			if (seen.has(weightKey(day))) {
+				seenDays.add(day);
+				continue;
+			}
+			if (byDay.has(day)) continue;
 			byDay.set(day, {
 				key: weightKey(day),
 				day,
@@ -248,6 +259,7 @@ export function buildHealthReview({
 		review.weights = [...byDay.values()].sort((a, b) =>
 			a.day.localeCompare(b.day),
 		);
+		review.alreadySeen += seenDays.size;
 	}
 	return review;
 }

@@ -12,10 +12,14 @@ import {
 	requestAppleHealthRead,
 } from "../../data/apple-health";
 import { renderScreen } from "../../test-support/render-screen";
+import { AppleHealthAutoImport } from "./apple-health-auto-import";
 import type { ImportItem } from "./apple-health-review";
 import { AppleHealthReviewScreen } from "./apple-health-review-screen";
 import { AppleHealthScreen } from "./apple-health-screen";
-import { readAppleHealthState } from "./apple-health-state";
+import {
+	readAppleHealthState,
+	updateAppleHealthState,
+} from "./apple-health-state";
 
 jest.mock("expo-router", () => ({
 	router: { push: jest.fn(), back: jest.fn() },
@@ -37,10 +41,12 @@ const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.now();
 const mockImport = jest.fn();
 const mockActivities: unknown[] = [];
+const mockSeen: string[] = [];
 
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockActivities.length = 0;
+	mockSeen.length = 0;
 	jest.mocked(readHealthWorkouts).mockResolvedValue([]);
 	jest.mocked(readHealthWeights).mockResolvedValue([]);
 	mockImport.mockReset();
@@ -55,7 +61,7 @@ beforeEach(() => {
 		query: jest.fn(async (ref: Parameters<typeof getFunctionName>[0]) =>
 			getFunctionName(ref) === "activities:list"
 				? { items: mockActivities, cursor: null, isDone: true }
-				: [],
+				: mockSeen,
 		),
 		mutation: mockImport,
 	};
@@ -159,4 +165,48 @@ it("says how much was saved when a batch fails, and offers the rest again", asyn
 	const [, retried] = mockImport.mock.calls[2] ?? [];
 	expect((retried as { items: ImportItem[] }).items).toHaveLength(20);
 	expect(readAppleHealthState(subject).weight).toBe(true);
+});
+
+it("turns the import on when everything in Health was already imported", async () => {
+	jest.mocked(readHealthWorkouts).mockResolvedValue([run("a", NOW - DAY)]);
+	mockSeen.push("workout:a");
+	const subject = await render(<AppleHealthReviewScreen />);
+	await waitFor(() => expect(router.back).toHaveBeenCalled());
+	expect(mockImport).not.toHaveBeenCalled();
+	expect(readAppleHealthState(subject)).toMatchObject({
+		workouts: true,
+		weight: true,
+		lastCheckAt: expect.any(Number),
+	});
+});
+
+it("stops an automatic import when the account changes", async () => {
+	jest.mocked(readHealthWorkouts).mockResolvedValue(
+		Array.from({ length: 60 }, (_, i) =>
+			run(`r${i}`, NOW - ((i + 1) * DAY) / 2, {
+				end: NOW - ((i + 1) * DAY) / 2 + 60_000,
+			}),
+		),
+	);
+	let release: () => void = () => {};
+	mockImport.mockImplementationOnce(
+		(_ref: unknown, args: { items: ImportItem[] }) =>
+			new Promise((resolve) => {
+				release = () =>
+					resolve({ saved: args.items.length, skipped: 0, failed: 0 });
+			}),
+	);
+	const subject = `health-test-${++accounts}`;
+	updateAppleHealthState(subject, (state) => ({ ...state, workouts: true }));
+	const view = await renderScreen(
+		<AccountWriteProvider subject={subject}>
+			<AppleHealthAutoImport />
+		</AccountWriteProvider>,
+	);
+	await waitFor(() => expect(mockImport).toHaveBeenCalledTimes(1));
+	await view.unmount();
+	release();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(mockImport).toHaveBeenCalledTimes(1);
+	expect(readAppleHealthState(subject).lastCheckAt).toBeUndefined();
 });

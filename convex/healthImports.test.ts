@@ -127,6 +127,22 @@ describe("Apple Health import", () => {
 		).toEqual([]);
 	});
 
+	it("fails a weight whose time is far from its key's day", async () => {
+		const t = athlete();
+		expect(
+			await t.mutation(api.healthImports.importItems, {
+				items: [
+					{ ...weight("2026-12-15", 81), key: "weight:2020-01-01" },
+					// 23:30 UTC on the 14th is the 15th in UTC+1.
+					{
+						...weight("2026-12-15", 82),
+						date: Date.parse("2026-12-14T23:30:00Z"),
+					},
+				],
+			}),
+		).toEqual({ saved: 1, skipped: 0, failed: 1 });
+	});
+
 	it("rejects malformed keys and oversized batches", async () => {
 		const t = athlete();
 		for (const key of ["workout:abc", "weight:2026-02-30", "other:1"])

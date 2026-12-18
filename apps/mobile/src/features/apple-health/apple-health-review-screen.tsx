@@ -77,9 +77,23 @@ export function AppleHealthReviewScreen() {
 	}, []);
 	// Closing forgets the review (but keeps "Nothing found" for the screen).
 	useEffect(() => () => session.close(), [session]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once per read result.
 	useEffect(() => {
-		if (review.status === "empty") router.back();
-	}, [review.status]);
+		if (review.status !== "empty") return;
+		// Everything Health holds was imported or skipped before (another
+		// iPhone, or a reset of this one): nothing to review, so the import
+		// turns on. A truly empty read keeps it off and shows "Nothing found".
+		if (review.alreadySeen > 0) {
+			update((current) => ({
+				...current,
+				workouts: current.workouts || kinds.has("workouts"),
+				weight: current.weight || kinds.has("weight"),
+				lastCheckAt: Date.now(),
+			}));
+			session.reset();
+		}
+		router.back();
+	}, [review]);
 
 	usePreventRemove(saving, () => {});
 	// Leaves once the saving hold above has been released.

@@ -7,9 +7,11 @@
  * and registers no background delivery. iOS does not say whether read access
  * was denied; a denied type simply returns nothing.
  *
- * The native module ships in the app binary: a development client built before
- * `@kingstinct/react-native-healthkit` was added cannot load it, which is why
- * every call is guarded and `appleHealthAvailable` answers `false` then.
+ * The native module ships in the app binary and loads when this file is
+ * imported: a development client built before
+ * `@kingstinct/react-native-healthkit` was added fails at launch and needs a
+ * new build. Release builds are safe, because the runtime version follows the
+ * native fingerprint.
  */
 
 import type { EnduranceSport } from "@foundry/core";

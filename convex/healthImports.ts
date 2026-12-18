@@ -18,6 +18,8 @@ import {
 
 const MAX_BATCH = 50;
 const MAX_KEYS = 500;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const WORKOUT_KEY =
 	/^workout:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
 const WEIGHT_KEY = /^weight:(\d{4}-\d{2}-\d{2})$/;
@@ -145,7 +147,14 @@ export const importItems = mutation({
 				});
 			} else if (item.kind === "weight") {
 				const { min, max } = BODY_METRIC_LIMITS.weight;
+				// The key's day comes from the sample's own zone: within UTC−12
+				// to UTC+14 of the measurement.
+				const dayStart = Date.parse(
+					`${item.key.slice("weight:".length)}T00:00:00Z`,
+				);
 				if (
+					item.date < dayStart - 14 * HOUR_MS ||
+					item.date >= dayStart + DAY_MS + 12 * HOUR_MS ||
 					!Number.isFinite(item.weightKg) ||
 					item.weightKg < min ||
 					item.weightKg > max ||

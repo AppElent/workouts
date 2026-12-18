@@ -12,7 +12,8 @@ export type ReviewStatus =
 	| { status: "idle" }
 	| { status: "loading" }
 	| { status: "ready"; review: HealthReview; since: number }
-	| { status: "empty" }
+	/** Nothing to review; `alreadySeen` counts items imported or skipped before. */
+	| { status: "empty"; alreadySeen: number }
 	| { status: "error" };
 
 export class HealthReviewSession {
@@ -46,11 +47,18 @@ export class HealthReviewSession {
 				review.cycling.length === 0 &&
 				review.weights.length === 0;
 			this.set(
-				empty ? { status: "empty" } : { status: "ready", review, since },
+				empty
+					? { status: "empty", alreadySeen: review.alreadySeen }
+					: { status: "ready", review, since },
 			);
 		} catch {
 			if (generation === this.generation) this.set({ status: "error" });
 		}
+	}
+
+	/** A review is open or being read: the automatic import waits for it. */
+	busy() {
+		return this.value.status === "loading" || this.value.status === "ready";
 	}
 
 	reset() {
