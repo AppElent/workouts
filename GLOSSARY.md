@@ -18,6 +18,13 @@ An Activity in which a person records a distance covered on foot and the time sp
 **Ride**:
 An Activity in which a person records a distance cycled and the time spent moving. A Ride can take place indoors or outdoors.
 
+**Weekly Goal**:
+An optional distance target per sport, Runs or Rides, in whole kilometres. It applies to the current week only and has no history.
+
+**Best Effort**:
+The fastest average pace among whole Runs of at least 5 km or 10 km, or the longest Ride. Computed from whole Activities when read, never from partial splits, and shown only once at least two Activities qualify.
+_Avoid_: personal record, PR
+
 **Exercise**:
 A named strength movement that can be performed in Sets.
 

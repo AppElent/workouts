@@ -7,6 +7,7 @@ import { authErrorsEn } from "./auth-errors";
 import { bodyMetricsEn } from "./body-metrics";
 import { commonEn } from "./common";
 import { enduranceEn } from "./endurance";
+import { enduranceProgressEn } from "./endurance-progress";
 import { entryEditorEn } from "./entry-editor";
 import { errorsEn } from "./errors";
 import { exerciseLibraryEn } from "./exercise-library";
@@ -65,6 +66,7 @@ export const en = {
 	diaryEntry: entryEditorEn,
 	exercises: exerciseLibraryEn,
 	activity: activityEn,
+	enduranceProgress: enduranceProgressEn,
 	endurance: enduranceEn,
 	localData: localDataEn,
 	tabs: tabsEn,

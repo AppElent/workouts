@@ -73,6 +73,12 @@ const sources = {
 				.query("enduranceActivityDetails")
 				.withIndex("by_user", (q) => q.eq("userId", u)),
 	},
+	enduranceGoals: {
+		read: (db: Db, u: string) =>
+			db
+				.query("enduranceGoals")
+				.withIndex("by_user_sport", (q) => q.eq("userId", u)),
+	},
 	healthImports: {
 		export: false,
 		read: (db: Db, u: string) =>

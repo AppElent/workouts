@@ -18,12 +18,14 @@ export function activityWeek(date = todayIsoDate()) {
 	};
 }
 
+/** `count` weeks of totals, oldest first, ending with the week of `current`. */
 export function activityWeeks(
 	items: readonly ActivitySummary[],
 	current: string,
+	count = 12,
 ) {
-	return Array.from({ length: 12 }, (_, index) => {
-		const week = activityWeek(shiftIsoDate(current, (index - 11) * 7));
+	return Array.from({ length: count }, (_, index) => {
+		const week = activityWeek(shiftIsoDate(current, (index - (count - 1)) * 7));
 		return {
 			...week,
 			...enduranceTotals(

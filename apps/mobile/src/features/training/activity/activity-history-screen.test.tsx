@@ -102,3 +102,40 @@ it("derives running pace from totals rather than averaging individual paces", as
 	expect(screen.getByText("6:00 /km")).toBeTruthy();
 	expect(screen.queryByText("6:30 /km")).toBeNull();
 });
+
+it("marks the current best activity in history", async () => {
+	const { useQuery } = jest.requireMock("convex/react");
+	const { getFunctionName } = jest.requireActual("convex/server");
+	const original = jest.mocked(useQuery).getMockImplementation();
+	jest.mocked(useQuery).mockImplementation((reference: unknown) =>
+		getFunctionName(reference) === "enduranceActivities:bestEfforts"
+			? [
+					{
+						kind: "longestRide",
+						id: "ride-1",
+						occurredAt: 1,
+						distanceMeters: 60_000,
+						durationSeconds: 7200,
+					},
+				]
+			: [],
+	);
+	const ride = {
+		sport: "cycling" as const,
+		occurredAt: 1,
+		durationSeconds: 3600,
+		distanceMeters: 20_000,
+	};
+	mockPages.mockReturnValue({
+		items: [
+			{ ...ride, id: "ride-1", title: "Long ride", distanceMeters: 60_000 },
+			{ ...ride, id: "ride-2", title: "Short ride" },
+		],
+		loading: false,
+		hasMore: false,
+		loadMore: jest.fn(),
+	});
+	await render(<ActivityHistoryScreen />);
+	expect(screen.getAllByText("Longest ride")).toHaveLength(1);
+	jest.mocked(useQuery).mockImplementation(original);
+});

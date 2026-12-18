@@ -8,6 +8,7 @@ import { bodyMetricsNl } from "./body-metrics";
 import { commonNl } from "./common";
 import type { en } from "./en";
 import { enduranceNl } from "./endurance";
+import { enduranceProgressNl } from "./endurance-progress";
 import { entryEditorNl } from "./entry-editor";
 import { errorsNl } from "./errors";
 import { exerciseLibraryNl } from "./exercise-library";
@@ -55,6 +56,7 @@ export const nl = {
 	diaryEntry: entryEditorNl,
 	exercises: exerciseLibraryNl,
 	activity: activityNl,
+	enduranceProgress: enduranceProgressNl,
 	endurance: enduranceNl,
 	localData: localDataNl,
 	tabs: tabsNl,

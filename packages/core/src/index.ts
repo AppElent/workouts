@@ -6,6 +6,7 @@ export * from "./bodyWeight";
 export * from "./calendar";
 export * from "./convex-error";
 export * from "./convex-failures";
+export * from "./enduranceProgress";
 export * from "./exercise";
 export * from "./format";
 export * from "./i18n";

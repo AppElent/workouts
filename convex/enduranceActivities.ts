@@ -1,4 +1,8 @@
-import { validateEnduranceInput } from "@foundry/core";
+import {
+	BEST_EFFORT_KINDS,
+	bestEfforts as findBestEfforts,
+	validateEnduranceInput,
+} from "@foundry/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
@@ -7,6 +11,7 @@ import { getOwned, requireOwned, requireUserId } from "./lib/auth";
 import { appError, checked } from "./lib/errors";
 import {
 	enduranceEnvironment as environment,
+	literals,
 	recordSource,
 	enduranceSport as sport,
 } from "./lib/validators";
@@ -203,5 +208,55 @@ export const remove = mutation({
 		if (detail) await ctx.db.delete(detail._id);
 		await ctx.db.delete(id);
 		return null;
+	},
+});
+
+/**
+ * Bounds the best-efforts read. Each Activity costs two document reads; the
+ * most recent ones count when an account holds more.
+ */
+const BEST_EFFORT_SCAN = 4000;
+
+/**
+ * Best efforts from whole Activities (ADR 0019): computed on every read and
+ * never stored, so an edit or delete corrects them at once.
+ */
+export const bestEfforts = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			kind: literals(BEST_EFFORT_KINDS),
+			id: v.id("activities"),
+			occurredAt: v.number(),
+			distanceMeters: v.number(),
+			durationSeconds: v.number(),
+		}),
+	),
+	handler: async (ctx) => {
+		const userId = await requireUserId(ctx);
+		const activities = await ctx.db
+			.query("activities")
+			.withIndex("by_user_occurred_at", (q) => q.eq("userId", userId))
+			.order("desc")
+			.take(BEST_EFFORT_SCAN);
+		const candidates = await Promise.all(
+			activities.map(async (activity) => {
+				const detail = await requireDetails(ctx, activity._id);
+				return {
+					id: activity._id,
+					sport: activity.sport,
+					occurredAt: activity.occurredAt,
+					durationSeconds: activity.durationSeconds,
+					distanceMeters: detail.distanceMeters,
+				};
+			}),
+		);
+		return findBestEfforts(candidates).map((effort) => ({
+			kind: effort.kind,
+			id: effort.id as Id<"activities">,
+			occurredAt: effort.occurredAt,
+			distanceMeters: effort.distanceMeters,
+			durationSeconds: effort.durationSeconds,
+		}));
 	},
 });

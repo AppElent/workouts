@@ -306,6 +306,13 @@ export default defineSchema({
 		.index("by_activity", ["activityId"])
 		.index("by_user", ["userId"]),
 
+	// One optional weekly distance goal per sport (APP-1816). Whole kilometres.
+	enduranceGoals: defineTable({
+		userId: v.string(),
+		sport: enduranceSport,
+		weeklyDistanceMeters: v.number(),
+	}).index("by_user_sport", ["userId", "sport"]),
+
 	sets: defineTable({
 		userId: v.string(),
 		sessionId: v.id("workoutSessions"),
