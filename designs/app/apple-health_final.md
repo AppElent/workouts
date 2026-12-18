@@ -1,11 +1,11 @@
-# Apple Health import, best efforts and weekly goal: round 1
+# Apple Health import, best efforts and weekly goal
 
-Issue: [APP-1220](https://linear.app/appelent/issue/APP-1220). Status: proposal, not approved.
-Screens: [apple-health_round1.html](apple-health_round1.html), PNGs in [apple-health_round1/](apple-health_round1/).
+Issue: [APP-1220](https://linear.app/appelent/issue/APP-1220). Status: approved by Eric on 18 Dec 2026 (design and data model, choices 1A–5A). Round 1: [apple-health_round1.html](apple-health_round1.html).
+Screens: [apple-health_final.html](apple-health_final.html), PNGs in [apple-health_final/](apple-health_final/).
 
 ## Choices
 
-Every A is the recommendation and is what the screens show.
+Eric chose A for every choice; the screens show A.
 
 | # | Question | A | B |
 | --- | --- | --- | --- |
@@ -107,13 +107,13 @@ enduranceGoals: defineTable({
 
 To prove on a device in phase 1: workout UUIDs are the same on two iPhones that sync Health through iCloud. If not, the overlap check is what prevents duplicates.
 
-## Build split after approval
+## Build split
 
 | Phase | Work | Blast radius |
 | --- | --- | --- |
-| 1 | ADR 0019, contracts, HealthKit dependency, schema, import, source labels, weight rule | high |
-| 2 | Weekly goal, pace line, best efforts (mobile and web) | med |
-| 3, optional | Splits per kilometre | decide after phase 1 |
+| 1, [APP-1812](https://linear.app/appelent/issue/APP-1812) | ADR 0019, contracts, HealthKit dependency, schema, import, source labels, weight rule | high |
+| 2, [APP-1816](https://linear.app/appelent/issue/APP-1816) | Weekly goal, pace line, best efforts (mobile and web) | med |
+| 3, optional, [APP-1817](https://linear.app/appelent/issue/APP-1817) | Splits per kilometre | decide after phase 1 |
 
 ## Bindings
 
