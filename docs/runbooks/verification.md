@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running checks, dev servers, or test login for Foundry.
-version: 2.5.1
+version: 2.6.0
 ---
 
 # Verify Foundry
@@ -13,7 +13,8 @@ to Foundry targets and credentials.
 
 From the repository root, `pnpm verify` runs these commands in order and stops
 at the first failure. None needs credentials. CI's `check` job runs
-`pnpm verify`, then `pnpm build`.
+`pnpm verify`, then `pnpm build`, then the
+[generated Convex files check](#generated-convex-files).
 
 ```sh
 # verify:lint
@@ -41,6 +42,22 @@ run it when a change can affect bundling, plugins or SSR compilation. CI builds 
 `pnpm install` installs a lefthook pre-commit hook that runs
 `biome check --staged`. Skip it with `git commit --no-verify` or `LEFTHOOK=0`;
 CI still runs it through `pnpm verify`.
+
+## Generated Convex files
+
+The last step of CI's `check` job, **Check convex/_generated**, regenerates
+`convex/_generated` and fails when the committed files differ: a Convex module was
+added, renamed or removed, or the Convex CLI was upgraded, without committing the
+result. It pushes to a throwaway local backend, so it needs no credentials.
+`pnpm verify` does not run it.
+
+To fix a failure, commit the regenerated files. The step prints the exact diff to
+apply. Any `convex dev` push, such as a running `pnpm dev:watch`, also writes them.
+Don't run the step's commands locally: `convex env set` changes whichever
+deployment your shell, `.env.local` or `.env` selects.
+
+If the step fails before it prints a diff, the Convex CLI could not download,
+start or push to the local backend. Read its error, then rerun the job.
 
 ## Compatibility comment
 

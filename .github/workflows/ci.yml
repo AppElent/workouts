@@ -28,3 +28,35 @@ jobs:
       - run: pnpm build
         env:
           VITE_SENTRY_ENVIRONMENT: ci
+      # Regenerates convex/_generated with the installed Convex CLI and fails
+      # when the committed files differ. `convex codegen` needs a deployment, so
+      # this pushes to a throwaway local backend, without credentials; the two
+      # variables are dummies that convex/auth.config.ts requires. Last, because
+      # the CLI writes a .env.local that the build would read. CI only: with a
+      # cloud .env.local, `env set` would change that deployment.
+      # Not `convex dev --once`: it exits 0 on some fatal errors, which would
+      # pass stale files. Each command starts its own backend and exits before
+      # that has stopped, so wait in between or the next one can hit it dying.
+      - name: Check convex/_generated
+        timeout-minutes: 5
+        env:
+          CONVEX_AGENT_MODE: anonymous
+        run: |
+          backend_stopped() {
+            for _ in $(seq 60); do
+              pgrep -f convex-local-backend > /dev/null || return 0
+              sleep 0.5
+            done
+            echo "::error::The local Convex backend did not stop within 30 seconds."
+            return 1
+          }
+          pnpm exec convex init
+          backend_stopped
+          printf '%s\n' CLERK_JWT_ISSUER_DOMAIN=https://example.clerk.accounts.dev MCP_RESOURCE_URLS=none | pnpm exec convex env set
+          backend_stopped
+          pnpm exec convex codegen --typecheck=disable
+          git add --intent-to-add convex/_generated
+          if ! git diff --exit-code convex/_generated; then
+            echo "::error::convex/_generated is out of date with convex/. Regenerate and commit it, or apply the diff above; see docs/runbooks/verification.md."
+            exit 1
+          fi
