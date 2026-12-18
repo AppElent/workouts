@@ -48,6 +48,8 @@ export const progress = {
 		trendTitle: "Weight trend",
 		trendEmpty: "Log your weight on at least two days to see the trend.",
 		historyTitle: "History",
+		sourceAppleHealth: "Apple Health",
+		weightNotCounted: "not counted, your own entry comes first",
 		bodyFatShort: "{value}% body fat",
 		waistShort: "waist {value} cm",
 		deleteEntry: "Delete entry",

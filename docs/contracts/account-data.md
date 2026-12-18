@@ -85,6 +85,12 @@ isolates local defaults, cached data, in-flight requests, and late responses.
 Current builds read and write personal data only through Convex; they do not
 read, upload, or claim device-local data from before account storage.
 
+Apple Health import state (on or off, last check) is device-local and kept per
+account, so a new iPhone or another account starts with the review. What the
+account has already seen lives in the Convex `healthImports` ledger
+([ADR 0019](../adr/0019-opt-in-apple-health-imports.md)), which is removed with
+the account and is not exported.
+
 ## Local state reset
 
 A confirmed test-data Load/Clear discards the account's personal local state,
