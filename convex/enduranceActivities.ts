@@ -7,6 +7,7 @@ import { getOwned, requireOwned, requireUserId } from "./lib/auth";
 import { appError, checked } from "./lib/errors";
 import {
 	enduranceEnvironment as environment,
+	recordSource,
 	enduranceSport as sport,
 } from "./lib/validators";
 
@@ -47,7 +48,9 @@ const detailReturn = v.union(
 		environment: v.optional(environment),
 		elevationGainMeters: v.optional(v.number()),
 		averageHeartRate: v.optional(v.number()),
+		maxHeartRate: v.optional(v.number()),
 		effort: v.optional(v.number()),
+		source: v.optional(recordSource),
 		createdAt: v.number(),
 		updatedAt: v.number(),
 	}),
@@ -142,7 +145,9 @@ export const get = query({
 			environment: detail.environment,
 			elevationGainMeters: detail.elevationGainMeters,
 			averageHeartRate: detail.averageHeartRate,
+			maxHeartRate: detail.maxHeartRate,
 			effort: detail.effort,
+			source: activity.source,
 			createdAt: activity.createdAt,
 			updatedAt: activity.updatedAt,
 		};

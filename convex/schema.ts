@@ -20,6 +20,7 @@ import {
 	oneRepMaxSource,
 	operationReceiptKind,
 	plannedSet,
+	recordSource,
 	rxScaled,
 	setReferenceSource,
 	setType,
@@ -282,6 +283,8 @@ export default defineSchema({
 		durationSeconds: v.number(),
 		title: v.optional(v.string()),
 		notes: v.optional(v.string()),
+		// Set only by the Apple Health import; absent means logged by hand.
+		source: v.optional(recordSource),
 		createdAt: v.number(),
 		updatedAt: v.number(),
 	})
@@ -296,6 +299,8 @@ export default defineSchema({
 		environment: v.optional(enduranceEnvironment),
 		elevationGainMeters: v.optional(v.number()),
 		averageHeartRate: v.optional(v.number()),
+		// Read-only, set by the Apple Health import.
+		maxHeartRate: v.optional(v.number()),
 		effort: v.optional(v.number()),
 	})
 		.index("by_activity", ["activityId"])
@@ -379,9 +384,19 @@ export default defineSchema({
 			}),
 		),
 		notes: v.optional(v.string()),
+		// Set only by the Apple Health import; absent means logged by hand.
+		source: v.optional(recordSource),
 	})
 		.index("by_user", ["userId"])
 		.index("by_user_date", ["userId", "date"]),
+
+	// Apple Health items this account has seen: imported, or left unchecked
+	// in a review. A row keeps a deleted item from coming back (ADR 0019).
+	healthImports: defineTable({
+		userId: v.string(),
+		// "workout:<HealthKit UUID>" or "weight:<YYYY-MM-DD>".
+		key: v.string(),
+	}).index("by_user_key", ["userId", "key"]),
 
 	routines: defineTable({
 		userId: v.string(),

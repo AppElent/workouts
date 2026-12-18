@@ -5,7 +5,7 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
-import { activitySport } from "./lib/validators";
+import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
 	id: v.string(),
@@ -14,6 +14,7 @@ const summaryValidator = v.object({
 	durationSeconds: v.number(),
 	title: v.optional(v.string()),
 	distanceMeters: v.optional(v.number()),
+	source: v.optional(recordSource),
 });
 
 type Entry = ActivitySummary & { creationTime: number };
@@ -211,6 +212,7 @@ async function fetchEndurance(
 				durationSeconds: activity.durationSeconds,
 				title: activity.title,
 				distanceMeters: details.distanceMeters,
+				source: activity.source,
 				creationTime: activity._creationTime,
 			};
 		}),
