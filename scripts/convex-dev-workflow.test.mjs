@@ -80,6 +80,9 @@ describe("Convex dev workflow", () => {
 			"Push functions to dev",
 			"Function spec",
 		]);
+		expect(workflow.match(/secrets\.CONVEX_DEPLOY_KEY/g)).toHaveLength(
+			keyed.length,
+		);
 		const push = steps.slice(stepIndex("name: Push functions to dev"));
 		expect(push.slice(0, push.indexOf("run:"))).toContain(
 			"timeout-minutes: 10",
@@ -95,7 +98,7 @@ describe("Convex dev workflow", () => {
 		expect(guard).toBeLessThan(setup);
 		expect(guard).toBeLessThan(push);
 		const step = steps.slice(guard, setup);
-		expect(step).toContain("if: github.run_attempt != '1'");
+		expect(step).toMatch(/\n {8}if: github\.run_attempt != '1'\n/);
 		expect(step).toContain("git fetch -q origin main");
 		expect(step).toContain('if [ "$head" != "$GITHUB_SHA" ]; then');
 		expect(step).toContain("exit 1");
