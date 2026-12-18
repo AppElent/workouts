@@ -21,6 +21,7 @@ import {
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
 import { useWriteFailureMessage } from "../../../ui/use-screen-write";
+import { BestEffortBadges, useBestEffortBadges } from "./best-efforts";
 import { formatEnduranceRate, formatKilometers } from "./endurance-format";
 
 export function EnduranceDetailScreen({ id }: { id?: Id<"activities"> }) {
@@ -37,6 +38,7 @@ export function EnduranceDetailScreen({ id }: { id?: Id<"activities"> }) {
 		Boolean(id) && activity === undefined,
 	);
 	const remove = useMutation(api.enduranceActivities.remove);
+	const badges = useBestEffortBadges();
 	const [deleting, setDeleting] = useState(false);
 	const deleteLock = useRef(false);
 
@@ -132,6 +134,7 @@ export function EnduranceDetailScreen({ id }: { id?: Id<"activities"> }) {
 				<AppText variant="caption" selectable>
 					{dateText}
 				</AppText>
+				<BestEffortBadges kinds={id ? badges.get(id) : undefined} />
 			</View>
 			<GroupedSurface>
 				<View style={styles.metricGrid}>

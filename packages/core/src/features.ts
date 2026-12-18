@@ -355,6 +355,7 @@ export const FEATURES = defineFeatures([
 			mobile: [
 				"(app)/start-activity/endurance",
 				"(app)/endurance-editor",
+				"(app)/endurance-goal",
 				"(app)/endurance/*",
 			],
 		},

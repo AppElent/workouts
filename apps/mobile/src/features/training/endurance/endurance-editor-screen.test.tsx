@@ -23,6 +23,14 @@ const mockUseMutation = jest.mocked(useMutation);
 const mockUseQuery = jest.mocked(useQuery);
 const mockUseConnectionState = jest.mocked(useConvexConnectionState);
 
+/** The saved activity for `enduranceActivities:get`; no best efforts. */
+function mockActivity(saved: unknown, efforts: unknown[] = []) {
+	mockUseQuery.mockImplementation(((reference: unknown) =>
+		getFunctionName(reference as never) === "enduranceActivities:bestEfforts"
+			? efforts
+			: saved) as typeof useQuery);
+}
+
 afterEach(async () => {
 	await act(() => cleanup());
 });
@@ -256,7 +264,7 @@ describe("endurance editor", () => {
 
 	it("sends null to clear optional fields during edit", async () => {
 		const update = jest.fn().mockResolvedValue(null);
-		mockUseQuery.mockReturnValue(saved);
+		mockActivity(saved);
 		mockMutations({ "enduranceActivities:update": update });
 		await renderEditor("/endurance/run-1");
 		await fireEvent.press(screen.getByText("Edit"));
@@ -293,7 +301,7 @@ describe("endurance detail", () => {
 		mockUseConnectionState.mockReturnValue({
 			isWebSocketConnected: false,
 		} as ReturnType<typeof useConvexConnectionState>);
-		mockUseQuery.mockReturnValue(saved);
+		mockActivity(saved);
 		mockMutations({ "enduranceActivities:remove": remove });
 		await renderEditor("/endurance/run-1");
 		await fireEvent.press(screen.getByText("Delete"));
@@ -306,7 +314,7 @@ describe("endurance detail", () => {
 
 	it("requires a named confirmation before deleting", async () => {
 		const remove = jest.fn().mockResolvedValue(null);
-		mockUseQuery.mockReturnValue(saved);
+		mockActivity(saved);
 		mockMutations({ "enduranceActivities:remove": remove });
 		await renderEditor("/endurance/run-1");
 		await fireEvent.press(screen.getByText("Delete"));
@@ -314,5 +322,22 @@ describe("endurance detail", () => {
 		expect(remove).not.toHaveBeenCalled();
 		await pressAndFlush("Delete run");
 		await waitFor(() => expect(remove).toHaveBeenCalledWith({ id: "run-1" }));
+	});
+
+	it("shows the best-effort badge only on the current best activity", async () => {
+		const effort = {
+			kind: "fastest5k",
+			occurredAt: saved.occurredAt,
+			distanceMeters: 5000,
+			durationSeconds: 1800,
+		};
+		mockActivity(saved, [{ ...effort, id: "run-1" }]);
+		await renderEditor("/endurance/run-1");
+		expect(await screen.findByText("Fastest 5 km or more")).toBeTruthy();
+		await act(() => cleanup());
+		mockActivity(saved, [{ ...effort, id: "run-2" }]);
+		await renderEditor("/endurance/run-1");
+		expect(await screen.findByText("Morning run")).toBeTruthy();
+		expect(screen.queryByText("Fastest 5 km or more")).toBeNull();
 	});
 });

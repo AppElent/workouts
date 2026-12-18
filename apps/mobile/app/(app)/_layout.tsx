@@ -121,6 +121,15 @@ export default function AppLayout() {
 										}}
 									/>
 									<Stack.Screen
+										name="endurance-goal"
+										options={{
+											title: t.enduranceProgress.goalTitle,
+											presentation: "formSheet",
+											sheetAllowedDetents: [0.6, 1],
+											sheetGrabberVisible: true,
+										}}
+									/>
+									<Stack.Screen
 										name="(coach)"
 										options={{
 											headerShown: false,

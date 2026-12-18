@@ -58,6 +58,8 @@ alone does not reproduce them.
 - Remove the account's Apple Health `healthImports` ledger with its other
   personal records, so a later "Check now" may offer Health items again in a
   review. The device keeps its Apple Health on/off state.
+- Remove the account's Weekly Goals (`enduranceGoals`) with its other personal
+  records; Best Efforts are computed on read and need no cleanup.
 - Exclude Hosted Workouts from the initial dataset. Block Load and Clear when
   shared-event involvement would make reset unsafe. Neither operation may
   change another account's data or use shared-event deletion as a shortcut.

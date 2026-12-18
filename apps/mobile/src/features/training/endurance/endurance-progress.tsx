@@ -1,8 +1,15 @@
-import type { EnduranceSport } from "@foundry/core";
-import { enduranceTotals, formatDuration, shiftIsoDate } from "@foundry/core";
+import {
+	type EnduranceSport,
+	enduranceTotals,
+	formatDuration,
+	ROLLING_WEEKS,
+	shiftIsoDate,
+} from "@foundry/core";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { api } from "../../../convex/api";
+import { useQuery } from "../../../convex/query-cache";
 import { appleHealthAvailable } from "../../../data/apple-health";
 import { isoDateToLocalDate } from "../../../dates/calendar-day";
 import { dateLocale, useI18n } from "../../../i18n";
@@ -15,6 +22,14 @@ import { AppText } from "../../../ui/text";
 import { activityWeek, activityWeeks } from "../activity/activity-week";
 import { useActivityPages } from "../activity/use-activity-pages";
 import { formatEnduranceRate, formatKilometers } from "./endurance-format";
+import {
+	BestEffortsCard,
+	RollingRateCard,
+	WeeklyGoalCard,
+} from "./endurance-progress-cards";
+import { averageWeeklyMeters } from "./endurance-progress-model";
+
+const SHOWN_WEEKS = 12;
 
 export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 	const { locale, t } = useI18n();
@@ -25,18 +40,33 @@ export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 	const router = useRouter();
 	const selectedWeek = activityWeek(selected);
 	const first = activityWeek(shiftIsoDate(current.start, -77));
+	// The rolling line reads the three weeks before the first shown week too.
+	const rollingFrom = activityWeek(
+		shiftIsoDate(first.start, -7 * (ROLLING_WEEKS - 1)),
+	);
 	const { items, loading } = useActivityPages(
-		{ sport, from: first.from, to: current.to },
+		{ sport, from: rollingFrom.from, to: current.to },
 		true,
 	);
-	if (loading)
+	const goals = useQuery(api.enduranceGoals.list, {});
+	if (loading || goals === undefined)
 		return (
 			<SkeletonGroup label={copy.loading}>
 				<SkeletonCard />
 				<SkeletonCard lines={5} />
 			</SkeletonGroup>
 		);
-	const weeks = activityWeeks(items, current.start);
+	const allWeeks = activityWeeks(
+		items,
+		current.start,
+		SHOWN_WEEKS + ROLLING_WEEKS - 1,
+	);
+	const weeks = allWeeks.slice(ROLLING_WEEKS - 1);
+	const weekLabel = (start: string) =>
+		isoDateToLocalDate(start).toLocaleDateString(dateLocale(locale), {
+			day: "numeric",
+			month: "short",
+		});
 	const totals = enduranceTotals(
 		items.filter(
 			(item) =>
@@ -45,13 +75,7 @@ export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 		),
 	);
 	const points = weeks.map((week) => ({
-		label: isoDateToLocalDate(week.start).toLocaleDateString(
-			dateLocale(locale),
-			{
-				day: "numeric",
-				month: "short",
-			},
-		),
+		label: weekLabel(week.start),
 		value: week.distanceMeters / 1000,
 	}));
 	return (
@@ -86,6 +110,14 @@ export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 					{ day: "numeric", month: "long", year: "numeric" },
 				)}
 			</AppText>
+			{selected === current.start ? (
+				<WeeklyGoalCard
+					sport={sport}
+					distanceMeters={totals.distanceMeters}
+					goalMeters={goals[sport]}
+					averageMeters={averageWeeklyMeters(weeks.slice(-5, -1))}
+				/>
+			) : null}
 			<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
 				<StatBox value={String(totals.count)} label={copy.activities} />
 				<StatBox
@@ -129,6 +161,8 @@ export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 					value: week.durationSeconds / 60,
 				}))}
 			/>
+			<RollingRateCard sport={sport} weeks={allWeeks} label={weekLabel} />
+			<BestEffortsCard sport={sport} />
 		</View>
 	);
 }

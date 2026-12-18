@@ -14,6 +14,7 @@ import type * as activities from "../activities.js";
 import type * as bodyMetrics from "../bodyMetrics.js";
 import type * as crons from "../crons.js";
 import type * as enduranceActivities from "../enduranceActivities.js";
+import type * as enduranceGoals from "../enduranceGoals.js";
 import type * as exercises from "../exercises.js";
 import type * as exportData from "../exportData.js";
 import type * as healthImports from "../healthImports.js";
@@ -85,6 +86,7 @@ declare const fullApi: ApiFromModules<{
   bodyMetrics: typeof bodyMetrics;
   crons: typeof crons;
   enduranceActivities: typeof enduranceActivities;
+  enduranceGoals: typeof enduranceGoals;
   exercises: typeof exercises;
   exportData: typeof exportData;
   healthImports: typeof healthImports;

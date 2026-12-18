@@ -6,6 +6,10 @@ import { useTokens } from "../../../theme";
 import { SportIcon } from "../../../ui/coach";
 import { AppText } from "../../../ui/text";
 import {
+	BestEffortBadges,
+	useBestEffortBadges,
+} from "../endurance/best-efforts";
+import {
 	formatEnduranceRate,
 	formatKilometers,
 } from "../endurance/endurance-format";
@@ -15,6 +19,7 @@ export function ActivityRow({ item }: { item: ActivitySummary }) {
 	const colors = useTokens();
 	const { locale, t } = useI18n();
 	const copy = t.activity;
+	const badges = useBestEffortBadges();
 	const title =
 		item.title ||
 		(item.sport === "running"
@@ -68,6 +73,7 @@ export function ActivityRow({ item }: { item: ActivitySummary }) {
 						)}
 					</AppText>
 				) : null}
+				<BestEffortBadges kinds={badges.get(item.id)} />
 			</View>
 		</Pressable>
 	);

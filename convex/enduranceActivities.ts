@@ -1,4 +1,8 @@
-import { validateEnduranceInput } from "@foundry/core";
+import {
+	BEST_EFFORT_KINDS,
+	bestEfforts as findBestEfforts,
+	validateEnduranceInput,
+} from "@foundry/core";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
@@ -7,6 +11,7 @@ import { getOwned, requireOwned, requireUserId } from "./lib/auth";
 import { appError, checked } from "./lib/errors";
 import {
 	enduranceEnvironment as environment,
+	literals,
 	recordSource,
 	enduranceSport as sport,
 } from "./lib/validators";
@@ -203,5 +208,64 @@ export const remove = mutation({
 		if (detail) await ctx.db.delete(detail._id);
 		await ctx.db.delete(id);
 		return null;
+	},
+});
+
+/**
+ * Bounds the best-efforts read: two index ranges joined in memory, so the
+ * query stays within Convex's per-call limits. An Activity without details is
+ * skipped rather than failing every badge.
+ */
+const BEST_EFFORT_SCAN = 4000;
+
+/**
+ * Best efforts from whole Activities (ADR 0019): computed on every read and
+ * never stored, so an edit or delete corrects them at once.
+ */
+export const bestEfforts = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			kind: literals(BEST_EFFORT_KINDS),
+			id: v.id("activities"),
+			occurredAt: v.number(),
+			distanceMeters: v.number(),
+			durationSeconds: v.number(),
+		}),
+	),
+	handler: async (ctx) => {
+		const userId = await requireUserId(ctx);
+		const activities = await ctx.db
+			.query("activities")
+			.withIndex("by_user_occurred_at", (q) => q.eq("userId", userId))
+			.order("desc")
+			.take(BEST_EFFORT_SCAN);
+		const details = await ctx.db
+			.query("enduranceActivityDetails")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.take(BEST_EFFORT_SCAN);
+		const distanceById = new Map(
+			details.map((detail) => [detail.activityId, detail.distanceMeters]),
+		);
+		const candidates = activities.flatMap((activity) => {
+			const distanceMeters = distanceById.get(activity._id);
+			if (distanceMeters === undefined) return [];
+			return [
+				{
+					id: activity._id,
+					sport: activity.sport,
+					occurredAt: activity.occurredAt,
+					durationSeconds: activity.durationSeconds,
+					distanceMeters,
+				},
+			];
+		});
+		return findBestEfforts(candidates).map((effort) => ({
+			kind: effort.kind,
+			id: effort.id as Id<"activities">,
+			occurredAt: effort.occurredAt,
+			distanceMeters: effort.distanceMeters,
+			durationSeconds: effort.durationSeconds,
+		}));
 	},
 });

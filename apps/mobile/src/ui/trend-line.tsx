@@ -6,7 +6,8 @@
  * own axes, which flattens a 92 → 101 kg climb into a straight line. This is
  * drawn with SVG instead, the same on both platforms. The numbers it shows are
  * spoken by the card above it, so the drawing itself is hidden from a screen
- * reader except for a one-line summary.
+ * reader except for a one-line summary. A `null` value is a gap in the line
+ * (APP-1816, the 4-week pace line).
  */
 import { useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
@@ -14,7 +15,7 @@ import Svg, { Circle, Line, Path } from "react-native-svg";
 import { spacing, useTokens } from "../theme";
 import { AppText } from "./text";
 
-export type TrendPoint = { value: number; label?: string };
+export type TrendPoint = { value: number | null; label?: string };
 
 const PAD_Y = 10;
 const DOT = 5;
@@ -33,7 +34,9 @@ export function TrendLine({
 	const [width, setWidth] = useState(0);
 	const onLayout = (event: LayoutChangeEvent) =>
 		setWidth(Math.round(event.nativeEvent.layout.width));
-	const values = points.map((point) => point.value);
+	const values = points.flatMap((point) =>
+		point.value === null ? [] : [point.value],
+	);
 	const min = Math.min(...values);
 	const max = Math.max(...values);
 	const span = max - min || 1;
@@ -43,17 +46,40 @@ export function TrendLine({
 		(points.length < 2 ? inner / 2 : (index / (points.length - 1)) * inner);
 	const y = (value: number) =>
 		PAD_Y + (1 - (value - min) / span) * (height - PAD_Y * 2);
-	const line = points
-		.map((point, index) => `${index ? "L" : "M"}${x(index)},${y(point.value)}`)
+	// One run per stretch without gaps, each with its own soft area.
+	const runs: number[][] = [];
+	points.forEach((point, index) => {
+		if (point.value === null) return;
+		const run = runs.at(-1);
+		if (run && run.at(-1) === index - 1) run.push(index);
+		else runs.push([index]);
+	});
+	const valueAt = (index: number) => points[index].value as number;
+	const line = runs
+		.map((run) =>
+			run
+				.map((index, i) => `${i ? "L" : "M"}${x(index)},${y(valueAt(index))}`)
+				.join(" "),
+		)
 		.join(" ");
-	const area = `${line} L${x(points.length - 1)},${height} L${x(0)},${height} Z`;
-	const last = points.at(-1);
+	const area = runs
+		.map(
+			(run) =>
+				`${run.map((index, i) => `${i ? "L" : "M"}${x(index)},${y(valueAt(index))}`).join(" ")} L${x(run.at(-1) as number)},${height} L${x(run[0])},${height} Z`,
+		)
+		.join(" ");
+	const lastIndex = runs.at(-1)?.at(-1);
+	const last = lastIndex === undefined ? undefined : points[lastIndex];
 	const middle = points[Math.floor((points.length - 1) / 2)];
 	const labels = [
 		points[0]?.label,
 		points.length > 2 ? middle?.label : undefined,
-		last?.label,
+		points.at(-1)?.label,
 	];
+	// A stretch of one point draws no line, so it gets a dot of its own.
+	const lone = runs.flatMap((run) =>
+		run.length === 1 && run[0] !== lastIndex ? run : [],
+	);
 	return (
 		<View
 			accessible
@@ -61,8 +87,8 @@ export function TrendLine({
 			accessibilityLabel={summary}
 			style={styles.root}
 		>
-			<View onLayout={onLayout} style={{ height }}>
-				{width > 0 && points.length >= 2 ? (
+			<View testID="trend-line-plot" onLayout={onLayout} style={{ height }}>
+				{width > 0 && values.length >= 2 ? (
 					<Svg width={width} height={height}>
 						{[1 / 3, 2 / 3].map((at) => (
 							<Line
@@ -84,10 +110,20 @@ export function TrendLine({
 							strokeLinecap="round"
 							fill="none"
 						/>
+						{lone.map((index) => (
+							<Circle
+								key={index}
+								testID="trend-lone-point"
+								cx={x(index)}
+								cy={y(valueAt(index))}
+								r={DOT - 1}
+								fill={colors.accentInk}
+							/>
+						))}
 						{last ? (
 							<Circle
-								cx={x(points.length - 1)}
-								cy={y(last.value)}
+								cx={x(lastIndex as number)}
+								cy={y(last.value as number)}
 								r={DOT}
 								fill={colors.accentInk}
 							/>
