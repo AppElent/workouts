@@ -7,6 +7,7 @@ import {
 	convertLoad,
 	countStep as countStepFor,
 	DEFAULT_BAR,
+	deviceUtcOffsetMinutes,
 	estimatedMaxReps,
 	formatClock,
 	SET_LIMITS,
@@ -312,7 +313,12 @@ export function SetEditorScreen() {
 		setMode(next);
 		writeLocal(PREFERENCE_KEYS.setEditorMode, next);
 	};
-	const bodyMetrics = useQuery(api.bodyMetrics.list, advanced ? {} : "skip");
+	// One offset per mount: the manual-over-Health weight rule compares local days.
+	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
+	const bodyMetrics = useQuery(
+		api.bodyMetrics.list,
+		advanced ? { utcOffsetMinutes } : "skip",
+	);
 	const keyboard = useKeyboardHeight();
 	const compact = useCompactPhone();
 	const valueSize: ValueSize = compact

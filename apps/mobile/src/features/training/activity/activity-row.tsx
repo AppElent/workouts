@@ -53,6 +53,9 @@ export function ActivityRow({ item }: { item: ActivitySummary }) {
 						year: "numeric",
 					})}{" "}
 					· {formatDuration(item.durationSeconds, t.common.duration)}
+					{item.source === "appleHealth"
+						? ` · ${t.appleHealth.sourceShort}`
+						: ""}
 				</AppText>
 				{item.distanceMeters !== undefined ? (
 					<AppText variant="caption">

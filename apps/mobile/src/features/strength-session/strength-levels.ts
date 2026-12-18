@@ -4,7 +4,7 @@
  * bodyweight, rounded from common published standards; a guide, not a test.
  * Dumbbell lifts count one dumbbell.
  */
-import { convertLoad, type LoadUnit } from "@foundry/core";
+import { convertLoad, countsAsWeight, type LoadUnit } from "@foundry/core";
 
 export const LEVEL_IDS = [
 	"beginner",
@@ -103,13 +103,20 @@ export function startLoadKg(level: StrengthLevel, bodyweightKg: number) {
 	return middle * bodyweightKg * 0.75;
 }
 
-/** The latest logged bodyweight in kg, from newest-first entries. */
+/**
+ * The latest logged bodyweight in kg, from newest-first entries. A Health
+ * weight that a hand-logged one outranks that day does not count (ADR 0019).
+ */
 export function latestBodyweightKg(
 	entries:
-		| readonly { weight?: number | undefined; unit: LoadUnit }[]
+		| readonly {
+				weight?: number | undefined;
+				unit: LoadUnit;
+				weightNotCounted?: true | undefined;
+		  }[]
 		| undefined,
 ) {
-	const entry = entries?.find((item) => item.weight !== undefined);
+	const entry = entries?.find(countsAsWeight);
 	return entry?.weight !== undefined
 		? convertLoad(entry.weight, entry.unit, "kg")
 		: null;

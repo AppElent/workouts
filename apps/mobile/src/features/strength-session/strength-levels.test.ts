@@ -48,4 +48,13 @@ describe("strength levels", () => {
 		).toBeCloseTo(79.83, 1);
 		expect(latestBodyweightKg([])).toBeNull();
 	});
+
+	it("skips a Health weight that a hand-logged one outranks", () => {
+		expect(
+			latestBodyweightKg([
+				{ weight: 81.6, unit: "kg", weightNotCounted: true },
+				{ weight: 81.3, unit: "kg" },
+			]),
+		).toBe(81.3);
+	});
 });

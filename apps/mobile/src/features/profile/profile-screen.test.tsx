@@ -1,3 +1,4 @@
+import { isHealthDataAvailable } from "@kingstinct/react-native-healthkit";
 import { useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { fireEvent, screen } from "expo-router/testing-library";
@@ -79,5 +80,21 @@ describe("Profile at 320 pt and accessibility text (APP-1228)", () => {
 		expect(
 			leadingInset(screen.getByText("Alex Athlete")),
 		).toBeGreaterThanOrEqual(metrics.cardInset);
+	});
+});
+
+describe("Profile › Apple Health (APP-1812)", () => {
+	it("hides the row where Health is unavailable", async () => {
+		jest.mocked(isHealthDataAvailable).mockReturnValue(false);
+		await renderApp("/profile");
+		expect(await screen.findByText("Alex Athlete")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Apple Health" })).toBeNull();
+	});
+
+	it("shows the row, off until the review is done, where Health is available", async () => {
+		jest.mocked(isHealthDataAvailable).mockReturnValue(true);
+		await renderApp("/profile");
+		const row = await screen.findByRole("button", { name: "Apple Health" });
+		expect(row.props.accessibilityValue).toEqual({ text: "Off" });
 	});
 });

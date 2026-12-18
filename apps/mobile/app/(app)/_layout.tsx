@@ -23,6 +23,7 @@ import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { AppDataProviders } from "../../src/app-data-providers";
 import { ConvexSessionGate } from "../../src/auth/convex-session-gate";
+import { AppleHealthAutoImport } from "../../src/features/apple-health/apple-health-auto-import";
 import { AccountDataMaintenanceProvider } from "../../src/features/local-data/account-data-maintenance-provider";
 import { joinTokenFromPathname } from "../../src/features/training/hosted/join-link";
 import { rememberPendingJoin } from "../../src/features/training/hosted/pending-join";
@@ -72,6 +73,7 @@ export default function AppLayout() {
 						<AppDataProviders>
 							<View style={{ flex: 1, backgroundColor: colors.bg }}>
 								<OfflineBanner />
+								<AppleHealthAutoImport />
 								<Stack
 									layout={({ state, descriptors, children }) => (
 										<ShakeToReportGate
@@ -239,6 +241,17 @@ export default function AppLayout() {
 									<Stack.Screen
 										name="apple-watch"
 										options={{ title: t.appleWatch.title }}
+									/>
+									<Stack.Screen
+										name="apple-health"
+										options={{ title: t.appleHealth.title }}
+									/>
+									<Stack.Screen
+										name="apple-health-review"
+										options={{
+											title: t.appleHealth.review.title,
+											presentation: "modal",
+										}}
 									/>
 									<Stack.Screen
 										name="language"

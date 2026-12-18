@@ -760,6 +760,19 @@ jest.mock("expo-sqlite/kv-store", () => {
 	};
 });
 
+/**
+ * HealthKit is a Nitro module with no Jest build. The stand-in has no Health
+ * store (as on Android or an iPad without Health), so nothing in the app
+ * offers the import unless a test mocks `src/data/apple-health` itself.
+ */
+jest.mock("@kingstinct/react-native-healthkit", () => ({
+	isHealthDataAvailable: jest.fn(() => false),
+	requestAuthorization: jest.fn(async () => true),
+	queryWorkoutSamples: jest.fn(async () => []),
+	queryQuantitySamples: jest.fn(async () => []),
+	WorkoutActivityType: { running: 37, cycling: 13 },
+}));
+
 // A device set to English, so a test that expects Dutch has to have asked for
 // it rather than inheriting it from whoever is running the suite.
 jest.mock("expo-localization", () => ({

@@ -58,6 +58,13 @@ const PLUGIN_OPTIONS: Record<string, object> = {
 		cameraPermission: permissions.NSCameraUsageDescription,
 		microphonePermission: false,
 	},
+	// Read only (ADR 0019): no write prompt and no background delivery. The
+	// entitlement goes to the phone app only; the watch target has its own.
+	"@kingstinct/react-native-healthkit": {
+		NSHealthShareUsageDescription: permissions.NSHealthShareUsageDescription,
+		NSHealthUpdateUsageDescription: false,
+		background: false,
+	},
 	"expo-notifications": { color: darkColors.accentFill },
 	"expo-splash-screen": {
 		backgroundColor: lightColors.bg,

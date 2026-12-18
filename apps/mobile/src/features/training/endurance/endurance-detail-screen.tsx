@@ -48,7 +48,9 @@ export function EnduranceDetailScreen({ id }: { id?: Id<"activities"> }) {
 		}
 		const accepted = await confirm({
 			title: copy.deleteTitle,
-			message: copy.deleteMessage,
+			message: activity.source
+				? copy.deleteMessageImported
+				: copy.deleteMessage,
 			cancelLabel: copy.keepActivity,
 			confirmLabel:
 				activity.sport === "running" ? copy.deleteRun : copy.deleteRide,
@@ -152,6 +154,8 @@ export function EnduranceDetailScreen({ id }: { id?: Id<"activities"> }) {
 			{activity.environment ||
 			activity.elevationGainMeters !== undefined ||
 			activity.averageHeartRate !== undefined ||
+			activity.maxHeartRate !== undefined ||
+			activity.source ||
 			activity.effort !== undefined ||
 			activity.notes ? (
 				<FormSection title={copy.details}>
@@ -175,11 +179,20 @@ export function EnduranceDetailScreen({ id }: { id?: Id<"activities"> }) {
 							value={`${activity.averageHeartRate} bpm`}
 						/>
 					) : null}
+					{activity.maxHeartRate !== undefined ? (
+						<DetailRow
+							label={copy.maxHeartRate}
+							value={`${activity.maxHeartRate} bpm`}
+						/>
+					) : null}
 					{activity.effort !== undefined ? (
 						<DetailRow label={copy.effort} value={`${activity.effort}/10`} />
 					) : null}
 					{activity.notes ? (
 						<DetailRow label={copy.notes} value={activity.notes} />
+					) : null}
+					{activity.source === "appleHealth" ? (
+						<DetailRow label={copy.source} value={copy.sourceAppleHealth} />
 					) : null}
 				</FormSection>
 			) : null}
