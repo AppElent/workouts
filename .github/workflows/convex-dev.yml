@@ -107,8 +107,11 @@ jobs:
           out="$RUNNER_TEMP/migrations.json"
           before="$RUNNER_TEMP/migrations-before.json"
           status() {
-            if ! pnpm exec convex run migrations:status > "$out" 2>/dev/null; then
-              echo "::error::Could not read migrations:status. Check the backend logs."
+            # status returns only migration names and progress, so its CLI
+            # error is safe to show, unlike a runAll batch error.
+            if ! pnpm exec convex run migrations:status > "$out" 2> "$RUNNER_TEMP/status.err"; then
+              tail -n 20 "$RUNNER_TEMP/status.err" >&2
+              echo "::error::Could not read migrations:status. The CLI error is above."
               exit 1
             fi
             jq -es 'length == 1 and (.[0] | type == "array" and all(.[];
