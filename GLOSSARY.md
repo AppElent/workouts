@@ -73,6 +73,10 @@ _Avoid_: PR in formal domain language
 **Body Metric**:
 A dated measurement of a person's body, such as weight, body-fat percentage, or circumference.
 
+**Health Import**:
+Runs, Rides and daily weights brought in from Apple Health after the user reviews them. Each keeps its source, and a hand-logged weight on the same day wins over an imported one.
+_Avoid_: sync, Health sync
+
 **Hosted Workout**:
 A host-owned shared event with a frozen workout prescription, participant list, and leaderboard. It is not the host's or a participant's personal training history. Parked since 20 Nov 2026: hidden on the web and the phone, code kept ([ADR 0018](docs/adr/0018-park-hosted-workouts.md)).
 

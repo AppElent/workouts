@@ -1,7 +1,9 @@
 import type { EnduranceSport } from "@foundry/core";
 import { enduranceTotals, formatDuration, shiftIsoDate } from "@foundry/core";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { appleHealthAvailable } from "../../../data/apple-health";
 import { isoDateToLocalDate } from "../../../dates/calendar-day";
 import { dateLocale, useI18n } from "../../../i18n";
 import { GhostButton } from "../../../ui/button";
@@ -19,6 +21,8 @@ export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 	const copy = t.activity;
 	const current = activityWeek();
 	const [selected, setSelected] = useState(current.start);
+	const [healthAvailable] = useState(appleHealthAvailable);
+	const router = useRouter();
 	const selectedWeek = activityWeek(selected);
 	const first = activityWeek(shiftIsoDate(current.start, -77));
 	const { items, loading } = useActivityPages(
@@ -104,7 +108,18 @@ export function EnduranceProgress({ sport }: { sport: EnduranceSport }) {
 				label={sport === "running" ? copy.pace : copy.speed}
 			/>
 			{totals.count === 0 ? (
-				<EmptyState title={copy.weekEmpty} body={copy.weekEmptyBody} />
+				<EmptyState
+					title={copy.weekEmpty}
+					body={copy.weekEmptyBody}
+					action={
+						healthAvailable
+							? {
+									label: t.appleHealth.emptyLink,
+									onPress: () => router.push("/apple-health"),
+								}
+							: undefined
+					}
+				/>
 			) : null}
 			<BucketChart title={copy.weeklyDistance} points={points} />
 			<BucketChart

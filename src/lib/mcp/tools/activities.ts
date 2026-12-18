@@ -43,7 +43,7 @@ export const activityTools = [
 		name: "list_activities",
 		title: "List activities",
 		description:
-			"List the user's Activities (Strength Sessions, Runs, and Rides), newest first. Pass the returned cursor to page further.",
+			'List the user\'s Activities (Strength Sessions, Runs, and Rides), newest first. `source: "appleHealth"` marks one imported from Apple Health. Pass the returned cursor to page further.',
 		access: "read",
 		input: {
 			sport: z.enum(["strength", "running", "cycling"]).optional(),
@@ -154,7 +154,7 @@ export const activityTools = [
 		name: "list_body_metrics",
 		title: "List body metrics",
 		description:
-			"List the user's body weight, body fat, and circumference entries, newest first.",
+			'List the user\'s body weight, body fat, and circumference entries, newest first. `source: "appleHealth"` marks an imported entry; `weightNotCounted: true` marks a Health weight that a hand-logged weight on the same day overrules.',
 		access: "read",
 		input: {},
 		async run(_, { backend }) {

@@ -3,11 +3,14 @@
  * none, so Save stays disabled until something is filled in. Ranges are left
  * to the server.
  */
+import { countsAsWeight, deviceUtcOffsetMinutes } from "@foundry/core";
 import { useMutation } from "convex/react";
+import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { appleHealthAvailable } from "../../../data/apple-health";
 import { formatSessionDate } from "../../../data/session-data";
 import { dateLocale, parseLocalizedDecimal, useI18n } from "../../../i18n";
 import {
@@ -32,7 +35,12 @@ export function BodyMetricsPanel() {
 	const confirm = useConfirm();
 	const { t, locale } = useI18n();
 	const copy = t.bodyMetrics;
-	const entries = useQuery(api.bodyMetrics.list, {});
+	const router = useRouter();
+	// The server needs the phone's offset to know which Health weight a
+	// hand-logged one of the same day outranks.
+	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
+	const [healthAvailable] = useState(appleHealthAvailable);
+	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes });
 	const addEntry = useMutation(api.bodyMetrics.add);
 	const removeEntry = useMutation(api.bodyMetrics.remove);
 
@@ -44,20 +52,26 @@ export function BodyMetricsPanel() {
 	// `list` comes back newest-first; a trend reads left-to-right in time.
 	const weightPoints = useMemo(
 		() =>
-			[...(entries ?? [])]
-				.reverse()
-				.filter((e) => e.weight !== undefined)
-				.map((e) => ({
-					value: e.weight as number,
-					label: new Date(e.date).toLocaleDateString(dateLocale(locale), {
-						day: "numeric",
-						month: "short",
-					}),
-				})),
+			[...(entries ?? [])].reverse().flatMap((e) =>
+				countsAsWeight(e)
+					? [
+							{
+								value: e.weight,
+								label: new Date(e.date).toLocaleDateString(dateLocale(locale), {
+									day: "numeric",
+									month: "short",
+								}),
+							},
+						]
+					: [],
+			),
 		[entries, locale],
 	);
 
-	const latest = entries?.[0];
+	// The card shows the latest counted weight and the latest body fat, which
+	// may come from different rows (a Health weight, a hand-logged body fat).
+	const latestWeight = entries?.find(countsAsWeight);
+	const latestBodyFat = entries?.find((e) => e.bodyFatPct !== undefined);
 	const canSave =
 		!busy &&
 		(parseLocalizedDecimal(weight) !== undefined ||
@@ -97,18 +111,20 @@ export function BodyMetricsPanel() {
 
 	return (
 		<>
-			{latest ? (
+			{entries && entries.length > 0 ? (
 				<View style={styles.statRow}>
 					<StatBox
-						value={latest.weight !== undefined ? String(latest.weight) : "—"}
-						unit={latest.weight !== undefined ? latest.unit : undefined}
+						value={latestWeight ? String(latestWeight.weight) : "—"}
+						unit={latestWeight ? latestWeight.unit : undefined}
 						label={copy.weight}
 					/>
 					<StatBox
 						value={
-							latest.bodyFatPct !== undefined ? String(latest.bodyFatPct) : "—"
+							latestBodyFat?.bodyFatPct !== undefined
+								? String(latestBodyFat.bodyFatPct)
+								: "—"
 						}
-						unit={latest.bodyFatPct !== undefined ? "%" : undefined}
+						unit={latestBodyFat?.bodyFatPct !== undefined ? "%" : undefined}
 						label={copy.bodyFat}
 					/>
 				</View>
@@ -157,7 +173,20 @@ export function BodyMetricsPanel() {
 			{entries === undefined ? (
 				<AppText style={styles.muted}>{copy.loading}</AppText>
 			) : entries.length === 0 ? (
-				<AppText style={styles.muted}>{copy.empty}</AppText>
+				<View style={{ gap: spacing.sm }}>
+					<AppText style={styles.muted}>{copy.empty}</AppText>
+					{healthAvailable ? (
+						<Pressable
+							accessibilityRole="button"
+							onPress={() => router.push("/apple-health")}
+							hitSlop={8}
+						>
+							<AppText style={{ color: colors.accent }}>
+								{t.appleHealth.emptyLink}
+							</AppText>
+						</Pressable>
+					) : null}
+				</View>
 			) : (
 				<>
 					<Eyebrow>{copy.history}</Eyebrow>
@@ -171,6 +200,10 @@ export function BodyMetricsPanel() {
 									</AppText>
 									<AppText variant="caption">
 										{formatSessionDate(e.date, locale)}
+										{e.source === "appleHealth"
+											? ` · ${copy.sourceAppleHealth}`
+											: ""}
+										{e.weightNotCounted ? ` · ${copy.weightNotCounted}` : ""}
 										{e.notes ? ` · ${e.notes}` : ""}
 									</AppText>
 								</View>

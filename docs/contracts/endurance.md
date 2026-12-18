@@ -41,9 +41,16 @@ readable in details rather than being silently truncated.
 - Nutrition receives only a completed-activity boolean for a local calendar day.
   Nutrition goals, calories and expenditure remain independent.
 
+- Runs and Rides can be imported from Apple Health on iPhone
+  ([ADR 0019](../adr/0019-opt-in-apple-health-imports.md)). An imported Activity
+  carries `source: "appleHealth"` and may carry a read-only maximum heart rate;
+  history and details show the source on every platform. It edits like any
+  other Activity, and a later import never overwrites it. Its delete
+  confirmation adds that it will not return with a later import.
+
 ## Out of scope
 
-GPS, imports, plans, offline synchronization, imperial units, inferred personal
+GPS, imports other than reviewed Apple Health runs and rides, plans, offline synchronization, imperial units, inferred personal
 records.
 
 ## Acceptance

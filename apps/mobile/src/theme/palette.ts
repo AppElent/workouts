@@ -42,6 +42,7 @@ export const darkColors = {
 	tileGreen: "#30d158",
 	tilePurple: "#bf5af2",
 	tileTeal: "#64d2ff",
+	tilePink: "#ff375f",
 } as const;
 
 /** The light scheme. Same keys, so a screen never branches. */
@@ -81,6 +82,7 @@ export const lightColors: Tokens = {
 	tileGreen: "#34c759",
 	tilePurple: "#af52de",
 	tileTeal: "#5ac8fa",
+	tilePink: "#ff2d55",
 };
 
 export type Tokens = { readonly [K in keyof typeof darkColors]: string };

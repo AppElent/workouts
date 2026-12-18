@@ -1,3 +1,4 @@
+import type { RecordSource } from "./bodyWeight";
 import { type RuleResult, ruleIssues } from "./rules";
 
 export const ENDURANCE_SPORTS = ["running", "cycling"] as const;
@@ -14,6 +15,8 @@ export type ActivitySummary = {
 	durationSeconds: number;
 	title?: string;
 	distanceMeters?: number;
+	/** Absent means logged by hand. */
+	source?: RecordSource;
 };
 
 type EnduranceInput = {

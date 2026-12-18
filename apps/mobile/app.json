@@ -56,6 +56,7 @@
 			"expo-sharing",
 			"expo-camera",
 			"expo-image-picker",
+			"@kingstinct/react-native-healthkit",
 			"expo-notifications",
 			"expo-asset",
 			"expo-font",

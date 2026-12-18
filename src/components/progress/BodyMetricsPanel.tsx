@@ -1,6 +1,11 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { LOAD_UNITS, type LoadUnit } from "@foundry/core";
+import {
+	countsAsWeight,
+	deviceUtcOffsetMinutes,
+	LOAD_UNITS,
+	type LoadUnit,
+} from "@foundry/core";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -19,8 +24,10 @@ import { fmt, useI18n } from "#/lib/i18n";
 import { formatShortDate } from "#/lib/i18n/format";
 
 export function BodyMetricsPanel() {
-	const entries = useQuery(api.bodyMetrics.list) ?? [];
-	const latest = useQuery(api.bodyMetrics.latest);
+	// One offset per mount: the manual-over-Health rule compares local days.
+	const [utcOffsetMinutes] = useState(() => deviceUtcOffsetMinutes());
+	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes }) ?? [];
+	const latest = useQuery(api.bodyMetrics.latest, { utcOffsetMinutes });
 	const addEntry = useMutation(api.bodyMetrics.add);
 	const removeEntry = useMutation(api.bodyMetrics.remove);
 	const errorMessage = useConvexErrorMessage();
@@ -92,7 +99,7 @@ export function BodyMetricsPanel() {
 	}
 
 	const chartData = [...entries]
-		.filter((e) => e.weight !== undefined)
+		.filter(countsAsWeight)
 		.sort((a, b) => a.date - b.date)
 		.map((e) => ({
 			date: formatShortDate(locale, e.date),
@@ -317,6 +324,8 @@ export function BodyMetricsPanel() {
 											hour: "numeric",
 											minute: "2-digit",
 										}).format(new Date(e.date))}
+										{e.source === "appleHealth" && ` · ${t.sourceAppleHealth}`}
+										{e.weightNotCounted && ` · ${t.weightNotCounted}`}
 									</p>
 								</div>
 								<button

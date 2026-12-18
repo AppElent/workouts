@@ -2,6 +2,7 @@ export * from "./account-export";
 export * from "./account-portal";
 export * from "./activity";
 export * from "./auth";
+export * from "./bodyWeight";
 export * from "./calendar";
 export * from "./convex-error";
 export * from "./convex-failures";

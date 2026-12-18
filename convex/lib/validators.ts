@@ -62,6 +62,7 @@ export const hostedLevel = literals(HOSTED_LEVELS);
 export const activitySport = literals(ACTIVITY_SPORTS);
 export const enduranceSport = literals(ENDURANCE_SPORTS);
 export const enduranceEnvironment = literals(ENDURANCE_ENVIRONMENTS);
+export const recordSource = v.literal("appleHealth");
 export const mealSlot = literals(MEAL_SLOTS);
 export const baseUnit = literals(BASE_UNITS);
 export const measuredUnit = literals(MEASURED_UNITS);

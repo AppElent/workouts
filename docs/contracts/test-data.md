@@ -55,6 +55,9 @@ alone does not reproduce them.
   Drafts. Clear related caches, remembered food selections, and Food photos on
   the current device. This does not promise removal of device-local files on
   other devices.
+- Remove the account's Apple Health `healthImports` ledger with its other
+  personal records, so a later "Check now" may offer Health items again in a
+  review. The device keeps its Apple Health on/off state.
 - Exclude Hosted Workouts from the initial dataset. Block Load and Clear when
   shared-event involvement would make reset unsafe. Neither operation may
   change another account's data or use shared-event deletion as a shortcut.

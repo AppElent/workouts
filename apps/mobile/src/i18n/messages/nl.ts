@@ -1,6 +1,7 @@
 import { accountNl } from "./account";
 import { activityNl } from "./activity";
 import { appearanceNl } from "./appearance";
+import { appleHealthNl } from "./apple-health";
 import { appleWatchNl } from "./apple-watch";
 import { authErrorsNl } from "./auth-errors";
 import { bodyMetricsNl } from "./body-metrics";
@@ -64,6 +65,7 @@ export const nl = {
 	preferences: preferencesNl,
 	appearance: appearanceNl,
 	appleWatch: appleWatchNl,
+	appleHealth: appleHealthNl,
 	language: languageNl,
 	nutrition: nutritionNl,
 	firstRun: firstRunNl,

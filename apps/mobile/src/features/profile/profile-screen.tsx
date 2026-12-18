@@ -7,12 +7,18 @@ import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { api } from "../../convex/api";
 import { useOnline } from "../../convex/online";
+import { useAccountWrite } from "../../data/account-write";
+import { appleHealthAvailable } from "../../data/apple-health";
 import { useI18n } from "../../i18n";
 import { radius, spacing, useAppearance, useTokens } from "../../theme";
 import { useConfirm } from "../../ui/confirm-dialog";
 import { DisclosureRow, FormScreen, FormSection } from "../../ui/form";
 import { AppText } from "../../ui/text";
 import { useToast } from "../../ui/toast";
+import {
+	isAppleHealthOn,
+	useAppleHealthState,
+} from "../apple-health/apple-health-state";
 import { TestDataSection } from "../test-data/test-data-section";
 import { forgetWatchSession, useWatchState } from "../watch/watch-pairing";
 import { currentBuildInfo, formatBuildInfo } from "./build-info";
@@ -30,6 +36,10 @@ export function ProfileScreen() {
 	const confirm = useConfirm();
 	const toast = useToast();
 	const online = useOnline();
+	const { subject } = useAccountWrite();
+	const [healthAvailable] = useState(appleHealthAvailable);
+	const [healthState] = useAppleHealthState(subject);
+	const healthOn = isAppleHealthOn(healthState);
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
 	const name = user?.fullName || user?.username || c.account;
@@ -133,6 +143,17 @@ export function ProfileScreen() {
 					}}
 					onPress={() => router.push("/language")}
 				/>
+				{healthAvailable ? (
+					<DisclosureRow
+						label={t.appleHealth.title}
+						value={healthOn ? t.appleHealth.on : t.appleHealth.off}
+						icon={{
+							name: { ios: "heart.fill", android: "favorite", web: "favorite" },
+							tile: "pink",
+						}}
+						onPress={() => router.push("/apple-health")}
+					/>
+				) : null}
 				{watch.supported && watch.paired ? (
 					<DisclosureRow
 						label={t.preferences.appleWatch}

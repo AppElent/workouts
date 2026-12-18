@@ -350,6 +350,7 @@ const TILE_COLORS = {
 	green: "tileGreen",
 	purple: "tilePurple",
 	teal: "tileTeal",
+	pink: "tilePink",
 } as const;
 
 export function DisclosureRow({
@@ -370,7 +371,7 @@ export function DisclosureRow({
 	/** iOS draws a settings tile; Android shows the plain icon, as Material does. */
 	icon?: {
 		name: ComponentProps<typeof SymbolView>["name"];
-		tile: "indigo" | "blue" | "orange" | "green" | "purple" | "teal";
+		tile: keyof typeof TILE_COLORS;
 	};
 	disabled?: boolean;
 	destructive?: boolean;

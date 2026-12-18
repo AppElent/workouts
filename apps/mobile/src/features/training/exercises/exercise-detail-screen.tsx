@@ -15,6 +15,7 @@
 import {
 	type Change,
 	convertLoad,
+	deviceUtcOffsetMinutes,
 	exerciseRecords,
 	isLoadedEquipment,
 	isTimedExercise,
@@ -156,7 +157,9 @@ export function ExerciseDetailScreen() {
 		api.oneRepMaxes.listForExercise,
 		exerciseId ? { exerciseId } : "skip",
 	);
-	const bodyMetrics = useQuery(api.bodyMetrics.list, {});
+	// One offset per mount: the manual-over-Health weight rule compares local days.
+	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
+	const bodyMetrics = useQuery(api.bodyMetrics.list, { utcOffsetMinutes });
 	const insight = useMemo(
 		() =>
 			history
