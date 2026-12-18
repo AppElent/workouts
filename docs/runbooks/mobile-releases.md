@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 3.2.2
+version: 3.3.0
 ---
 
 # iOS test builds and OTA updates
@@ -79,6 +79,15 @@ Each bundle ID needs its own App ID (with Sign in with Apple, grouped under
 `com.appelent.foundry`) and Clerk registration: see
 [social sign-in](social-sign-in.md#install-variants). Account deletion revokes
 the Apple grant against the bundle ID of the build that asks.
+
+Each phone App ID also needs the **HealthKit** capability (Apple Health
+import, [ADR 0019](../adr/0019-opt-in-apple-health-imports.md)). Without it
+the build fails in Xcode: "Provisioning Profile … does not support the
+HealthKit capability". A `--non-interactive` or CI build with remote
+credentials does not sync capabilities, so after adding one to the app run
+one interactive build, or `eas credentials -p ios` › Build Credentials ›
+set up all, per profile, signed in to Apple. EAS then enables the capability
+on the App ID and regenerates the profile. The watch targets do not get it here (APP-1184).
 
 ## Build for TestFlight
 
