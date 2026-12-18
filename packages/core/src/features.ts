@@ -337,6 +337,15 @@ export const FEATURES = defineFeatures([
 		routes: { mobile: ["(app)/apple-watch"] },
 	},
 	{
+		id: "apple-health",
+		kind: "product",
+		status: "exclusive",
+		platforms: ["mobile"],
+		reason:
+			"Apple Health is read on the iPhone through HealthKit; the web and Android show imported data but cannot read Health (ADR 0019, APP-1812).",
+		routes: { mobile: ["(app)/apple-health", "(app)/apple-health-review"] },
+	},
+	{
 		id: "endurance",
 		kind: "product",
 		status: "exclusive",
