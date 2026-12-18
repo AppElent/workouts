@@ -24,6 +24,7 @@ previews are in `.github/workflows/preview.yml`.
 | Convex | Production: `fine-akita-444`. Staging: `fearless-mouse-671` (prod-type deployment `staging` in the same project), picked by its `prod:` key, `convex-staging-deploy-key` in Infisical `prod` |
 | Auth | Staging uses the production Clerk instance (Infisical `prod`), which accepts only `appelent.nl` hosts, so staging needs its custom domain rather than `workers.dev` |
 | Credentials | GitHub Environments `staging` and `production`, written by `pnpm env:apply <environment> --only github`. The `Check environment` step checks the `prod:` key prefix and every GitHub-routed name before anything ships |
+| Deploy key scope | Each Environment's `CONVEX_DEPLOY_KEY` needs at least `deployment:deploy`, `deployment:functions:runInternalQueries` and `deployment:functions:runInternalMutations`, because **Run migrations** calls the internal `migrations:status` and `migrations:runAll` (APP-1875). A key limited to `deployment:deploy` pushes the functions, then fails that step before the Worker deploy |
 | Build | Both targets run `pnpm build:packages`, then `convex deploy --cmd` with `pnpm build`. `CLOUDFLARE_ENV` (`staging`, or empty for production) picks the Worker at build time; the `Guard Worker name` step compares `dist/server/wrangler.json` with the expected Worker |
 | Sentry | Release `foundry@<version>+<short sha>` (or `SENTRY_RELEASE`) for the client, the Worker and the source maps. The client reads `VITE_SENTRY_ENVIRONMENT` (`staging` or `production`); the Worker reads its Wrangler var `environment_name` |
 | Migrations | `convex/migrations.ts` lists the backfills (`@convex-dev/migrations`). The **Run migrations** step runs them on staging and production after `convex deploy` and before the Worker, and **Convex dev** runs them on shared dev; the run summary lists each one. `pnpm deploy:staging` / `deploy:production` skip it, so the next CI deploy finishes the backfill |
@@ -122,6 +123,12 @@ accepts means dev is behind; to compare a function's arguments, run
   counts as not deployed even if its Convex step succeeded; the next green run clears it.
 - `CONVEX_DEPLOY_KEY … is missing or not a prod: key`: the Environment has no key of
   its own, or inherited a repository-level one. Run `pnpm env:apply <environment> --only github`.
+- `You do not have permission to perform this operation (deployment:functions:runInternalQueries)`
+  in **Run migrations**: that Environment's deploy key lacks the [scope](#project-facts) it
+  needs. The owner creates a key with that scope on the deployment in the Convex dashboard
+  and enters it in Infisical `prod` (`convex-deploy-key`, or `convex-staging-deploy-key`
+  for staging); the agent runs `pnpm env:apply <environment> --only github`, then the
+  Deploy again for the newest commit on `main`. Revoke the old key once that run is green.
 - `Built Worker is foundry, expected foundry-staging`: the build ran without
   `CLOUDFLARE_ENV=staging`.
 - Sign-in fails on staging: the production Clerk instance does not accept the origin;
