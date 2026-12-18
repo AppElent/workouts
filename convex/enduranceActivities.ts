@@ -212,8 +212,9 @@ export const remove = mutation({
 });
 
 /**
- * Bounds the best-efforts read. Each Activity costs two document reads; the
- * most recent ones count when an account holds more.
+ * Bounds the best-efforts read: two index ranges joined in memory, so the
+ * query stays within Convex's per-call limits. An Activity without details is
+ * skipped rather than failing every badge.
  */
 const BEST_EFFORT_SCAN = 4000;
 
@@ -239,18 +240,26 @@ export const bestEfforts = query({
 			.withIndex("by_user_occurred_at", (q) => q.eq("userId", userId))
 			.order("desc")
 			.take(BEST_EFFORT_SCAN);
-		const candidates = await Promise.all(
-			activities.map(async (activity) => {
-				const detail = await requireDetails(ctx, activity._id);
-				return {
+		const details = await ctx.db
+			.query("enduranceActivityDetails")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.take(BEST_EFFORT_SCAN);
+		const distanceById = new Map(
+			details.map((detail) => [detail.activityId, detail.distanceMeters]),
+		);
+		const candidates = activities.flatMap((activity) => {
+			const distanceMeters = distanceById.get(activity._id);
+			if (distanceMeters === undefined) return [];
+			return [
+				{
 					id: activity._id,
 					sport: activity.sport,
 					occurredAt: activity.occurredAt,
 					durationSeconds: activity.durationSeconds,
-					distanceMeters: detail.distanceMeters,
-				};
-			}),
-		);
+					distanceMeters,
+				},
+			];
+		});
 		return findBestEfforts(candidates).map((effort) => ({
 			kind: effort.kind,
 			id: effort.id as Id<"activities">,

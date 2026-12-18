@@ -116,6 +116,7 @@ export function WeeklyGoalCard({
 			</AppText>
 			<View
 				accessibilityRole="progressbar"
+				accessibilityLabel={copy.goalTitle}
 				accessibilityValue={{
 					min: 0,
 					max: 100,

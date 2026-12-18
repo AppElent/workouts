@@ -74,8 +74,12 @@ export function TrendLine({
 	const labels = [
 		points[0]?.label,
 		points.length > 2 ? middle?.label : undefined,
-		last?.label,
+		points.at(-1)?.label,
 	];
+	// A stretch of one point draws no line, so it gets a dot of its own.
+	const lone = runs.flatMap((run) =>
+		run.length === 1 && run[0] !== lastIndex ? run : [],
+	);
 	return (
 		<View
 			accessible
@@ -83,7 +87,7 @@ export function TrendLine({
 			accessibilityLabel={summary}
 			style={styles.root}
 		>
-			<View onLayout={onLayout} style={{ height }}>
+			<View testID="trend-line-plot" onLayout={onLayout} style={{ height }}>
 				{width > 0 && values.length >= 2 ? (
 					<Svg width={width} height={height}>
 						{[1 / 3, 2 / 3].map((at) => (
@@ -106,6 +110,16 @@ export function TrendLine({
 							strokeLinecap="round"
 							fill="none"
 						/>
+						{lone.map((index) => (
+							<Circle
+								key={index}
+								testID="trend-lone-point"
+								cx={x(index)}
+								cy={y(valueAt(index))}
+								r={DOT - 1}
+								fill={colors.accentInk}
+							/>
+						))}
 						{last ? (
 							<Circle
 								cx={x(lastIndex as number)}
