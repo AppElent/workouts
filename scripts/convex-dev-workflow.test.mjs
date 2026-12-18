@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 
-// The Convex dev push (deployments 1.5.0, APP-1125): its own workflow that
-// keeps the shared dev deployment on main and never touches the shipped deploys.
+// The Convex dev push (deployments 3.2.0, APP-1125, APP-1770): its own workflow
+// that keeps the shared dev deployment on main and never touches the shipped
+// deploys.
 const read = (path) =>
 	readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const workflow = read(".github/workflows/convex-dev.yml");
@@ -50,17 +51,57 @@ describe("Convex dev workflow", () => {
 		}
 	});
 
-	it("deploys only from main, in the dev Environment, with a dev: key", () => {
+	it("deploys only from main, in the dev Environment, with the shared dev key", () => {
 		expect(workflow).toMatch(/\n\s+environment: dev\n/);
-		expect(workflow).toMatch(
-			/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/,
-		);
 		expect(steps).toContain("if: github.ref != 'refs/heads/main'");
-		expect(steps).toMatch(/case "\$CONVEX_DEPLOY_KEY" in\n\s+dev:\*\) ;;/);
+		expect(steps).toMatch(
+			/case "\$CONVEX_DEPLOY_KEY" in\n\s+"dev:colorless-sturgeon-704\|"\*\) ;;/,
+		);
 		expect(steps).toContain(
 			"::error::CONVEX_DEPLOY_KEY in the dev Environment",
 		);
 		expect(steps).not.toMatch(/prod:\*\)|preview:\*\)/);
+	});
+
+	it("scopes the deploy key to the steps that use it and bounds the run", () => {
+		const job = workflow.slice(
+			workflow.indexOf("  push-dev:"),
+			workflow.indexOf("    steps:"),
+		);
+		expect(job).not.toMatch(/\n {4}env:/);
+		expect(job).toMatch(/\n {4}timeout-minutes: 15\n/);
+		const keyed = [
+			...steps.matchAll(
+				/\n {6}- name: ([^\n]+)\n(?:(?! {6}- )[^\n]*\n)*? {10}CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/g,
+			),
+		].map((match) => match[1]);
+		expect(keyed).toEqual([
+			"Check dev key",
+			"Push functions to dev",
+			"Function spec",
+		]);
+		expect(workflow.match(/secrets\.CONVEX_DEPLOY_KEY/g)).toHaveLength(
+			keyed.length,
+		);
+		const push = steps.slice(stepIndex("name: Push functions to dev"));
+		expect(push.slice(0, push.indexOf("run:"))).toContain(
+			"timeout-minutes: 10",
+		);
+	});
+
+	it("blocks a re-run of an older commit after checkout and before the push", () => {
+		const checkout = stepIndex("uses: actions/checkout@");
+		const guard = stepIndex("name: Guard stale re-run");
+		const setup = stepIndex("uses: ./.github/actions/setup");
+		const push = stepIndex("run: pnpm exec convex deploy\n");
+		expect(checkout).toBeLessThan(guard);
+		expect(guard).toBeLessThan(setup);
+		expect(guard).toBeLessThan(push);
+		const step = steps.slice(guard, setup);
+		expect(step).toMatch(/\n {8}if: github\.run_attempt != '1'\n/);
+		expect(step).toContain("git fetch -q origin main");
+		expect(step).toContain('if [ "$head" != "$GITHUB_SHA" ]; then');
+		expect(step).toContain("exit 1");
 	});
 
 	it("checks the ref and key before installing, then pushes only functions and lists them", () => {
@@ -77,7 +118,9 @@ describe("Convex dev workflow", () => {
 		expect(setup).toBeLessThan(build);
 		expect(build).toBeLessThan(push);
 		expect(push).toBeLessThan(spec);
+		expect(steps.slice(spec)).toContain("shell: bash");
 		expect(steps.slice(spec)).toContain("pnpm exec convex function-spec >");
+		expect(steps.slice(spec)).toContain("jq -e '.functions | length'");
 		expect(steps.slice(spec)).toContain('>> "$GITHUB_STEP_SUMMARY"');
 		expect(steps.match(/convex deploy/g)).toHaveLength(1);
 		expect(steps).not.toMatch(/--cmd|wrangler|CONVEX_DEPLOYMENT=/);
