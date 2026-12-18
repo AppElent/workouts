@@ -235,12 +235,31 @@ describe("best efforts at any history length (APP-1860)", () => {
 			],
 			{ ranked: true },
 		);
+		const orphan = await t.run(async (ctx) => {
+			const activityId = await ctx.db.insert("activities", {
+				userId: "alice",
+				clientEntryId: "gone",
+				sport: "running",
+				occurredAt: start,
+				durationSeconds: 1,
+				createdAt: 0,
+				updatedAt: 0,
+			});
+			await ctx.db.delete(activityId);
+			return ctx.db.insert("enduranceActivityDetails", {
+				activityId,
+				userId: "alice",
+				distanceMeters: 5000,
+			});
+		});
 		const before = await alice.query(api.enduranceActivities.bestEfforts, {});
 		expect(before).toMatchObject([{ kind: "fastest5k", id: fast }]);
 
 		await t.mutation(internal.migrations.runAll, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		const backfilled = await details(t);
+		expect(backfilled.map((detail) => detail._id)).not.toContain(orphan);
+		expect(backfilled).toHaveLength(3);
 		expect(backfilled.every((detail) => detail.sport === "running")).toBe(true);
 		expect(backfilled[0]).toMatchObject({
 			occurredAt: start,
@@ -259,5 +278,64 @@ describe("best efforts at any history length (APP-1860)", () => {
 		});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		expect(await details(t)).toEqual(backfilled);
+	});
+
+	it("merge both run bands and give an equal pace to the earliest", async () => {
+		const { t, alice } = setup();
+		const kinds = async () =>
+			(await alice.query(api.enduranceActivities.bestEfforts, {})).map(
+				(effort) => [effort.kind, effort.id],
+			);
+		const [sixK] = await insert(
+			t,
+			[
+				{
+					sport: "running",
+					day: 3,
+					distanceMeters: 6000,
+					durationSeconds: 1440,
+				},
+				{
+					sport: "running",
+					day: 4,
+					distanceMeters: 10_000,
+					durationSeconds: 3000,
+				},
+			],
+			{ ranked: true },
+		);
+		// One qualifying run per band is enough for fastest5k, not fastest10k.
+		expect(await kinds()).toEqual([["fastest5k", sixK]]);
+
+		const [, earlyTen] = await insert(
+			t,
+			[
+				{
+					sport: "running",
+					day: 6,
+					distanceMeters: 12_000,
+					durationSeconds: 3000,
+				},
+				{
+					sport: "running",
+					day: 1,
+					distanceMeters: 10_000,
+					durationSeconds: 2500,
+				},
+				{
+					sport: "running",
+					day: 2,
+					distanceMeters: 10_000,
+					durationSeconds: 2900,
+				},
+			],
+			{ ranked: true },
+		);
+		// The 6 km run (240 s/km) still wins 5k over three 10k-band runs; the
+		// 12 km and 10 km runs share 250 s/km and the earlier one wins 10k.
+		expect(await kinds()).toEqual([
+			["fastest5k", sixK],
+			["fastest10k", earlyTen],
+		]);
 	});
 });

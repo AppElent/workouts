@@ -17,14 +17,18 @@ export const migrations = new Migrations<DataModel, typeof schema>(
  * Fills the best-effort ranking on details saved before APP-1860, so
  * `enduranceActivities.bestEfforts` can read it from an index. Retired by the
  * narrow PR that makes `sport` and `occurredAt` required (APP-1860 follow-up).
- * A row without its Activity is left alone: the Activity's delete removes it.
+ * A row whose Activity is gone is deleted: nothing can read it, and left
+ * unranked it would keep its user on the capped fallback read.
  */
 export const backfillBestEffortRank = migrations.define({
 	table: "enduranceActivityDetails",
 	migrateOne: async (ctx, detail) => {
 		if (detail.sport !== undefined && detail.occurredAt !== undefined) return;
 		const activity = await ctx.db.get(detail.activityId);
-		if (!activity) return;
+		if (!activity) {
+			await ctx.db.delete(detail._id);
+			return;
+		}
 		return bestEffortRank({
 			sport: activity.sport,
 			occurredAt: activity.occurredAt,

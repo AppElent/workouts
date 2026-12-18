@@ -86,6 +86,9 @@ const RULES: Record<
 	longestRide: { sport: "cycling", minMeters: 0 },
 };
 
+// Run minimums are stored per Activity as `paceBandMeters` (APP-1860): a new
+// running kind needs a backfill of that field.
+
 /** A badge needs at least this many qualifying activities. */
 export const BEST_EFFORT_MIN_QUALIFYING = 2;
 
