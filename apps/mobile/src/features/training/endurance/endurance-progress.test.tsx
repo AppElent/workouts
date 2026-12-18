@@ -201,7 +201,7 @@ describe("weekly goal sheet", () => {
 		);
 		expect(
 			screen.getByText(
-				"Over the last 4 weeks you ran 24.7 km a week on average.",
+				"Over the last 4 weeks you ran 25 km a week on average.",
 			),
 		).toBeTruthy();
 		const input = screen.getByLabelText("Weekly goal in kilometres");

@@ -13,7 +13,6 @@ import { ScreenHeader } from "../../../ui/screen-header";
 import { SkeletonBlock, SkeletonGroup } from "../../../ui/skeleton";
 import { AppText } from "../../../ui/text";
 import { useScreenWrite } from "../../../ui/use-screen-write";
-import { formatKilometers } from "./endurance-format";
 
 /** Typed decimals are rounded down on entry; only digits stay. */
 export function goalInputText(text: string) {
@@ -163,7 +162,7 @@ export function EnduranceGoalScreen({
 							sport === "running"
 								? copy.goalAverageRunning
 								: copy.goalAverageCycling,
-							{ n: formatKilometers(averageMeters, locale) },
+							{ n: Math.round(averageMeters / 1000).toLocaleString(locale) },
 						)}
 					</AppText>
 				) : null}

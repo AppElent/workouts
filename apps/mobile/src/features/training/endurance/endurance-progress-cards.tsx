@@ -11,6 +11,7 @@ import { radius, spacing, type, useTokens } from "../../../theme";
 import { Card } from "../../../ui/coach";
 import { AppText } from "../../../ui/text";
 import { TrendLine } from "../../../ui/trend-line";
+import { useLargeText } from "../../../ui/use-large-text";
 import { useBestEffortLabels, useBestEfforts } from "./best-efforts";
 import { formatEnduranceRate, formatKilometers } from "./endurance-format";
 import { rollingChange } from "./endurance-progress-model";
@@ -237,6 +238,7 @@ export function BestEffortsCard({ sport }: { sport: EnduranceSport }) {
 	const colors = useTokens();
 	const router = useRouter();
 	const labels = useBestEffortLabels();
+	const largeText = useLargeText();
 	const efforts = useBestEfforts()?.filter((effort) =>
 		sport === "running"
 			? effort.kind !== "longestRide"
@@ -269,9 +271,9 @@ export function BestEffortsCard({ sport }: { sport: EnduranceSport }) {
 							})
 						}
 						style={{
-							flexDirection: "row",
-							flexWrap: "wrap",
-							alignItems: "flex-start",
+							// At accessibility sizes the value moves under the title.
+							flexDirection: largeText ? "column" : "row",
+							alignItems: largeText ? "stretch" : "flex-start",
 							justifyContent: "space-between",
 							gap: spacing.sm,
 							paddingVertical: spacing.sm,
