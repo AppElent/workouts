@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	BEST_EFFORT_PACE_BANDS,
+	bestEffortRank,
 	bestEfforts,
 	isValidWeeklyGoalMeters,
 	parseWeeklyGoalKilometers,
@@ -167,5 +169,42 @@ describe("best efforts", () => {
 			bestEfforts([{ ...runs[0], durationSeconds: 1600 }, runs[1]])[0].id,
 		).toBe("b");
 		expect(bestEfforts([runs[1]])).toEqual([]);
+	});
+});
+
+describe("bestEffortRank", () => {
+	it("bands runs by the longest best effort they reach", () => {
+		expect(BEST_EFFORT_PACE_BANDS).toEqual([10_000, 5000]);
+		const rank = (distanceMeters: number, durationSeconds = 1800) =>
+			bestEffortRank({
+				sport: "running",
+				occurredAt: 7,
+				distanceMeters,
+				durationSeconds,
+			});
+		expect(rank(4999)).toEqual({
+			sport: "running",
+			occurredAt: 7,
+			paceBandMeters: 0,
+			secondsPerKm: (1800 * 1000) / 4999,
+		});
+		expect(rank(5000).paceBandMeters).toBe(5000);
+		expect(rank(9999).paceBandMeters).toBe(5000);
+		expect(rank(10_000)).toMatchObject({
+			paceBandMeters: 10_000,
+			secondsPerKm: 180,
+		});
+		expect(rank(5000, 0).secondsPerKm).toBeUndefined();
+	});
+
+	it("leaves rides unbanded", () => {
+		expect(
+			bestEffortRank({
+				sport: "cycling",
+				occurredAt: 7,
+				distanceMeters: 64_200,
+				durationSeconds: 8466,
+			}),
+		).toEqual({ sport: "cycling", occurredAt: 7 });
 	});
 });

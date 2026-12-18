@@ -1,6 +1,6 @@
 # Best efforts above 4,000 activities: data model, round 1 (APP-1860)
 
-Status: **Proposal**, waiting for Eric's choice. No screen change: the badge,
+Status: **Decided** 18 Dec 2026: Eric chose **A** ([final](best-efforts-scale_final.md)). No screen change: the badge,
 the Best Efforts card and their copy stay as approved in
 [Apple Health import, best efforts and weekly goal](apple-health_final.md).
 

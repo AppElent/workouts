@@ -115,6 +115,46 @@ function compare(
 }
 
 /**
+ * Values stored with each Activity's details so an index can rank best
+ * efforts without reading the whole history (APP-1860, ADR 0019). Written in
+ * the same mutation as the Activity, so they never lag behind it.
+ */
+export type BestEffortRank = {
+	sport: EnduranceSport;
+	occurredAt: number;
+	/** Runs only: the largest best-effort minimum the run reaches, else 0. */
+	paceBandMeters?: number;
+	/** Runs only, when distance and duration are above zero. */
+	secondsPerKm?: number;
+};
+
+/** The run distance bands that hold best-effort candidates, longest first. */
+export const BEST_EFFORT_PACE_BANDS = [
+	...new Set(
+		BEST_EFFORT_KINDS.map((kind) => RULES[kind])
+			.filter((rule) => rule.sport === "running" && rule.minMeters > 0)
+			.map((rule) => rule.minMeters),
+	),
+].sort((a, b) => b - a);
+
+export function bestEffortRank(activity: {
+	sport: EnduranceSport;
+	occurredAt: number;
+	distanceMeters: number;
+	durationSeconds: number;
+}): BestEffortRank {
+	const { sport, occurredAt, distanceMeters, durationSeconds } = activity;
+	if (sport !== "running") return { sport, occurredAt };
+	const paceBandMeters =
+		BEST_EFFORT_PACE_BANDS.find((band) => distanceMeters >= band) ?? 0;
+	const secondsPerKm =
+		distanceMeters > 0 && durationSeconds > 0
+			? (durationSeconds * 1000) / distanceMeters
+			: undefined;
+	return { sport, occurredAt, paceBandMeters, secondsPerKm };
+}
+
+/**
  * Best efforts from whole activities only (ADR 0019): the best average pace
  * among runs of at least 5 km and of at least 10 km, and the longest ride.
  * Never partial splits. A kind appears only with at least two qualifying

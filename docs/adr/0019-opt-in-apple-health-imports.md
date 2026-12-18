@@ -51,6 +51,12 @@ Eric approved the design and data model on 18 Dec 2026
 - **Best efforts (phase 2, APP-1816).** Fastest runs and the longest ride are
   computed from whole activities when read, never stored, so an edit or delete
   corrects them. Splits per kilometre are a separate decision (APP-1817).
+  Amended 18 Dec 2026 (APP-1860, approved by Eric): each Activity's details
+  also hold its ranking (`sport`, `occurredAt`, a run's pace band and seconds
+  per km, from `bestEffortRank` in `packages/core`), written in the same
+  mutation as the Activity. The query reads the few best rows from two indexes
+  instead of the latest 4,000 Activities, so there is no cap. No per-user
+  summary is stored, so an edit or delete still corrects the result at once.
 
 ## Consequences
 

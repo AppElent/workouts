@@ -1,4 +1,8 @@
-import { isRealIsoDate, validateEnduranceInput } from "@foundry/core";
+import {
+	bestEffortRank,
+	isRealIsoDate,
+	validateEnduranceInput,
+} from "@foundry/core";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
@@ -144,6 +148,7 @@ export const importItems = mutation({
 					elevationGainMeters: item.elevationGainMeters,
 					averageHeartRate: item.averageHeartRate,
 					maxHeartRate: item.maxHeartRate,
+					...bestEffortRank(item),
 				});
 			} else if (item.kind === "weight") {
 				const { min, max } = BODY_METRIC_LIMITS.weight;

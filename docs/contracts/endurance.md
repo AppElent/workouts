@@ -63,8 +63,11 @@ readable in details rather than being silently truncated.
 - **Best Efforts** ([ADR 0019](../adr/0019-opt-in-apple-health-imports.md)):
   the best average pace among whole runs of at least 5 km and at least 10 km,
   and the longest ride. `enduranceActivities.bestEfforts` computes them on
-  every read from the most recent 4000 Activities, never stores them, so an
-  edit or delete corrects them at once. A kind needs at least two qualifying
+  every read, never stores them, so an edit or delete corrects them at once.
+  It reads the few best rows from the ranking each Activity's details carry
+  (APP-1860), so it covers the whole history; while any of the user's rows
+  predates the `backfillBestEffortRank` migration it falls back to the most
+  recent 4000 Activities. A kind needs at least two qualifying
   Activities; a tie goes to the earliest. The badge shows on that Activity in
   history and details.
 

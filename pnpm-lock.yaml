@@ -47,6 +47,9 @@ importers:
       '@clerk/react':
         specifier: ^6.19.5
         version: 6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@convex-dev/migrations':
+        specifier: 0.3.9
+        version: 0.3.9(convex-helpers@0.1.138(patch_hash=86cf8437d9b0ab9da9530e689e81bca3b0c4968eb606d9b62d12d9029547635e)(@standard-schema/spec@1.1.0)(convex@1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6))(hono@4.13.17)(prettier@3.9.10)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6))
       '@convex-dev/rate-limiter':
         specifier: 0.4.3
         version: 0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6))(hono@4.13.17)(prettier@3.9.10)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
@@ -1510,6 +1513,12 @@ packages:
     resolution: {integrity: sha512-kTxLGy1TXRN6WLcENcoRWWnvPshv1sIZp2EpPqGqCB4FxDI7m8tEHUr+jCLdhGtSZT1UHkWtb1w8YYuEzTxHWQ==}
     peerDependencies:
       convex: ^1.43.0
+
+  '@convex-dev/migrations@0.3.9':
+    resolution: {integrity: sha512-fU+S9FeF7Zb0ley8GHd4L7GgSY8/qFCsSoq64qKiPXp3bgCKf6fDOehlB3c6b3SU3wCtTTroQJStXiSvRVDmOQ==}
+    peerDependencies:
+      convex: ^1.42.0
+      convex-helpers: ^0.1.115
 
   '@convex-dev/rate-limiter@0.4.3':
     resolution: {integrity: sha512-IXIEGbZBANC5B23pGmIui7p49kSiltNWyJ7wX7nFmkR396X/Oj9ebgScgxSJMAW7DkhpUtt1NAnQHhjB0v6a/A==}
@@ -11385,6 +11394,11 @@ snapshots:
       - react
       - typescript
       - zod
+
+  '@convex-dev/migrations@0.3.9(convex-helpers@0.1.138(patch_hash=86cf8437d9b0ab9da9530e689e81bca3b0c4968eb606d9b62d12d9029547635e)(@standard-schema/spec@1.1.0)(convex@1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6))(hono@4.13.17)(prettier@3.9.10)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6))':
+    dependencies:
+      convex: 1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6)
+      convex-helpers: 0.1.138(patch_hash=86cf8437d9b0ab9da9530e689e81bca3b0c4968eb606d9b62d12d9029547635e)(@standard-schema/spec@1.1.0)(convex@1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6))(hono@4.13.17)(prettier@3.9.10)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
 
   '@convex-dev/rate-limiter@0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.0(@clerk/react@6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(bufferutil@4.1.0)(react@19.3.1)(utf-8-validate@6.0.6))(hono@4.13.17)(prettier@3.9.10)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
     dependencies:
