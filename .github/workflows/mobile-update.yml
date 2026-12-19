@@ -41,9 +41,10 @@ jobs:
       contents: write
       # convex-drift.mjs reads the production deployment records.
       deployments: read
+    # Secrets go on the steps that use them, not here, so checkout, setup
+    # actions and install scripts cannot read them. PREVIEW_EXPO_TOKEN has
+    # repository scope, written by `pnpm env:apply preview --only github`.
     env:
-      # Repository scope, written by `pnpm env:apply preview --only github`.
-      EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # Source maps for preview updates are not uploaded yet: GitHub's
       # repository scope has no Sentry token for the app project.
       SENTRY_DISABLE_AUTO_UPLOAD: "true"
@@ -55,6 +56,8 @@ jobs:
       ANDROID_ENABLED: ${{ vars.ANDROID_ENABLED }}
     steps:
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::PREVIEW_EXPO_TOKEN is not set. Run pnpm env:apply preview --only github."
@@ -97,10 +100,14 @@ jobs:
         id: match
         if: steps.changed.outputs.changed == 'true'
         working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: node scripts/channel-runtime.mjs "$CHANNEL" --summary "$GITHUB_STEP_SUMMARY" --output "$GITHUB_OUTPUT" ${{ inputs.force && '--force' || '' }}
 
       - name: eas update
         if: steps.match.outputs.platforms != ''
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           message="$(git log -1 --format=%s) ($(jq -r .expo.version apps/mobile/app.json)+$(git rev-parse --short=7 HEAD))"
           for platform in ${{ steps.match.outputs.platforms }}; do
