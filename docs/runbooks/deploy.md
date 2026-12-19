@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when deploying Foundry's web app and backend, or changing deploy.yml or the deploy scripts.
-version: 3.0.0
+version: 3.1.0
 ---
 
 # Deploy
@@ -17,6 +17,8 @@ previews are in `.github/workflows/preview.yml`.
 | Fact | Value |
 | --- | --- |
 | Workflow | `.github/workflows/deploy.yml`: shipping push to `main` → `checks` → `staging` → `production` → `mobile-preview` ([mobile releases](mobile-releases.md#automatic-ota-updates)). Each web target runs `.github/workflows/deploy-web.yml`. **Actions → Deploy → Run workflow** redeploys `main` the same way; any other ref fails at `Guard ref` |
+| Stale runs | Only the newest push run deploys. A first attempt whose commit has a newer push run of `deploy.yml` skips with a warning at `Guard superseded`; a docs-only push starts no run, so it never supersedes the code before it. A re-run of an older run fails at `Guard stale re-run` and deploys nothing; re-running the newest run, also after docs-only commits, passes. Both guards list `deploy.yml`'s runs, so the callers and jobs need `actions: read` (APP-1850) |
+| Rolling back | Revert the change on `main` and let that merge deploy. Never re-run an older Deploy run to roll back, and never re-run one from before APP-1850 at all: a re-run uses its own commit's workflow file, whose `Guard superseded` does not run again on **Re-run failed jobs**, so it still deploys its older commit |
 | Smoke check | After each Worker deploy, `<url>/version` must serve the run's commit (retried for a minute), and `/` must answer. Production runs only after staging's smoke check passed |
 | Version | `GET /version` returns `version` (`expo.version` in `apps/mobile/app.json`, the one version for web and mobile), `commit`, `environment`, `release` and `builtAt`. Answered by the Worker before the app, uncached |
 | Checks | The `checks` job calls `ci.yml` through `workflow_call`, the same suite as pull requests. It gets no secrets, so its build uploads no source maps |
@@ -110,6 +112,8 @@ accepts means dev is behind; to compare a function's arguments, run
 - `curl https://foundry.appelent.nl/version` returns the merged commit, and
   Sentry's latest `foundry` release matches its `release`.
 - A manual run from a branch other than `main` fails at `Guard ref`.
+- **Re-run all jobs** on an older Deploy run fails at `Guard stale re-run` in `staging`;
+  a re-run of the newest run passes it.
 - The next Convex drift run is green.
 - A backend merge's **Convex dev** run is green, and its summary ("Functions on
   dev") lists a function that merge added. A dispatch from another branch fails at
@@ -129,6 +133,10 @@ accepts means dev is behind; to compare a function's arguments, run
   and enters it in Infisical `prod` (`convex-deploy-key`, or `convex-staging-deploy-key`
   for staging); the agent runs `pnpm env:apply <environment> --only github`, then the
   Deploy again for the newest commit on `main`. Revoke the old key once that run is green.
+- `This run deploys …, but main has the newer commit … with its own run #…`: a re-run of an
+  older Deploy run. Re-run the named newest run, or **Run workflow** on `main`. To roll back,
+  revert on `main`. `Could not list the runs of deploy.yml`: the job or its caller in
+  `deploy.yml` lacks `actions: read`.
 - `Built Worker is foundry, expected foundry-staging`: the build ran without
   `CLOUDFLARE_ENV=staging`.
 - Sign-in fails on staging: the production Clerk instance does not accept the origin;

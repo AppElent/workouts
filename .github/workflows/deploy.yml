@@ -30,7 +30,8 @@ jobs:
       group: deploy-staging
       cancel-in-progress: false
     uses: ./.github/workflows/deploy-web.yml
-    permissions: { contents: read }
+    # actions: read lets deploy-web.yml's run guards list this workflow's runs.
+    permissions: { contents: read, actions: read }
     with:
       environment: staging
       worker: foundry-staging
@@ -44,7 +45,8 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     uses: ./.github/workflows/deploy-web.yml
-    permissions: { contents: read }
+    # actions: read lets deploy-web.yml's run guards list this workflow's runs.
+    permissions: { contents: read, actions: read }
     with:
       environment: production
       worker: foundry
