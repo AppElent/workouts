@@ -400,7 +400,8 @@ docs, designs or root-Markdown push starts no Deploy run, so it never
 supersedes the code before it; the newest code run, or a re-run of it, still
 publishes. The check lists `deploy.yml`'s runs, so the `mobile-preview` caller
 and the job need `actions: read` (APP-1912). A manual run of Mobile Update
-(preview) publishes only `main`'s tip.
+(preview) publishes only `main`'s tip. The web deploys have their own stale-run
+guards: see [Deploy](deploy.md).
 
 Rollback: `pnpm exec eas update:rollback` (from `apps/mobile`) or republish the
 previous group, then fix forward. A local build (`eas build --local`) is not
