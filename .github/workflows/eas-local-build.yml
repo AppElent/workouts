@@ -57,8 +57,9 @@ jobs:
       contents: read
     outputs:
       artifact: ${{ steps.name.outputs.artifact }}
+    # EXPO_TOKEN sits only on the steps that use it, so checkout, setup actions
+    # and install scripts never see it.
     env:
-      EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # GitHub has no Sentry upload token; builds that need uploaded source
       # maps stay on the EAS cloud flow in docs/runbooks/mobile-releases.md.
       SENTRY_DISABLE_AUTO_UPLOAD: "true"
@@ -66,6 +67,8 @@ jobs:
       ARTIFACT: foundry-${{ inputs.platform }}-${{ inputs.profile }}.${{ inputs.platform == 'android' && 'apk' || endsWith(inputs.profile, '-simulator') && 'tar.gz' || 'ipa' }}
     steps:
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::Run pnpm env:apply preview --only github to write the PREVIEW_EXPO_TOKEN repository secret."
@@ -89,6 +92,8 @@ jobs:
 
       - name: eas build --local
         working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           pnpm exec eas build --local --non-interactive \
             --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} \
