@@ -74,11 +74,10 @@ jobs:
       # Every value is scoped to the GitHub Environment, written by
       # `pnpm env:apply <environment> --only github` from env.manifest.ts. This
       # file names each once and never selects between environments.
+      # Secrets never go here: each step that uses one sets it in its own
+      # env, so install scripts and third-party actions never see them.
       ENVIRONMENT_NAME: ${{ inputs.environment }}
-      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       # Public values are GitHub variables: the build inlines them.
       VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
       VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
@@ -127,14 +126,19 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 
       # An Environment without its own CONVEX_DEPLOY_KEY silently inherits a
       # repository secret of that name, so check the prefix first. `--ci` checks
-      # the job env: a workflow cannot list GitHub secrets and holds them anyway.
+      # the step env: a workflow cannot list GitHub secrets, so this step holds
+      # every GitHub-routed secret.
       - name: Check environment
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           case "$CONVEX_DEPLOY_KEY" in
             prod:*) ;;
@@ -148,7 +152,11 @@ jobs:
       # The deploy key alone picks the Convex deployment, which exposes its URL
       # to --cmd as $CONVEX_URL; the build reads VITE_CONVEX_URL. Both targets
       # run `pnpm build`, so staging exercises the bundle production ships.
+      # The build uploads source maps with SENTRY_AUTH_TOKEN.
       - name: Convex deploy + build
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           # shellcheck disable=SC2016 # $CONVEX_URL expands inside convex deploy
           pnpm exec convex deploy \
@@ -296,6 +304,8 @@ jobs:
           fi
 
       - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: pnpm exec wrangler deploy
 
       # The Worker answers /version before the app, so this proves the new

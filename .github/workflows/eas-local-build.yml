@@ -31,12 +31,12 @@ jobs:
       contents: read
       deployments: read
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
-          # v5 caches the packageManager (pnpm) by default; this job installs none.
+          # This job installs no packages, so keep dependency caching off.
           package-manager-cache: false
 
       - name: Check production Convex has this commit's Convex changes
@@ -57,8 +57,9 @@ jobs:
       contents: read
     outputs:
       artifact: ${{ steps.name.outputs.artifact }}
+    # EXPO_TOKEN sits only on the steps that use it, so checkout, setup actions
+    # and install scripts never see it.
     env:
-      EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # GitHub has no Sentry upload token; builds that need uploaded source
       # maps stay on the EAS cloud flow in docs/runbooks/mobile-releases.md.
       SENTRY_DISABLE_AUTO_UPLOAD: "true"
@@ -66,13 +67,15 @@ jobs:
       ARTIFACT: foundry-${{ inputs.platform }}-${{ inputs.profile }}.${{ inputs.platform == 'android' && 'apk' || endsWith(inputs.profile, '-simulator') && 'tar.gz' || 'ipa' }}
     steps:
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::Run pnpm env:apply preview --only github to write the PREVIEW_EXPO_TOKEN repository secret."
             exit 1
           fi
 
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 
@@ -89,6 +92,8 @@ jobs:
 
       - name: eas build --local
         working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           pnpm exec eas build --local --non-interactive \
             --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} \
