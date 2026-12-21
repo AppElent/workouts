@@ -65,9 +65,7 @@ readable in details rather than being silently truncated.
   and the longest ride. `enduranceActivities.bestEfforts` computes them on
   every read, never stores them, so an edit or delete corrects them at once.
   It reads the few best rows from the ranking each Activity's details carry
-  (APP-1860), so it covers the whole history; while any of the user's rows
-  predates the `backfillBestEffortRank` migration it falls back to the most
-  recent 4000 Activities. A kind needs at least two qualifying
+  (APP-1860), so it covers the whole history. A kind needs at least two qualifying
   Activities; a tie goes to the earliest. The badge shows on that Activity in
   history and details.
 

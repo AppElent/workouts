@@ -303,11 +303,10 @@ export default defineSchema({
 		maxHeartRate: v.optional(v.number()),
 		effort: v.optional(v.number()),
 		// Best-effort ranking (APP-1860, ADR 0019): `bestEffortRank` from
-		// `@foundry/core`, written with the Activity. Absent only on rows from
-		// before the `backfillBestEffortRank` migration; the narrow step makes
-		// `sport` and `occurredAt` required.
-		sport: v.optional(enduranceSport),
-		occurredAt: v.optional(v.number()),
+		// `@foundry/core`, written with the Activity. Runs carry a pace band;
+		// `secondsPerKm` is absent when the distance or duration is zero.
+		sport: enduranceSport,
+		occurredAt: v.number(),
 		paceBandMeters: v.optional(v.number()),
 		secondsPerKm: v.optional(v.number()),
 	})
