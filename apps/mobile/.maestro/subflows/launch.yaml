@@ -38,9 +38,12 @@ appId: com.appelent.foundry.dev
     commands:
       - tapOn:
           id: "sign-in-submit"
+# The First Run sheet hides Home from the accessibility tree, and an empty
+# account (such as the CI-only E2E user, whose runs discard what they create)
+# can be offered it before Home shows, so either one ends the wait.
 - extendedWaitUntil:
     visible:
-      id: "home-screen"
+      id: "home-screen|first-run-screen"
     timeout: 30000
 - extendedWaitUntil:
     visible:
@@ -57,3 +60,7 @@ appId: com.appelent.foundry.dev
           notVisible:
             id: "first-run-screen"
           timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 10000
