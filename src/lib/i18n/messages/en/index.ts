@@ -14,6 +14,7 @@ import { session } from "./session";
 import { shell } from "./shell";
 import { testData } from "./test-data";
 import { train } from "./train";
+import { whatsNew } from "./whats-new";
 import { wods } from "./wods";
 
 export const en = {
@@ -33,6 +34,7 @@ export const en = {
 	shell,
 	testData,
 	train,
+	whatsNew,
 	wods,
 };
 export type Messages = typeof en;

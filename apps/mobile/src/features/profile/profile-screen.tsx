@@ -209,6 +209,10 @@ export function ProfileScreen() {
 			</FormSection>
 			<FormSection>
 				<DisclosureRow
+					label={t.whatsNew.title}
+					onPress={() => router.push("/whats-new")}
+				/>
+				<DisclosureRow
 					label={t.feedback.report}
 					onPress={() => {
 						try {

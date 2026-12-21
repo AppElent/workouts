@@ -107,6 +107,17 @@ export const FEATURES = defineFeatures([
 		},
 	},
 	{
+		// Both platforms read appelent.nl's release feed (APP-1954).
+		id: "whats-new",
+		kind: "product",
+		status: "parity",
+		platforms: ["web", "mobile"],
+		routes: {
+			web: ["_app/_authed/account/whats-new"],
+			mobile: ["(app)/whats-new", "(app)/whats-new-release"],
+		},
+	},
+	{
 		// Both platforms delete through account.deleteData and Clerk self-deletion.
 		id: "account-deletion",
 		kind: "floor",

@@ -24,6 +24,9 @@ jest.mock("../data/session-data", () => ({ useActiveSession: () => null }));
 jest.mock("../features/onboarding/first-run/use-first-run-prompt", () => ({
 	useFirstRunPrompt: () => {},
 }));
+jest.mock("../features/whats-new/use-whats-new-prompt", () => ({
+	useWhatsNewPrompt: () => {},
+}));
 jest.mock("../features/strength-session/components/active-session-bar", () => ({
 	ActiveSessionBar: () => null,
 }));

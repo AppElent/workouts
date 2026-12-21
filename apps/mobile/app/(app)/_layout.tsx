@@ -353,6 +353,18 @@ export default function AppLayout() {
 										options={{ title: t.nutrition.combos.create }}
 									/>
 									<Stack.Screen
+										name="whats-new"
+										options={{ title: t.whatsNew.title }}
+									/>
+									<Stack.Screen
+										name="whats-new-release"
+										options={{
+											presentation: "formSheet",
+											sheetAllowedDetents: [0.75, 1],
+											sheetGrabberVisible: true,
+										}}
+									/>
+									<Stack.Screen
 										name="first-run"
 										options={{
 											presentation: "formSheet",

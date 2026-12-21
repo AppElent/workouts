@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Profile, settings, account actions, or sign-out.
-version: 2.4.0
+version: 2.5.0
 status: current
 ---
 
@@ -137,6 +137,26 @@ tap. Study: [profile](../../designs/app/profile_final.html).
     the account stays without it and a retry asks for Apple's popup again.
     The sign-in is checked again after Apple's step, because that step can
     outlast the window.
+- **What's new.** "Wat is er nieuw" / "What's new" reads Foundry's public
+  release feed on appelent.nl (`WHATS_NEW_FEED_URL` in `packages/core`,
+  schema 1, appelent-site `content/whats-new/README.md`)
+  ([APP-1954](https://linear.app/appelent/issue/APP-1954)).
+  - *List.* Profile has the entry (web: a card to `/account/whats-new`;
+    phone: a row opening its own screen). It lists the feed's releases that
+    are out (`stage` not null), newest first, each with its stage and its
+    updates by date, in the app's language, and links to the feed's `page`
+    for the rest. Offline or a failed fetch says the list cannot be loaded.
+  - *After an update.* Signed in, the app shows the release whose `version`
+    is its own once: a dialog on the web, a sheet on the phone. The version is
+    the one `/version` and the phone's build line report (`expo.version`); an
+    OTA that changes it counts as an update. The last version shown is kept
+    per browser or phone, not per account. A first visit or fresh install
+    only notes the version. Offline, a failed fetch, or a version without a
+    release in the feed yet shows nothing and notes nothing, so a later
+    launch tries again; it never blocks the app.
+  - *Screenshots.* Shown at half their pixel size (the feed's shots are 2x),
+    never wider than the column, with the feed's width and height and its
+    alt text in the app's language.
 - **Summary.** None until lifetime totals exist. Profile shows no placeholder
   figures, dashes, or "coming soon" row in its place.
 - **Sign out.** A red row in its own bottom section, always confirmed. The

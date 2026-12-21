@@ -38,3 +38,15 @@ export function formatWeekLabel(locale: Locale, weekKey: string): string {
 		timeZone: "UTC",
 	}).format(new Date(`${monday}T00:00:00Z`));
 }
+
+/** A calendar day `YYYY-MM-DD` in full, such as "December 11, 2026" or "11 december 2026". */
+export function formatLongDay(locale: Locale, day: string): string {
+	const at = Date.parse(`${day}T00:00:00Z`);
+	if (Number.isNaN(at)) return day;
+	return new Intl.DateTimeFormat(locale, {
+		month: "long",
+		day: "numeric",
+		year: "numeric",
+		timeZone: "UTC",
+	}).format(new Date(at));
+}

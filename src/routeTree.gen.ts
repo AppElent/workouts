@@ -22,6 +22,7 @@ import { Route as AppExercisesIndexRouteImport } from './routes/_app/exercises/i
 import { Route as AppExercisesIdRouteImport } from './routes/_app/exercises/$id'
 import { Route as AppJoinTokenRouteImport } from './routes/_app/join/$token'
 import { Route as AppAuthedAccountIndexRouteImport } from './routes/_app/_authed/account/index'
+import { Route as AppAuthedAccountWhatsNewRouteImport } from './routes/_app/_authed/account/whats-new'
 import { Route as AppAuthedDashboardIndexRouteImport } from './routes/_app/_authed/dashboard/index'
 import { Route as AppAuthedHostedWorkoutsIndexRouteImport } from './routes/_app/_authed/hosted-workouts/index'
 import { Route as AppAuthedHostedWorkoutsIdRouteImport } from './routes/_app/_authed/hosted-workouts/$id'
@@ -99,6 +100,12 @@ const AppAuthedAccountIndexRoute = AppAuthedAccountIndexRouteImport.update({
   path: '/account/',
   getParentRoute: () => AppAuthedRoute,
 } as any)
+const AppAuthedAccountWhatsNewRoute =
+  AppAuthedAccountWhatsNewRouteImport.update({
+    id: '/account/whats-new',
+    path: '/account/whats-new',
+    getParentRoute: () => AppAuthedRoute,
+  } as any)
 const AppAuthedDashboardIndexRoute = AppAuthedDashboardIndexRouteImport.update({
   id: '/dashboard/',
   path: '/dashboard/',
@@ -180,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/exercises/$id': typeof AppExercisesIdRoute
   '/join/$token': typeof AppJoinTokenRoute
   '/exercises/': typeof AppExercisesIndexRoute
+  '/account/whats-new': typeof AppAuthedAccountWhatsNewRoute
   '/hosted-workouts/$id': typeof AppAuthedHostedWorkoutsIdRoute
   '/hosted-workouts/new': typeof AppAuthedHostedWorkoutsNewRoute
   '/log/$sessionId': typeof AppAuthedLogSessionIdRoute
@@ -206,6 +214,7 @@ export interface FileRoutesByTo {
   '/exercises/$id': typeof AppExercisesIdRoute
   '/join/$token': typeof AppJoinTokenRoute
   '/exercises': typeof AppExercisesIndexRoute
+  '/account/whats-new': typeof AppAuthedAccountWhatsNewRoute
   '/hosted-workouts/$id': typeof AppAuthedHostedWorkoutsIdRoute
   '/hosted-workouts/new': typeof AppAuthedHostedWorkoutsNewRoute
   '/log/$sessionId': typeof AppAuthedLogSessionIdRoute
@@ -235,6 +244,7 @@ export interface FileRoutesById {
   '/_app/exercises/$id': typeof AppExercisesIdRoute
   '/_app/join/$token': typeof AppJoinTokenRoute
   '/_app/exercises/': typeof AppExercisesIndexRoute
+  '/_app/_authed/account/whats-new': typeof AppAuthedAccountWhatsNewRoute
   '/_app/_authed/hosted-workouts/$id': typeof AppAuthedHostedWorkoutsIdRoute
   '/_app/_authed/hosted-workouts/new': typeof AppAuthedHostedWorkoutsNewRoute
   '/_app/_authed/log/$sessionId': typeof AppAuthedLogSessionIdRoute
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/exercises/$id'
     | '/join/$token'
     | '/exercises/'
+    | '/account/whats-new'
     | '/hosted-workouts/$id'
     | '/hosted-workouts/new'
     | '/log/$sessionId'
@@ -289,6 +300,7 @@ export interface FileRouteTypes {
     | '/exercises/$id'
     | '/join/$token'
     | '/exercises'
+    | '/account/whats-new'
     | '/hosted-workouts/$id'
     | '/hosted-workouts/new'
     | '/log/$sessionId'
@@ -317,6 +329,7 @@ export interface FileRouteTypes {
     | '/_app/exercises/$id'
     | '/_app/join/$token'
     | '/_app/exercises/'
+    | '/_app/_authed/account/whats-new'
     | '/_app/_authed/hosted-workouts/$id'
     | '/_app/_authed/hosted-workouts/new'
     | '/_app/_authed/log/$sessionId'
@@ -437,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedAccountIndexRouteImport
       parentRoute: typeof AppAuthedRoute
     }
+    '/_app/_authed/account/whats-new': {
+      id: '/_app/_authed/account/whats-new'
+      path: '/account/whats-new'
+      fullPath: '/account/whats-new'
+      preLoaderRoute: typeof AppAuthedAccountWhatsNewRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
     '/_app/_authed/dashboard/': {
       id: '/_app/_authed/dashboard/'
       path: '/dashboard'
@@ -532,6 +552,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppAuthedRouteChildren {
+  AppAuthedAccountWhatsNewRoute: typeof AppAuthedAccountWhatsNewRoute
   AppAuthedHostedWorkoutsIdRoute: typeof AppAuthedHostedWorkoutsIdRoute
   AppAuthedHostedWorkoutsNewRoute: typeof AppAuthedHostedWorkoutsNewRoute
   AppAuthedLogSessionIdRoute: typeof AppAuthedLogSessionIdRoute
@@ -549,6 +570,7 @@ interface AppAuthedRouteChildren {
 }
 
 const AppAuthedRouteChildren: AppAuthedRouteChildren = {
+  AppAuthedAccountWhatsNewRoute: AppAuthedAccountWhatsNewRoute,
   AppAuthedHostedWorkoutsIdRoute: AppAuthedHostedWorkoutsIdRoute,
   AppAuthedHostedWorkoutsNewRoute: AppAuthedHostedWorkoutsNewRoute,
   AppAuthedLogSessionIdRoute: AppAuthedLogSessionIdRoute,

@@ -15,6 +15,7 @@ import { session } from "./session";
 import { shell } from "./shell";
 import { testData } from "./test-data";
 import { train } from "./train";
+import { whatsNew } from "./whats-new";
 import { wods } from "./wods";
 
 export const nl = {
@@ -34,5 +35,6 @@ export const nl = {
 	shell,
 	testData,
 	train,
+	whatsNew,
 	wods,
 } satisfies Messages;
