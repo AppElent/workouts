@@ -50,12 +50,9 @@ jobs:
       queue: max
     permissions:
       contents: read
+    # Secrets go on the steps that use them, not here, so checkout, setup
+    # actions and install scripts cannot read them.
     env:
-      EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
-      # The CI-only E2E user, so a run cannot cancel a manual check's session
-      # on the shared test account. Without these, the flows use that account.
-      E2E_USER_EMAIL: ${{ vars.PREVIEW_E2E_USER_EMAIL }}
-      E2E_USER_PASSWORD: ${{ secrets.PREVIEW_E2E_USER_PASSWORD }}
       METRO_PORT: "8090"
       MANIFEST_PORT: "8091"
     steps:
@@ -82,6 +79,12 @@ jobs:
       - name: Start Metro
         working-directory: apps/mobile
         timeout-minutes: 20
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
+          # The CI-only E2E user, so a run cannot cancel a manual check's session
+          # on the shared test account. Without these, the flows use that account.
+          E2E_USER_EMAIL: ${{ vars.PREVIEW_E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.PREVIEW_E2E_USER_PASSWORD }}
         run: |
           if [ -n "$E2E_USER_EMAIL" ] && [ -n "$E2E_USER_PASSWORD" ]; then
             echo "Account: the CI-only E2E user."
