@@ -1,4 +1,6 @@
+import { router } from "expo-router";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	screen,
@@ -15,7 +17,10 @@ import {
 	writeLocal,
 } from "../../local-store/local-store";
 import { renderApp } from "../../test-support/render-app";
-import { useWhatsNewPrompt } from "./use-whats-new-prompt";
+import {
+	resetWhatsNewPromptForTests,
+	useWhatsNewPrompt,
+} from "./use-whats-new-prompt";
 import * as feedModule from "./whats-new-feed";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
@@ -101,6 +106,7 @@ const routes = {
 	},
 	"whats-new": WhatsNewRoute,
 	"whats-new-release": WhatsNewReleaseRoute,
+	"first-run": () => <Text>First run</Text>,
 };
 
 const fetchMock = jest.fn();
@@ -109,6 +115,7 @@ let version = "1.1.0";
 
 beforeEach(() => {
 	feedModule.resetWhatsNewFeedForTests();
+	resetWhatsNewPromptForTests();
 	removeLocal(DEVICE_KEYS.whatsNewSeen);
 	fetchMock.mockReset();
 	global.fetch = fetchMock as unknown as typeof fetch;
@@ -145,13 +152,39 @@ describe("what's new after an update", () => {
 		expect(screen.getByLabelText("A watch")).toBeTruthy();
 		expect(readLocal(DEVICE_KEYS.whatsNewSeen)).toBe('"1.1.0"');
 
-		await fireEvent.press(screen.getAllByRole("button", { name: "Close" })[0]);
+		await fireEvent.press(screen.getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(app.getPathname()).toBe("/"));
 
 		await cleanup();
+		resetWhatsNewPromptForTests();
 		await renderApp("/", routes);
 		expect(await screen.findByText("Home tab")).toBeTruthy();
 		expect(screen.queryByText("New in Foundry 1.1.0")).toBeNull();
+	});
+
+	it("waits for a later launch when the feed arrives past a tab root", async () => {
+		seen("1.0.0");
+		let respond: (value: unknown) => void = () => {};
+		fetchMock.mockReturnValue(
+			new Promise((resolve) => {
+				respond = resolve;
+			}),
+		);
+		const app = await renderApp("/", routes);
+		expect(await screen.findByText("Home tab")).toBeTruthy();
+		await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+		await act(async () => {
+			router.push("/first-run");
+		});
+		expect(await screen.findByText("First run")).toBeTruthy();
+		await act(async () => {
+			respond({ ok: true, json: async () => feed });
+		});
+
+		expect(app.getPathname()).toBe("/first-run");
+		expect(screen.queryByText("New in Foundry 1.1.0")).toBeNull();
+		expect(readLocal(DEVICE_KEYS.whatsNewSeen)).toBe('"1.0.0"');
 	});
 
 	it("shows nothing offline and tries again next launch", async () => {

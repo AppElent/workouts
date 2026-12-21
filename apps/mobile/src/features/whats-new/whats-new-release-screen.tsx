@@ -4,12 +4,7 @@ import * as WebBrowser from "expo-web-browser";
 import { View } from "react-native";
 import { fmt, useI18n } from "../../i18n";
 import { spacing } from "../../theme";
-import {
-	DisclosureRow,
-	FormScreen,
-	FormSection,
-	TextAction,
-} from "../../ui/form";
+import { DisclosureRow, FormScreen, FormSection } from "../../ui/form";
 import { AppText } from "../../ui/text";
 import { ReleaseNotes } from "./release-notes";
 import { useWhatsNewFeed } from "./whats-new-feed";
@@ -33,14 +28,7 @@ export function WhatsNewReleaseScreen() {
 		router.canGoBack() ? router.back() : router.replace("/");
 	return (
 		<>
-			<Stack.Screen
-				options={{
-					title: "",
-					headerRight: () => (
-						<TextAction label={copy.close} tone="neutral" onPress={close} />
-					),
-				}}
-			/>
+			<Stack.Screen options={{ title: "" }} />
 			<FormScreen
 				nativeSheet
 				primaryAction={{ label: copy.close, onPress: close }}

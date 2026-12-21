@@ -161,6 +161,19 @@ describe("listedReleases", () => {
 			"1.0.0",
 		]);
 	});
+
+	it("still lists a release out on a stage this app does not know", () => {
+		const parsed = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.0.0" ? { ...release, stage: "play" } : release,
+			),
+		});
+		const listed =
+			parsed && listedReleases(parsed).find((r) => r.id === "1.0.0");
+		expect(listed?.stage).toBeNull();
+		expect(listed?.listed).toBe(true);
+	});
 });
 
 describe("releaseForVersion", () => {

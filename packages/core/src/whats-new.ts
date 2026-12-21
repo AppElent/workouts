@@ -44,7 +44,10 @@ export interface WhatsNewRelease {
 	id: string;
 	/** `null` for a web-only release. */
 	version: string | null;
+	/** Where it is out; `null` when not out yet or a stage this app has no name for. */
 	stage: WhatsNewStage | null;
+	/** Out somewhere, so Settings lists it (also for a stage added later). */
+	listed: boolean;
 	unreleased: boolean;
 	/** `YYYY-MM-DD`: the newest update's date. */
 	date: string;
@@ -143,6 +146,7 @@ function release(value: unknown): WhatsNewRelease | null {
 		id: value.id,
 		version: typeof value.version === "string" ? value.version : null,
 		stage,
+		listed: typeof value.stage === "string",
 		unreleased: value.unreleased === true,
 		date: value.date,
 		page,
@@ -168,7 +172,7 @@ export function parseWhatsNewFeed(value: unknown): WhatsNewFeed | null {
 
 /** The releases the settings list shows: those already out, newest first. */
 export function listedReleases(feed: WhatsNewFeed): WhatsNewRelease[] {
-	return feed.releases.filter((release) => release.stage !== null);
+	return feed.releases.filter((release) => release.listed);
 }
 
 /** The release of this app version, for the notice after an update. */

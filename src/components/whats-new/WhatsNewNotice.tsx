@@ -50,7 +50,7 @@ export function WhatsNewNotice({
 		<Modal open={open} onOpenChange={setOpen} className="sm:max-w-lg">
 			<ModalHeader title={fmt(copy.noticeTitle, { version })} />
 			<div className="px-5 py-4">
-				<ReleaseNotes release={release} />
+				<ReleaseNotes release={release} headingLevel={2} />
 			</div>
 			<div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4">
 				<a
