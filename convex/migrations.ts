@@ -14,7 +14,8 @@ export const migrations = new Migrations<DataModel, typeof schema>(
 
 // Every migration a deploy runs, in order: the deploy runs `runAll`, then waits
 // on `status` until each one is complete. Empty between backfills; a widen step
-// adds its backfill here (`docs/standards/convex.md` § Migrations).
+// adds its backfill here (`docs/standards/convex.md` § Migrations). While it is
+// empty, `runAll` throws when run by hand; the deploy steps skip it.
 const series: MigrationFunctionReference[] = [];
 
 export const runAll = migrations.runner(series);

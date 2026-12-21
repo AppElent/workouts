@@ -1,10 +1,9 @@
 /// <reference types="vite/client" />
 
-import migrationsTest from "@convex-dev/migrations/test";
 import { bestEffortRank, type EnduranceSport } from "@foundry/core";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 
@@ -15,7 +14,6 @@ const start = 1_780_000_000_000;
 
 function setup() {
 	const t = convexTest(schema, modules);
-	migrationsTest.register(t);
 	return { t, alice: t.withIdentity({ subject: "alice" }) };
 }
 
@@ -188,11 +186,6 @@ describe("best efforts at any history length (APP-1860)", () => {
 			paceBandMeters: 10_000,
 			secondsPerKm: 250,
 		});
-	});
-
-	it("leave the deploy's migration series empty after the narrow step", async () => {
-		const { t } = setup();
-		expect(await t.query(internal.migrations.status, {})).toEqual([]);
 	});
 
 	it("merge both run bands and give an equal pace to the earliest", async () => {

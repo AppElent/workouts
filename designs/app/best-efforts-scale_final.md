@@ -28,7 +28,7 @@ Schema step **widen + backfill**: the `backfillBestEffortRank` migration fills
 existing rows; the deploy workflows run it on dev, staging and production.
 While a user still has a row without `sport`, the query uses the old
 4,000-Activity read. The narrow step (make `sport` and `occurredAt` required,
-drop the fallback and the migration) is a follow-up issue.
+drop the fallback and the migration) followed in workouts#526 (APP-1869).
 
 The production backfill runs from the deploy workflow, not by hand: Foundry's
 Convex standard requires that, so no separate go is asked for the run itself;
