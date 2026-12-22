@@ -44,7 +44,12 @@ function options(
 		issuer: "https://clerk.example",
 		verifyToken: async (token): Promise<McpAccess | undefined> =>
 			token === "good"
-				? { userId: "user_1", scopes: new Set(scopes), token }
+				? {
+						userId: "user_1",
+						clientId: "client_1",
+						scopes: new Set(scopes),
+						token,
+					}
 				: undefined,
 		createBackend: () => backend,
 		fetchUserInfo: async () => ({}),
