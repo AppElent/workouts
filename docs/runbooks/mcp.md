@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when connecting to, operating, or changing the Foundry MCP server.
-version: 3.7.0
+version: 3.8.0
 ---
 
 # Foundry MCP
