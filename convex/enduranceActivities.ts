@@ -237,22 +237,15 @@ export const bestEfforts = query({
 	),
 	handler: async (ctx) => {
 		const userId = await requireUserId(ctx);
-		const unranked = await ctx.db
-			.query("enduranceActivityDetails")
-			.withIndex("by_user_sport_distance", (q) =>
-				q.eq("userId", userId).eq("sport", undefined),
-			)
-			.first();
-		const candidates = unranked
-			? await unrankedCandidates(ctx, userId)
-			: await rankedCandidates(ctx, userId);
-		return findBestEfforts(candidates).map((effort) => ({
-			kind: effort.kind,
-			id: effort.id as Id<"activities">,
-			occurredAt: effort.occurredAt,
-			distanceMeters: effort.distanceMeters,
-			durationSeconds: effort.durationSeconds,
-		}));
+		return findBestEfforts(await rankedCandidates(ctx, userId)).map(
+			(effort) => ({
+				kind: effort.kind,
+				id: effort.id as Id<"activities">,
+				occurredAt: effort.occurredAt,
+				distanceMeters: effort.distanceMeters,
+				durationSeconds: effort.durationSeconds,
+			}),
+		);
 	},
 });
 
@@ -303,35 +296,6 @@ async function rankedCandidates(ctx: QueryCtx, userId: string) {
 		}),
 	);
 	return candidates.flat();
-}
-
-/**
- * The read from before APP-1860, while any of the user's rows still lacks the
- * ranking. Retired with the `backfillBestEffortRank` migration's narrow step.
- * Bounded by two index ranges joined in memory; an Activity without details
- * is skipped rather than failing every badge.
- */
-const UNRANKED_SCAN = 4000;
-
-async function unrankedCandidates(ctx: QueryCtx, userId: string) {
-	const activities = await ctx.db
-		.query("activities")
-		.withIndex("by_user_occurred_at", (q) => q.eq("userId", userId))
-		.order("desc")
-		.take(UNRANKED_SCAN);
-	const details = await ctx.db
-		.query("enduranceActivityDetails")
-		.withIndex("by_user", (q) => q.eq("userId", userId))
-		.take(UNRANKED_SCAN);
-	const distanceById = new Map(
-		details.map((detail) => [detail.activityId, detail.distanceMeters]),
-	);
-	return activities.flatMap((activity) => {
-		const distanceMeters = distanceById.get(activity._id);
-		return distanceMeters === undefined
-			? []
-			: [candidate(activity, distanceMeters)];
-	});
 }
 
 function candidate(activity: Doc<"activities">, distanceMeters: number) {
