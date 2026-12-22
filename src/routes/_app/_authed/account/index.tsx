@@ -4,6 +4,7 @@ import { DeleteAccountCard } from "#/components/account/DeleteAccountCard";
 import { ExportDataCard } from "#/components/account/ExportDataCard";
 import { ReportProblem } from "#/components/account/ReportProblem";
 import { TestDataCard } from "#/components/account/TestDataCard";
+import { WhatsNewLink } from "#/components/whats-new/WhatsNewLink";
 import { ProfilePanel } from "#/lib/auth/ProfilePanel";
 import { useI18n, useMessages } from "#/lib/i18n";
 import { pageTitle } from "#/lib/i18n/head";
@@ -25,6 +26,7 @@ function AccountPage() {
 			<ProfilePanel />
 			<ExportDataCard />
 			<TestDataCard />
+			<WhatsNewLink />
 			<ReportProblem />
 			<DeleteAccountCard />
 			<a

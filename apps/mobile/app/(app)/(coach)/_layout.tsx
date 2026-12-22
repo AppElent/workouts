@@ -22,6 +22,7 @@ import { Platform, View } from "react-native";
 import { useActiveSession } from "../../../src/data/session-data";
 import { useFirstRunPrompt } from "../../../src/features/onboarding/first-run/use-first-run-prompt";
 import { ActiveSessionBar } from "../../../src/features/strength-session/components/active-session-bar";
+import { useWhatsNewPrompt } from "../../../src/features/whats-new/use-whats-new-prompt";
 import { useI18n } from "../../../src/i18n";
 import { chrome, useTokens } from "../../../src/theme";
 import { isIOS26OrLater } from "../../../src/ui/platform";
@@ -49,6 +50,7 @@ function CoachTabs() {
 		segments.some((segment) => segment === "train");
 	const hasAccessory = isIOS26OrLater();
 	useFirstRunPrompt();
+	useWhatsNewPrompt();
 
 	return (
 		<View style={{ flex: 1 }}>

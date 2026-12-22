@@ -91,4 +91,5 @@ export * from "./rules";
 export * from "./sessionRecap";
 export * from "./strength";
 export * from "./units";
+export * from "./whats-new";
 export * from "./wodScore";

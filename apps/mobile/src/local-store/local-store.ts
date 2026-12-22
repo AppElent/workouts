@@ -51,6 +51,8 @@ export const PREFERENCE_KEYS = {
 export const DEVICE_KEYS = {
 	/** The running Live Activity and the session it shows (`live-activity.ios.ts`). */
 	liveActivity: asKey("workouts:live-activity"),
+	/** The app version this phone last showed (or skipped) What's new for. */
+	whatsNewSeen: asKey("workouts:whats-new-seen"),
 } as const;
 
 const reportedOperations = new Set<string>();

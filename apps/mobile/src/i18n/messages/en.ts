@@ -30,6 +30,7 @@ import { tabsEn } from "./tabs";
 import { testDataEn } from "./test-data";
 import { trainingEn } from "./training";
 import { verifyEmailEn } from "./verify-email";
+import { whatsNewEn } from "./whats-new";
 import { wodsEn } from "./wods";
 import { workoutSummaryEn } from "./workout-summary";
 import { workoutToolsEn } from "./workout-tools";
@@ -81,6 +82,7 @@ export const en = {
 	language: languageEn,
 	nutrition: nutritionEn,
 	firstRun: firstRunEn,
+	whatsNew: whatsNewEn,
 };
 
 /** The shape every locale has to provide. */

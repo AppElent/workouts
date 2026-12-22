@@ -31,6 +31,7 @@ import { tabsNl } from "./tabs";
 import { testDataNl } from "./test-data";
 import { trainingNl } from "./training";
 import { verifyEmailNl } from "./verify-email";
+import { whatsNewNl } from "./whats-new";
 import { wodsNl } from "./wods";
 import { workoutSummaryNl } from "./workout-summary";
 import { workoutToolsNl } from "./workout-tools";
@@ -71,4 +72,5 @@ export const nl = {
 	language: languageNl,
 	nutrition: nutritionNl,
 	firstRun: firstRunNl,
+	whatsNew: whatsNewNl,
 } satisfies typeof en;
