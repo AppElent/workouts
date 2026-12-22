@@ -140,6 +140,47 @@ describe("parseWhatsNewFeed", () => {
 		]);
 	});
 
+	it("keeps a change's id and ignores one that is not text", () => {
+		const parsed = parseWhatsNewFeed({
+			...feed,
+			releases: [
+				{
+					...feed.releases[1],
+					updates: [
+						{
+							date: "2026-12-11",
+							new: [
+								{
+									id: "2026-W50#1",
+									title: { nl: "Een", en: "One" },
+									body: { nl: "Tekst.", en: "Text." },
+								},
+								{
+									id: 7,
+									title: { nl: "Twee", en: "Two" },
+									body: { nl: "Tekst.", en: "Text." },
+								},
+							],
+							fixed: [
+								{ id: "2026-W50#3", nl: "Opgelost", en: "Fixed" },
+								{ id: "", nl: "Ook", en: "Too" },
+							],
+						},
+					],
+				},
+			],
+		});
+		const [update] = parsed?.releases[0]?.updates ?? [];
+		expect(update?.new.map((item) => item.id)).toEqual([
+			"2026-W50#1",
+			undefined,
+		]);
+		expect(update?.fixed).toEqual([
+			{ id: "2026-W50#3", nl: "Opgelost", en: "Fixed" },
+			{ nl: "Ook", en: "Too" },
+		]);
+	});
+
 	it("refuses another schema or a feed without a page", () => {
 		expect(parseWhatsNewFeed({ ...feed, schemaVersion: 2 })).toBeNull();
 		expect(parseWhatsNewFeed({ ...feed, page: undefined })).toBeNull();
@@ -406,6 +447,74 @@ describe("webWhatsNew", () => {
 		expect(away.seen).toContain("fixed:Eerste");
 		expect(away.seen).not.toContain("fixed:oud 0");
 		expect(webWhatsNew(parsed, away.seen).release).toBeNull();
+	});
+
+	describe("with change ids (APP-1984)", () => {
+		// The 1.1.0 release's changes, as the feed serves them with ids.
+		const withIds = (
+			title = "Trainen op je Apple Watch",
+			fix = "Gerepareerd",
+			extra: unknown[] = [],
+		): WhatsNewFeed =>
+			parseWhatsNewFeed({
+				...feed,
+				releases: feed.releases.map((release) =>
+					release.id === "1.1.0"
+						? {
+								...release,
+								updates: [
+									{
+										date: "2026-12-11",
+										new: [
+											{
+												id: "2026-W50#1",
+												title: { nl: title, en: "Train" },
+												body: { nl: "Start een routine.", en: "Start." },
+											},
+											...extra,
+										],
+										fixed: [{ id: "2026-W50#2", nl: fix, en: "Fixed" }],
+									},
+								],
+							}
+						: release,
+				),
+			}) as WhatsNewFeed;
+
+		it("does not show a change again when its text is edited", () => {
+			const before = webWhatsNew(withIds(), null).seen;
+			expect(before).toContain("id:2026-W50#1");
+			expect(before).toContain("id:2026-W50#2");
+			const edited = withIds("Trainen met je Apple Watch", "Hersteld");
+			expect(webWhatsNew(edited, before).release).toBeNull();
+		});
+
+		it("counts a change noted by its text before the feed had ids", () => {
+			const result = webWhatsNew(withIds(), everything);
+			expect(result.release).toBeNull();
+			expect(result.seen).toContain("id:2026-W50#1");
+			expect(result.seen).toContain("id:2026-W50#2");
+			// Once noted by id, an edit to the text stays quiet too.
+			const edited = withIds("Trainen met je Apple Watch", "Hersteld");
+			expect(webWhatsNew(edited, result.seen).release).toBeNull();
+		});
+
+		it("shows a new change with an id once", () => {
+			const before = webWhatsNew(withIds(), null).seen;
+			const added = withIds(undefined, undefined, [
+				{
+					id: "2026-W51#1",
+					title: { nl: "Supersets", en: "Supersets" },
+					body: { nl: "Wissel af.", en: "Alternate." },
+				},
+			]);
+			const first = webWhatsNew(added, before);
+			expect(first.release?.updates[0]?.new.map((item) => item.id)).toEqual([
+				"2026-W51#1",
+			]);
+			expect(first.release?.updates[0]?.fixed).toEqual([]);
+			expect(webWhatsNew(added, first.seen).release).toBeNull();
+		});
 	});
 
 	it("shows the newest release with unseen changes and notes them all", () => {
