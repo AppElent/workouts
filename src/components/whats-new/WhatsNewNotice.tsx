@@ -75,9 +75,14 @@ const LOCK = "foundry:whats-new";
 async function oneTabAtATime(step: () => void): Promise<void> {
 	const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
 	if (!locks) return step();
+	let ran = false;
 	try {
-		await locks.request(LOCK, step);
+		await locks.request(LOCK, () => {
+			ran = true;
+			step();
+		});
 	} catch {
-		step();
+		// Only when the lock itself failed; never run a step twice.
+		if (!ran) step();
 	}
 }
