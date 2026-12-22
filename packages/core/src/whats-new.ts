@@ -204,6 +204,66 @@ export function whatsNewLaunchStep(
 	return seen === version ? "none" : "check";
 }
 
+/**
+ * The keys of a release's changes: one per new item and per fix, from its
+ * Dutch text. Unlike the update dates (the day a week reached its stage,
+ * which moves when the release gets a store build) and the release's stage,
+ * the text stays put, so a change keeps its key (APP-1968).
+ */
+function changeKeys(release: WhatsNewRelease): string[] {
+	return release.updates.flatMap((update) => [
+		...update.new.map((item) => `new:${item.title.nl}`),
+		...update.fixed.map((fix) => `fixed:${fix.nl}`),
+	]);
+}
+
+/** A release with only the changes whose key is not in `seen`. */
+function unseenPart(
+	release: WhatsNewRelease,
+	seen: ReadonlySet<string>,
+): WhatsNewRelease | null {
+	const updates = present(
+		release.updates.map((update) => {
+			const items = update.new.filter(
+				(item) => !seen.has(`new:${item.title.nl}`),
+			);
+			const fixed = update.fixed.filter((fix) => !seen.has(`fixed:${fix.nl}`));
+			return items.length || fixed.length
+				? { ...update, new: items, fixed }
+				: null;
+		}),
+	);
+	return updates.length ? { ...release, updates } : null;
+}
+
+/**
+ * The web app's notice (APP-1968). The web runs whatever is on `main`, so
+ * every listed release is live there, often long before the app version
+ * (`expo.version`, bumped per store build) names it. The web therefore
+ * matches changes, not versions: given the change keys this browser has
+ * seen (`null` when none were noted yet), it returns the newest listed
+ * release that has changes not seen yet, trimmed to those, and the keys to
+ * note afterwards (every listed change, so older unseen releases are not
+ * shown later and keys of releases gone from the feed drop out).
+ *
+ * A first visit (`seen` null) only notes the keys: a new user has no update
+ * to read about. A change whose Dutch text is edited later shows once more.
+ */
+export function webWhatsNew(
+	feed: WhatsNewFeed,
+	seen: readonly string[] | null,
+): { release: WhatsNewRelease | null; seen: string[] } {
+	const live = listedReleases(feed);
+	const keys = [...new Set(live.flatMap(changeKeys))];
+	if (seen === null) return { release: null, seen: keys };
+	const known = new Set(seen);
+	for (const release of live) {
+		const part = unseenPart(release, known);
+		if (part) return { release: part, seen: keys };
+	}
+	return { release: null, seen: keys };
+}
+
 /** Fetches and parses the feed; `null` on any failure, never a throw. */
 export async function fetchWhatsNewFeed({
 	fetch: get = fetch,

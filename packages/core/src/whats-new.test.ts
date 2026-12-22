@@ -5,6 +5,8 @@ import {
 	parseWhatsNewFeed,
 	releaseForVersion,
 	WHATS_NEW_FEED_URL,
+	type WhatsNewFeed,
+	webWhatsNew,
 	whatsNewLaunchStep,
 } from "./whats-new";
 
@@ -190,6 +192,104 @@ describe("whatsNewLaunchStep", () => {
 		expect(whatsNewLaunchStep(null, "1.0.0")).toBe("remember");
 		expect(whatsNewLaunchStep("1.0.0", "1.0.0")).toBe("none");
 		expect(whatsNewLaunchStep("1.0.0", "1.1.0")).toBe("check");
+	});
+});
+
+describe("webWhatsNew", () => {
+	const parsed = parseWhatsNewFeed(feed) as WhatsNewFeed;
+	const everything = webWhatsNew(parsed, null).seen;
+	// Each of the 1.1.0 web release's changes lands on the web on its own day.
+	const withWeek = (week: {
+		date: string;
+		new: unknown[];
+		fixed: unknown[];
+	}): WhatsNewFeed =>
+		parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							date: week.date,
+							updates: [week, ...(release.updates ?? [])],
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+
+	it("only notes the listed changes on a first visit", () => {
+		expect(webWhatsNew(parsed, null)).toEqual({
+			release: null,
+			seen: [
+				"new:Trainen op je Apple Watch",
+				"fixed:Gerepareerd",
+				"fixed:Alleen Nederlands",
+				"fixed:Eerste",
+			],
+		});
+	});
+
+	it("shows a web change that is not in the app version yet, once", () => {
+		const later = withWeek({
+			date: "2026-12-18",
+			new: [
+				{
+					title: { nl: "Supersets", en: "Supersets" },
+					body: { nl: "Wissel af.", en: "Alternate." },
+				},
+			],
+			fixed: [{ nl: "Sneller laden", en: "Loads faster" }],
+		});
+		const first = webWhatsNew(later, everything);
+		expect(first.release?.id).toBe("1.1.0");
+		expect(first.release?.updates).toEqual([
+			{
+				date: "2026-12-18",
+				new: [
+					{
+						title: { nl: "Supersets", en: "Supersets" },
+						body: { nl: "Wissel af.", en: "Alternate." },
+						screenshots: [],
+					},
+				],
+				fixed: [{ nl: "Sneller laden", en: "Loads faster" }],
+			},
+		]);
+		expect(webWhatsNew(later, first.seen).release).toBeNull();
+	});
+
+	it("does not show changes again when their release moves stage and date", () => {
+		const moved = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							stage: "testflight",
+							date: "2027-01-10",
+							updates: (release.updates ?? []).map((update) => ({
+								...update,
+								date: "2027-01-10",
+							})),
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+		expect(webWhatsNew(moved, everything).release).toBeNull();
+	});
+
+	it("leaves out releases that are not out and drops keys gone from the feed", () => {
+		const result = webWhatsNew(parsed, [...everything, "fixed:Oud"]);
+		expect(result.release).toBeNull();
+		expect(result.seen).toEqual(everything);
+		// 1.2.0 is not out yet (stage null): its fix is never shown or noted.
+		expect(result.seen).not.toContain("fixed:a");
+	});
+
+	it("shows the newest release with unseen changes and notes them all", () => {
+		const result = webWhatsNew(parsed, ["fixed:Eerste"]);
+		expect(result.release?.id).toBe("1.1.0");
+		expect(result.seen).toEqual(everything);
 	});
 });
 

@@ -146,14 +146,25 @@ tap. Study: [profile](../../designs/app/profile_final.html).
     are out (`stage` not null), newest first, each with its stage and its
     updates by date, in the app's language, and links to the feed's `page`
     for the rest. Offline or a failed fetch says the list cannot be loaded.
-  - *After an update.* Signed in, the app shows the release whose `version`
-    is its own once: a dialog on the web, a sheet on the phone. The version is
-    the one `/version` and the phone's build line report (`expo.version`); an
-    OTA that changes it counts as an update. The last version shown is kept
-    per browser or phone, not per account. A first visit or fresh install
-    only notes the version. Offline, a failed fetch, or a version without a
-    release in the feed yet shows nothing and notes nothing, so a later
-    launch tries again; it never blocks the app.
+  - *After an update.* Signed in, the app shows what is new once: a dialog
+    on the web, a sheet on the phone. A first visit or fresh install only
+    notes what is there. Offline or a failed fetch shows nothing and notes
+    nothing, so a later launch tries again; it never blocks the app. What is
+    noted is kept per browser or phone, not per account.
+    - *Phone:* the release whose `version` is its own (`expo.version`, the
+      one its build line reports; an OTA that changes it counts as an
+      update), titled with that version. A version without a release in the
+      feed yet notes nothing.
+    - *Web:* the web runs `main`, so every listed release is live there,
+      usually before `expo.version` (bumped per store build) names it. The
+      web matches changes, not versions
+      ([APP-1968](https://linear.app/appelent/issue/APP-1968)): it notes the
+      key of each listed change (a new item's or fix's Dutch text, which
+      stays put when a release moves stage and its dates change) and shows
+      the newest listed release that has changes not noted yet, with only
+      those, titled "Nieuw in Foundry". Then it notes every listed change. A
+      change whose Dutch text is edited later shows once more. `/version`
+      and the Sentry release keep `expo.version`.
   - *Screenshots.* Shown at half their pixel size (the feed's shots are 2x),
     never wider than the column, with the feed's width and height and its
     alt text in the app's language.
