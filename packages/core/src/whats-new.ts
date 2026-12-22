@@ -237,7 +237,7 @@ function unseenPart(
 	return updates.length ? { ...release, updates } : null;
 }
 
-/** How many keys a browser keeps; the oldest drop first. */
+/** How many keys of unlisted releases a browser keeps, with the listed ones. */
 export const WEB_SEEN_LIMIT = 500;
 
 /**
@@ -250,7 +250,8 @@ export const WEB_SEEN_LIMIT = 500;
  * note afterwards: the ones seen before plus every listed change, so older
  * unseen releases are not shown later. Keys of a release that leaves the
  * listing stay (a release is unlisted while any of its weeks is pending and
- * listed again later), up to `WEB_SEEN_LIMIT`, newest kept.
+ * listed again later) while all keys fit in `WEB_SEEN_LIMIT`; listed keys
+ * always stay.
  *
  * A first visit (`seen` null) only notes the keys: a new user has no update
  * to read about. A change whose Dutch text is edited later shows once more.
@@ -262,11 +263,12 @@ export function webWhatsNew(
 	const live = listedReleases(feed);
 	const current = live.flatMap(changeKeys);
 	const known = new Set(seen ?? []);
-	// Listed keys last, so the cap only drops keys of releases no longer listed.
+	// Every listed key stays (dropping one would show it again); the cap only
+	// trims keys of unlisted releases, oldest first.
 	const listed = new Set(current);
-	const next = [
-		...new Set([...(seen ?? []).filter((key) => !listed.has(key)), ...listed]),
-	].slice(-WEB_SEEN_LIMIT);
+	const unlisted = [...new Set((seen ?? []).filter((key) => !listed.has(key)))];
+	const room = Math.max(0, WEB_SEEN_LIMIT - listed.size);
+	const next = [...(room ? unlisted.slice(-room) : []), ...listed];
 	if (seen === null) return { release: null, seen: next };
 	for (const release of live) {
 		const part = unseenPart(release, known);

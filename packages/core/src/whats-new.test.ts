@@ -325,6 +325,36 @@ describe("webWhatsNew", () => {
 		expect(result.release).toBeNull();
 	});
 
+	it("keeps every listed key when the listing alone is over the cap", () => {
+		const big = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							updates: [
+								{
+									date: "2026-12-11",
+									new: [],
+									fixed: Array.from(
+										{ length: WEB_SEEN_LIMIT + 10 },
+										(_, i) => ({
+											nl: `fix ${i}`,
+											en: `fix ${i}`,
+										}),
+									),
+								},
+							],
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+		const first = webWhatsNew(big, ["fixed:Oud"]);
+		expect(first.seen).not.toContain("fixed:Oud");
+		expect(first.seen).toContain("fixed:fix 0");
+		expect(webWhatsNew(big, first.seen).release).toBeNull();
+	});
+
 	it("shows the newest release with unseen changes and notes them all", () => {
 		const result = webWhatsNew(parsed, ["fixed:Eerste"]);
 		expect(result.release?.id).toBe("1.1.0");

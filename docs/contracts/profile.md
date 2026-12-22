@@ -164,8 +164,9 @@ tap. Study: [profile](../../designs/app/profile_final.html).
       dates change) and shows the newest listed release that has changes not
       noted yet, with only those, titled "Nieuw in Foundry". Then it adds
       every listed change to what it noted. Keys of a release that is
-      unlisted for a while stay noted, so it never replays; the browser keeps
-      at most 500 keys, dropping unlisted ones first. A change whose Dutch
+      unlisted for a while stay noted, so it never replays. Every listed
+      key stays; keys of unlisted releases fill up to 500 keys in all,
+      oldest dropped first. A change whose Dutch
       text is edited later shows once more. A storage that refuses to read
       or to write shows nothing. A browser that only has the APP-1954
       version key counts as a first visit. `/version` and the Sentry release
