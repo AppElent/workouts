@@ -4,6 +4,7 @@ import {
 	listedReleases,
 	parseWhatsNewFeed,
 	releaseForVersion,
+	WEB_SEEN_LIMIT,
 	WHATS_NEW_FEED_URL,
 	type WhatsNewFeed,
 	webWhatsNew,
@@ -221,7 +222,7 @@ describe("webWhatsNew", () => {
 		expect(webWhatsNew(parsed, null)).toEqual({
 			release: null,
 			seen: [
-				"new:Trainen op je Apple Watch",
+				"new:Trainen op je Apple Watch\nStart een routine.",
 				"fixed:Gerepareerd",
 				"fixed:Alleen Nederlands",
 				"fixed:Eerste",
@@ -278,12 +279,50 @@ describe("webWhatsNew", () => {
 		expect(webWhatsNew(moved, everything).release).toBeNull();
 	});
 
-	it("leaves out releases that are not out and drops keys gone from the feed", () => {
-		const result = webWhatsNew(parsed, [...everything, "fixed:Oud"]);
+	it("leaves out releases that are not out and keeps keys of unlisted ones", () => {
+		const result = webWhatsNew(parsed, ["fixed:Oud", ...everything]);
 		expect(result.release).toBeNull();
-		expect(result.seen).toEqual(everything);
+		expect(result.seen).toEqual(["fixed:Oud", ...everything]);
 		// 1.2.0 is not out yet (stage null): its fix is never shown or noted.
 		expect(result.seen).not.toContain("fixed:a");
+	});
+
+	it("does not replay a release that is unlisted for a while (web, null, web)", () => {
+		const pending = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0" ? { ...release, stage: null } : release,
+			),
+		}) as WhatsNewFeed;
+		const away = webWhatsNew(pending, everything);
+		expect(away.release).toBeNull();
+		expect(webWhatsNew(parsed, away.seen).release).toBeNull();
+	});
+
+	it("tells apart new items with the same title", () => {
+		const twin = withWeek({
+			date: "2026-12-18",
+			new: [
+				{
+					title: {
+						nl: "Trainen op je Apple Watch",
+						en: "Train on your Apple Watch",
+					},
+					body: { nl: "Nu ook met hartslag.", en: "Now with heart rate." },
+				},
+			],
+			fixed: [],
+		});
+		const result = webWhatsNew(twin, everything);
+		expect(result.release?.updates.map((u) => u.date)).toEqual(["2026-12-18"]);
+	});
+
+	it("caps the keys it keeps, dropping unlisted ones first", () => {
+		const old = Array.from({ length: WEB_SEEN_LIMIT }, (_, i) => `fixed:${i}`);
+		const result = webWhatsNew(parsed, [...everything, ...old]);
+		expect(result.seen).toHaveLength(WEB_SEEN_LIMIT);
+		expect(result.seen.slice(-everything.length)).toEqual(everything);
+		expect(result.release).toBeNull();
 	});
 
 	it("shows the newest release with unseen changes and notes them all", () => {

@@ -23,13 +23,19 @@ export function readSeenChanges(): string[] | null | "unavailable" {
 	}
 }
 
-export function writeSeenChanges(keys: readonly string[]) {
+/** `false` when storage refused, so the caller shows nothing it cannot note. */
+export function writeSeenChanges(keys: readonly string[]): boolean {
 	try {
 		window.localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
+	} catch {
+		return false;
+	}
+	try {
 		window.localStorage.removeItem(OLD_STORAGE_KEY);
 	} catch {
-		// Nothing to do: the notice may show once more.
+		// The old key only lingers.
 	}
+	return true;
 }
 
 function storageWorks(): boolean {

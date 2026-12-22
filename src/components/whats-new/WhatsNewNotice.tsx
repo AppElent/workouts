@@ -15,7 +15,8 @@ import { readSeenChanges, writeSeenChanges } from "./seenChanges";
  * APP-1968). The web matches the feed's changes, not the app version, so a
  * change shows as soon as it is live on the web. A first visit only notes
  * what is there; an offline or failed fetch shows and notes nothing, and the
- * next load tries again.
+ * next load tries again. A storage that refuses to read or write shows
+ * nothing.
  */
 export function WhatsNewNotice() {
 	const { locale, messages } = useI18n();
@@ -30,8 +31,8 @@ export function WhatsNewNotice() {
 		void fetchWhatsNewFeed().then((feed) => {
 			if (!live || !feed) return;
 			const next = webWhatsNew(feed, seen);
-			writeSeenChanges(next.seen);
-			if (!next.release) return;
+			// Never show what cannot be noted: it would show on every load.
+			if (!writeSeenChanges(next.seen) || !next.release) return;
 			setRelease(next.release);
 			setOpen(true);
 		});

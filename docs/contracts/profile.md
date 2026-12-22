@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Profile, settings, account actions, or sign-out.
-version: 2.5.0
+version: 3.0.0
 status: current
 ---
 
@@ -159,12 +159,17 @@ tap. Study: [profile](../../designs/app/profile_final.html).
       usually before `expo.version` (bumped per store build) names it. The
       web matches changes, not versions
       ([APP-1968](https://linear.app/appelent/issue/APP-1968)): it notes the
-      key of each listed change (a new item's or fix's Dutch text, which
-      stays put when a release moves stage and its dates change) and shows
-      the newest listed release that has changes not noted yet, with only
-      those, titled "Nieuw in Foundry". Then it notes every listed change. A
-      change whose Dutch text is edited later shows once more. `/version`
-      and the Sentry release keep `expo.version`.
+      key of each listed change (a new item's Dutch title and body, or a
+      fix's Dutch text, which stay put when a release moves stage and its
+      dates change) and shows the newest listed release that has changes not
+      noted yet, with only those, titled "Nieuw in Foundry". Then it adds
+      every listed change to what it noted. Keys of a release that is
+      unlisted for a while stay noted, so it never replays; the browser keeps
+      at most 500 keys, dropping unlisted ones first. A change whose Dutch
+      text is edited later shows once more. A storage that refuses to read
+      or to write shows nothing. A browser that only has the APP-1954
+      version key counts as a first visit. `/version` and the Sentry release
+      keep `expo.version`.
   - *Screenshots.* Shown at half their pixel size (the feed's shots are 2x),
     never wider than the column, with the feed's width and height and its
     alt text in the app's language.

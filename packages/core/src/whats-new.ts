@@ -205,15 +205,18 @@ export function whatsNewLaunchStep(
 }
 
 /**
- * The keys of a release's changes: one per new item and per fix, from its
- * Dutch text. Unlike the update dates (the day a week reached its stage,
- * which moves when the release gets a store build) and the release's stage,
- * the text stays put, so a change keeps its key (APP-1968).
+ * A change's key: a new item's Dutch title and body, or a fix's Dutch text.
+ * Unlike the update dates (the day a week reached its stage, which moves
+ * when the release gets a store build) and the release's stage, the text
+ * stays put, so a change keeps its key (APP-1968).
  */
+const itemKey = (item: WhatsNewItem) => `new:${item.title.nl}\n${item.body.nl}`;
+const fixKey = (fix: WhatsNewText) => `fixed:${fix.nl}`;
+
 function changeKeys(release: WhatsNewRelease): string[] {
 	return release.updates.flatMap((update) => [
-		...update.new.map((item) => `new:${item.title.nl}`),
-		...update.fixed.map((fix) => `fixed:${fix.nl}`),
+		...update.new.map(itemKey),
+		...update.fixed.map(fixKey),
 	]);
 }
 
@@ -224,10 +227,8 @@ function unseenPart(
 ): WhatsNewRelease | null {
 	const updates = present(
 		release.updates.map((update) => {
-			const items = update.new.filter(
-				(item) => !seen.has(`new:${item.title.nl}`),
-			);
-			const fixed = update.fixed.filter((fix) => !seen.has(`fixed:${fix.nl}`));
+			const items = update.new.filter((item) => !seen.has(itemKey(item)));
+			const fixed = update.fixed.filter((fix) => !seen.has(fixKey(fix)));
 			return items.length || fixed.length
 				? { ...update, new: items, fixed }
 				: null;
@@ -236,6 +237,9 @@ function unseenPart(
 	return updates.length ? { ...release, updates } : null;
 }
 
+/** How many keys a browser keeps; the oldest drop first. */
+export const WEB_SEEN_LIMIT = 500;
+
 /**
  * The web app's notice (APP-1968). The web runs whatever is on `main`, so
  * every listed release is live there, often long before the app version
@@ -243,8 +247,10 @@ function unseenPart(
  * matches changes, not versions: given the change keys this browser has
  * seen (`null` when none were noted yet), it returns the newest listed
  * release that has changes not seen yet, trimmed to those, and the keys to
- * note afterwards (every listed change, so older unseen releases are not
- * shown later and keys of releases gone from the feed drop out).
+ * note afterwards: the ones seen before plus every listed change, so older
+ * unseen releases are not shown later. Keys of a release that leaves the
+ * listing stay (a release is unlisted while any of its weeks is pending and
+ * listed again later), up to `WEB_SEEN_LIMIT`, newest kept.
  *
  * A first visit (`seen` null) only notes the keys: a new user has no update
  * to read about. A change whose Dutch text is edited later shows once more.
@@ -254,14 +260,19 @@ export function webWhatsNew(
 	seen: readonly string[] | null,
 ): { release: WhatsNewRelease | null; seen: string[] } {
 	const live = listedReleases(feed);
-	const keys = [...new Set(live.flatMap(changeKeys))];
-	if (seen === null) return { release: null, seen: keys };
-	const known = new Set(seen);
+	const current = live.flatMap(changeKeys);
+	const known = new Set(seen ?? []);
+	// Listed keys last, so the cap only drops keys of releases no longer listed.
+	const listed = new Set(current);
+	const next = [
+		...new Set([...(seen ?? []).filter((key) => !listed.has(key)), ...listed]),
+	].slice(-WEB_SEEN_LIMIT);
+	if (seen === null) return { release: null, seen: next };
 	for (const release of live) {
 		const part = unseenPart(release, known);
-		if (part) return { release: part, seen: keys };
+		if (part) return { release: part, seen: next };
 	}
-	return { release: null, seen: keys };
+	return { release: null, seen: next };
 }
 
 /** Fetches and parses the feed; `null` on any failure, never a throw. */

@@ -64,7 +64,10 @@ function show(locale: "en" | "nl" = "en") {
 }
 
 const seen = () => JSON.parse(window.localStorage.getItem(SEEN) ?? "null");
-const ALL = ["new:Trainen op je Apple Watch", "fixed:Gerepareerd"];
+const ALL = [
+	"new:Trainen op je Apple Watch\nStart een routine.",
+	"fixed:Gerepareerd",
+];
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 it("only notes the live changes on a first visit", async () => {
@@ -78,7 +81,8 @@ it("only notes the live changes on a first visit", async () => {
 
 it("shows a web change once while the app version is still the store version", async () => {
 	window.localStorage.setItem(SEEN, JSON.stringify(["fixed:Gerepareerd"]));
-	fetchMock.mockResolvedValue(Response.json(feed));
+	// A fresh body per fetch: the remount below must really read the feed.
+	fetchMock.mockImplementation(async () => Response.json(feed));
 	const first = show("nl");
 	expect(
 		await screen.findByRole("dialog", { name: "Nieuw in Foundry" }),
@@ -97,10 +101,15 @@ it("shows a web change once while the app version is still the store version", a
 	expect(seen()).toEqual(ALL);
 
 	first.unmount();
+	const setItem = vi.spyOn(Storage.prototype, "setItem");
 	show("nl");
-	await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+	// The feed was read and noted again, and nothing new showed.
+	await waitFor(() =>
+		expect(setItem).toHaveBeenCalledWith(SEEN, JSON.stringify(ALL)),
+	);
 	await settle();
 	expect(screen.queryByRole("dialog")).toBeNull();
+	vi.restoreAllMocks();
 });
 
 it("shows nothing and notes nothing when the fetch fails", async () => {
@@ -113,7 +122,22 @@ it("shows nothing and notes nothing when the fetch fails", async () => {
 	expect(seen()).toEqual([]);
 });
 
-it("skips the notice when storage refuses", () => {
+it("shows nothing when storage refuses to note what it would show", async () => {
+	window.localStorage.setItem(SEEN, JSON.stringify(["fixed:Gerepareerd"]));
+	fetchMock.mockImplementation(async () => Response.json(feed));
+	const setItem = vi
+		.spyOn(Storage.prototype, "setItem")
+		.mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+	show();
+	await waitFor(() => expect(setItem).toHaveBeenCalled());
+	await settle();
+	expect(screen.queryByRole("dialog")).toBeNull();
+	vi.restoreAllMocks();
+});
+
+it("skips the notice when storage refuses to read", () => {
 	vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
 		throw new DOMException("denied", "SecurityError");
 	});
