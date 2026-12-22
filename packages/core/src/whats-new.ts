@@ -273,7 +273,12 @@ export function webWhatsNew(
 	const listed = new Set(current);
 	const unlisted = [...new Set((seen ?? []).filter((key) => !listed.has(key)))];
 	const room = Math.max(0, WEB_SEEN_LIMIT - listed.size);
-	const next = [...(room ? unlisted.slice(-room) : []), ...listed];
+	// Oldest first (the feed is newest first), so a release that is unlisted
+	// later sits after older ones and the cap drops the oldest.
+	const next = [
+		...(room ? unlisted.slice(-room) : []),
+		...[...listed].reverse(),
+	];
 	if (seen === null) return { release: null, seen: next };
 	for (const release of live) {
 		const part = unseenPart(release, known);

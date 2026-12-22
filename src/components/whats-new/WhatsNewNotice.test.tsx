@@ -65,8 +65,8 @@ function show(locale: "en" | "nl" = "en") {
 
 const seen = () => JSON.parse(window.localStorage.getItem(SEEN) ?? "null");
 const ALL = [
-	"new:Trainen op je Apple Watch\nStart een routine.",
 	"fixed:Gerepareerd",
+	"new:Trainen op je Apple Watch\nStart een routine.",
 ];
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -123,6 +123,27 @@ it("does not show what another tab noted while the feed loaded", async () => {
 	await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 	await settle();
 	expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("reads, decides and notes under a lock shared by the site's tabs", async () => {
+	window.localStorage.setItem(SEEN, JSON.stringify(["fixed:Gerepareerd"]));
+	fetchMock.mockImplementation(async () => Response.json(feed));
+	const inside: unknown[] = [];
+	const request = vi.fn(async (_name: string, step: () => void) => {
+		step();
+		// The keys were noted inside the lock, before it is let go.
+		inside.push(seen());
+	});
+	vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+	show();
+	expect(
+		await screen.findByRole("dialog", { name: "New in Foundry" }),
+	).toBeTruthy();
+	expect(request).toHaveBeenCalledWith(
+		"foundry:whats-new",
+		expect.any(Function),
+	);
+	expect(inside).toEqual([ALL]);
 });
 
 it("shows nothing and notes nothing when the fetch fails", async () => {

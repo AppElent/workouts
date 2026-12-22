@@ -222,10 +222,10 @@ describe("webWhatsNew", () => {
 		expect(webWhatsNew(parsed, null)).toEqual({
 			release: null,
 			seen: [
-				"new:Trainen op je Apple Watch\nStart een routine.",
-				"fixed:Gerepareerd",
-				"fixed:Alleen Nederlands",
 				"fixed:Eerste",
+				"fixed:Alleen Nederlands",
+				"fixed:Gerepareerd",
+				"new:Trainen op je Apple Watch\nStart een routine.",
 			],
 		});
 	});
@@ -382,6 +382,30 @@ describe("webWhatsNew", () => {
 		expect(result.release?.updates).toEqual([
 			{ date: "2026-12-18", new: [], fixed: [{ nl: "Dubbel", en: "Twice" }] },
 		]);
+	});
+
+	it("drops the oldest unlisted keys first at the cap", () => {
+		const filler = Array.from(
+			{ length: WEB_SEEN_LIMIT - 3 },
+			(_, i) => `fixed:oud ${i}`,
+		);
+		// 1.1.0 (newer) and 1.0.0 (older) both drop out of the listing.
+		const without = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0" || release.id === "1.0.0"
+					? { ...release, stage: null }
+					: release,
+			),
+		}) as WhatsNewFeed;
+		const away = webWhatsNew(without, [...filler, ...everything]);
+		expect(away.seen).toContain(
+			"new:Trainen op je Apple Watch\nStart een routine.",
+		);
+		expect(away.seen).toContain("fixed:Gerepareerd");
+		expect(away.seen).toContain("fixed:Eerste");
+		expect(away.seen).not.toContain("fixed:oud 0");
+		expect(webWhatsNew(parsed, away.seen).release).toBeNull();
 	});
 
 	it("shows the newest release with unseen changes and notes them all", () => {

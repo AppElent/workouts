@@ -29,14 +29,18 @@ export function WhatsNewNotice() {
 		let live = true;
 		void fetchWhatsNewFeed().then((feed) => {
 			if (!live || !feed) return;
-			// Read again after the fetch: another tab may have shown it meanwhile.
-			const seen = readSeenChanges();
-			if (seen === "unavailable") return;
-			const next = webWhatsNew(feed, seen);
-			// Never show what cannot be noted: it would show on every load.
-			if (!writeSeenChanges(next.seen) || !next.release) return;
-			setRelease(next.release);
-			setOpen(true);
+			// One tab at a time reads, decides and notes, so two tabs that load
+			// together never both show it.
+			return oneTabAtATime(() => {
+				if (!live) return;
+				const seen = readSeenChanges();
+				if (seen === "unavailable") return;
+				const next = webWhatsNew(feed, seen);
+				// Never show what cannot be noted: it would show on every load.
+				if (!writeSeenChanges(next.seen) || !next.release) return;
+				setRelease(next.release);
+				setOpen(true);
+			});
 		});
 		return () => {
 			live = false;
@@ -63,4 +67,17 @@ export function WhatsNewNotice() {
 			</div>
 		</Modal>
 	);
+}
+
+const LOCK = "foundry:whats-new";
+
+/** Runs `step` under a lock shared by this site's tabs, or at once without Web Locks. */
+async function oneTabAtATime(step: () => void): Promise<void> {
+	const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+	if (!locks) return step();
+	try {
+		await locks.request(LOCK, step);
+	} catch {
+		step();
+	}
 }

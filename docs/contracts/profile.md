@@ -167,8 +167,10 @@ tap. Study: [profile](../../designs/app/profile_final.html).
       unlisted for a while stay noted, so it never replays. Every listed
       key stays; keys of unlisted releases fill up to 500 keys in all,
       oldest dropped first. A change whose Dutch
-      text is edited later shows once more. A storage that refuses to read
-      or to write shows nothing. A browser that only has the APP-1954
+      text is edited later shows once more. Tabs read, decide and note one at
+      a time (a Web Lock where the browser has one), so two tabs that load
+      together show it once. A storage that refuses to read or to write
+      shows nothing. A browser that only has the APP-1954
       version key counts as a first visit. `/version` and the Sentry release
       keep `expo.version`.
   - *Screenshots.* Shown at half their pixel size (the feed's shots are 2x),
