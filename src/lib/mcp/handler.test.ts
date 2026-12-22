@@ -1,8 +1,9 @@
 import { getShippedExercise } from "@foundry/core/exercises";
 import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
-import type { McpAccess } from "./auth";
+import { createClerkTokenVerifier, type McpAccess } from "./auth";
 import { type FoundryMcpOptions, handleFoundryMcpRequest } from "./handler";
 import type { FoundryBackend } from "./tools/define";
 
@@ -38,7 +39,12 @@ function options(
 		issuer: "https://clerk.example",
 		verifyToken: async (token, resource): Promise<McpAccess | undefined> =>
 			token === "good" && resource === `${origin}/mcp`
-				? { userId: "user_1", scopes: new Set(scopes), token }
+				? {
+						userId: "user_1",
+						clientId: "client_1",
+						scopes: new Set(scopes),
+						token,
+					}
 				: undefined,
 		createBackend: () => backend,
 		fetchUserInfo: async () => ({
@@ -119,6 +125,38 @@ describe("Foundry MCP endpoint", () => {
 		expect(response.status).toBe(401);
 		expect(response.headers.get("www-authenticate")).toContain(
 			'error="invalid_token"',
+		);
+	});
+
+	it("challenges a token without client_id like an invalid token", async () => {
+		const issuer = "https://clerk.example";
+		const { privateKey, publicKey } = await generateKeyPair("RS256");
+		const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" };
+		const verifyToken = createClerkTokenVerifier(
+			issuer,
+			createLocalJWKSet({ keys: [jwk] }),
+		);
+		// A verified token for this resource that names no OAuth client, as a
+		// session token would.
+		const token = await new SignJWT({ scope: READ_WRITE.join(" ") })
+			.setProtectedHeader({ alg: "RS256", kid: "k1" })
+			.setIssuer(issuer)
+			.setAudience(`${ORIGIN}/mcp`)
+			.setSubject("user_1")
+			.setIssuedAt()
+			.setExpirationTime("1h")
+			.sign(privateKey);
+		const invalid = await handleFoundryMcpRequest(
+			rpc("tools/list", {}, { token: "expired" }),
+			options(fakeBackend()),
+		);
+		const response = await handleFoundryMcpRequest(
+			rpc("tools/list", {}, { token }),
+			{ ...options(fakeBackend()), verifyToken },
+		);
+		expect(response.status).toBe(401);
+		expect(response.headers.get("www-authenticate")).toBe(
+			invalid.headers.get("www-authenticate"),
 		);
 	});
 

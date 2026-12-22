@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when connecting to, operating, or changing the Foundry MCP server.
-version: 3.7.0
+version: 3.8.0
 ---
 
 # Foundry MCP
@@ -36,7 +36,9 @@ registration (DCR) is off.
 
 1. The client sends `Authorization: Bearer <Clerk OAuth access token>`.
 2. The Worker verifies the JWT against Clerk's JWKS: issuer, RS256, and
-   `aud` exactly equal to this endpoint's URL (RFC 8707 `resource`).
+   `aud` exactly equal to this endpoint's URL (RFC 8707 `resource`). It also
+   needs a `sub` and a string `client_id`, so a session token cannot pass as a
+   connected app.
 3. The token's `scope` decides which tools exist for this connection:
    `foundry:read` lists read tools, `foundry:write` adds write tools. A token
    with neither gets `403 insufficient_scope`.
@@ -329,8 +331,9 @@ and staging would need its own Clerk resource and a staging value.
 
 ## Troubleshooting
 
-- **`401 invalid_token`:** the token's `aud` is not this endpoint. Check the
-  Clerk MCP resource and that the client sent `resource`.
+- **`401 invalid_token`:** the token's `aud` is not this endpoint, or it has
+  no `client_id`. Check the Clerk MCP resource and that the client sent
+  `resource`.
 - **`403 insufficient_scope`:** the token has neither Foundry scope. Clerk
   grants a CIMD client only the scopes saved on it, so check that client under
   OAuth applications and give it both Foundry scopes, then reconnect.

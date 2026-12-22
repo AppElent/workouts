@@ -25,7 +25,16 @@ export interface WhatsNewScreenshot {
 	alt: WhatsNewText;
 }
 
-export interface WhatsNewItem {
+/**
+ * A change's id in the feed (`<week file>#<n>`, APP-1984): it stays when the
+ * change's text is edited. Absent in feeds from before ids.
+ */
+type WithId = { readonly id?: string };
+
+/** A fix: its text, with its id when the feed has one. */
+export type WhatsNewFix = WhatsNewText & WithId;
+
+export interface WhatsNewItem extends WithId {
 	title: WhatsNewText;
 	body: WhatsNewText;
 	screenshots: WhatsNewScreenshot[];
@@ -36,7 +45,7 @@ export interface WhatsNewUpdate {
 	/** `YYYY-MM-DD` */
 	date: string;
 	new: WhatsNewItem[];
-	fixed: WhatsNewText[];
+	fixed: WhatsNewFix[];
 }
 
 export interface WhatsNewRelease {
@@ -110,12 +119,22 @@ function screenshot(value: unknown): WhatsNewScreenshot | null {
 	return { url, width: value.width, height: value.height, alt };
 }
 
+/** `{ id }` when the value has a usable id, else nothing to spread. */
+const idOf = (value: Json): WithId =>
+	typeof value.id === "string" && value.id ? { id: value.id } : {};
+
+function fix(value: unknown): WhatsNewFix | null {
+	const fixText = text(value);
+	return fixText && isObject(value) ? { ...fixText, ...idOf(value) } : null;
+}
+
 function item(value: unknown): WhatsNewItem | null {
 	if (!isObject(value)) return null;
 	const title = text(value.title);
 	const body = text(value.body);
 	if (!title || !body) return null;
 	return {
+		...idOf(value),
 		title,
 		body,
 		screenshots: present(list(value.screenshots).map(screenshot)),
@@ -126,7 +145,7 @@ function update(value: unknown): WhatsNewUpdate | null {
 	if (!isObject(value) || typeof value.date !== "string") return null;
 	if (!DATE.test(value.date)) return null;
 	const items = present(list(value.new).map(item));
-	const fixed = present(list(value.fixed).map(text));
+	const fixed = present(list(value.fixed).map(fix));
 	if (items.length === 0 && fixed.length === 0) return null;
 	return { date: value.date, new: items, fixed };
 }
@@ -202,6 +221,103 @@ export function whatsNewLaunchStep(
 ): "remember" | "none" | "check" {
 	if (seen === null) return "remember";
 	return seen === version ? "none" : "check";
+}
+
+/**
+ * A change's keys, the first being the one to note. A change with an id
+ * (APP-1984) is keyed by it, so an edit to its text keeps the key. Without
+ * one, a new item's Dutch title and body or a fix's Dutch text: unlike the
+ * update dates (the day a week reached its stage, which moves when the
+ * release gets a store build) and the release's stage, the text stays put
+ * (APP-1968). The text key also counts for a change with an id, so a browser
+ * that noted it before the feed had ids does not see it again.
+ */
+function keysOf(change: WithId, textKey: string): string[] {
+	return change.id ? [`id:${change.id}`, textKey] : [textKey];
+}
+const itemKeys = (item: WhatsNewItem) =>
+	keysOf(item, `new:${item.title.nl}\n${item.body.nl}`);
+const fixKeys = (fix: WhatsNewFix) => keysOf(fix, `fixed:${fix.nl}`);
+
+/** The key each change of a release notes. */
+function changeKeys(release: WhatsNewRelease): string[] {
+	return release.updates.flatMap((update) =>
+		[...update.new.map(itemKeys), ...update.fixed.map(fixKeys)].map(
+			([key]) => key as string,
+		),
+	);
+}
+
+/**
+ * A release with only the changes none of whose keys is in `seen`, each once
+ * (the same fix can sit under two dates of one release).
+ */
+function unseenPart(
+	release: WhatsNewRelease,
+	seen: ReadonlySet<string>,
+): WhatsNewRelease | null {
+	const shown = new Set(seen);
+	const fresh = (keys: string[]) => {
+		if (keys.some((key) => shown.has(key))) return false;
+		for (const key of keys) shown.add(key);
+		return true;
+	};
+	const updates = present(
+		release.updates.map((update) => {
+			const items = update.new.filter((item) => fresh(itemKeys(item)));
+			const fixed = update.fixed.filter((fix) => fresh(fixKeys(fix)));
+			return items.length || fixed.length
+				? { ...update, new: items, fixed }
+				: null;
+		}),
+	);
+	return updates.length ? { ...release, updates } : null;
+}
+
+/** How many keys of unlisted releases a browser keeps, with the listed ones. */
+export const WEB_SEEN_LIMIT = 500;
+
+/**
+ * The web app's notice (APP-1968). The web runs whatever is on `main`, so
+ * every listed release is live there, often long before the app version
+ * (`expo.version`, bumped per store build) names it. The web therefore
+ * matches changes, not versions: given the change keys this browser has
+ * seen (`null` when none were noted yet), it returns the newest listed
+ * release that has changes not seen yet, trimmed to those, and the keys to
+ * note afterwards: the ones seen before plus every listed change, so older
+ * unseen releases are not shown later. Keys of a release that leaves the
+ * listing stay (a release is unlisted while any of its weeks is pending and
+ * listed again later) while all keys fit in `WEB_SEEN_LIMIT`; listed keys
+ * always stay.
+ *
+ * A first visit (`seen` null) only notes the keys: a new user has no update
+ * to read about. A change without an id whose Dutch text is edited later
+ * shows once more.
+ */
+export function webWhatsNew(
+	feed: WhatsNewFeed,
+	seen: readonly string[] | null,
+): { release: WhatsNewRelease | null; seen: string[] } {
+	const live = listedReleases(feed);
+	const current = live.flatMap(changeKeys);
+	const known = new Set(seen ?? []);
+	// Every listed key stays (dropping one would show it again); the cap only
+	// trims keys of unlisted releases, oldest first.
+	const listed = new Set(current);
+	const unlisted = [...new Set((seen ?? []).filter((key) => !listed.has(key)))];
+	const room = Math.max(0, WEB_SEEN_LIMIT - listed.size);
+	// Oldest first (the feed is newest first), so a release that is unlisted
+	// later sits after older ones and the cap drops the oldest.
+	const next = [
+		...(room ? unlisted.slice(-room) : []),
+		...[...listed].reverse(),
+	];
+	if (seen === null) return { release: null, seen: next };
+	for (const release of live) {
+		const part = unseenPart(release, known);
+		if (part) return { release: part, seen: next };
+	}
+	return { release: null, seen: next };
 }
 
 /** Fetches and parses the feed; `null` on any failure, never a throw. */

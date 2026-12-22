@@ -25,7 +25,8 @@ export const PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource";
 
 export type McpAccess = {
 	userId: string;
-	clientId?: string;
+	/** The OAuth client the token was issued to; always set, see the verifier. */
+	clientId: string;
 	scopes: ReadonlySet<string>;
 	token: string;
 };
@@ -88,7 +89,9 @@ const jwksByIssuer = new Map<string, JWTVerifyGetKey>();
 /**
  * Verifies a Clerk OAuth JWT access token for this resource. Only access
  * tokens minted for this exact MCP URL (RFC 8707 audience) are accepted, so a
- * session token or a token for another app on the shared Clerk instance fails.
+ * token for another app on the shared Clerk instance fails. A token must also
+ * name its OAuth client (`client_id`), so a session token cannot pass as a
+ * connected app.
  */
 export function createClerkTokenVerifier(
 	issuer: string,
@@ -107,11 +110,12 @@ export function createClerkTokenVerifier(
 				audience: resource,
 				algorithms: ["RS256"],
 			});
-			if (!payload.sub) return undefined;
+			if (!payload.sub || typeof payload.client_id !== "string") {
+				return undefined;
+			}
 			return {
 				userId: payload.sub,
-				clientId:
-					typeof payload.client_id === "string" ? payload.client_id : undefined,
+				clientId: payload.client_id,
 				scopes: grantedScopes(payload),
 				token,
 			};

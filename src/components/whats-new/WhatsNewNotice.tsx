@@ -1,54 +1,56 @@
 import {
 	fetchWhatsNewFeed,
-	fmt,
-	releaseForVersion,
 	type WhatsNewRelease,
-	whatsNewLaunchStep,
+	webWhatsNew,
 } from "@foundry/core";
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Modal, ModalHeader } from "#/components/ui/Modal";
 import { useI18n } from "#/lib/i18n";
 import { ReleaseNotes } from "./ReleaseNotes";
-import { readSeenVersion, writeSeenVersion } from "./seenVersion";
+import { readSeenChanges, writeSeenChanges } from "./seenChanges";
 
 /**
- * Shows this version's release notes once after an update (APP-1954). A first
- * visit only notes the version; an offline or failed fetch, or a version the
- * feed has no release for yet, shows nothing and tries again next load.
+ * Shows the web changes this browser has not seen yet, once (APP-1954,
+ * APP-1968). The web matches the feed's changes, not the app version, so a
+ * change shows as soon as it is live on the web. A first visit only notes
+ * what is there; an offline or failed fetch shows and notes nothing, and the
+ * next load tries again. A storage that refuses to read or write shows
+ * nothing.
  */
-export function WhatsNewNotice({
-	version = import.meta.env.VITE_APP_VERSION,
-}: {
-	version?: string;
-}) {
+export function WhatsNewNotice() {
 	const { locale, messages } = useI18n();
 	const copy = messages.whatsNew;
 	const [release, setRelease] = useState<WhatsNewRelease | null>(null);
 	const [open, setOpen] = useState(false);
 
 	useEffect(() => {
-		if (!version) return;
-		const step = whatsNewLaunchStep(readSeenVersion(version), version);
-		if (step === "remember") writeSeenVersion(version);
-		if (step !== "check") return;
+		if (readSeenChanges() === "unavailable") return;
 		let live = true;
 		void fetchWhatsNewFeed().then((feed) => {
-			const found = feed && releaseForVersion(feed, version);
-			if (!live || !found) return;
-			writeSeenVersion(version);
-			setRelease(found);
-			setOpen(true);
+			if (!live || !feed) return;
+			// One tab at a time reads, decides and notes, so two tabs that load
+			// together never both show it.
+			return oneTabAtATime(() => {
+				if (!live) return;
+				const seen = readSeenChanges();
+				if (seen === "unavailable") return;
+				const next = webWhatsNew(feed, seen);
+				// Never show what cannot be noted: it would show on every load.
+				if (!writeSeenChanges(next.seen) || !next.release) return;
+				setRelease(next.release);
+				setOpen(true);
+			});
 		});
 		return () => {
 			live = false;
 		};
-	}, [version]);
+	}, []);
 
 	if (!release) return null;
 	return (
 		<Modal open={open} onOpenChange={setOpen} className="sm:max-w-lg">
-			<ModalHeader title={fmt(copy.noticeTitle, { version })} />
+			<ModalHeader title={copy.noticeTitle} />
 			<div className="px-5 py-4">
 				<ReleaseNotes release={release} headingLevel={2} />
 			</div>
@@ -65,4 +67,22 @@ export function WhatsNewNotice({
 			</div>
 		</Modal>
 	);
+}
+
+const LOCK = "foundry:whats-new";
+
+/** Runs `step` under a lock shared by this site's tabs, or at once without Web Locks. */
+async function oneTabAtATime(step: () => void): Promise<void> {
+	const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+	if (!locks) return step();
+	let ran = false;
+	try {
+		await locks.request(LOCK, () => {
+			ran = true;
+			step();
+		});
+	} catch {
+		// Only when the lock itself failed; never run a step twice.
+		if (!ran) step();
+	}
 }
