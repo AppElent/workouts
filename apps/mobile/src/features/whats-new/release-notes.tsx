@@ -1,6 +1,6 @@
 import type { WhatsNewRelease } from "@foundry/core";
 import { Image } from "expo-image";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { dateLocale, fmt, type Locale, useI18n } from "../../i18n";
 import { radius, spacing, useTokens } from "../../theme";
 import { AppText } from "../../ui/text";
@@ -29,9 +29,6 @@ export function useReleaseTitle() {
 export function ReleaseNotes({ release }: { release: WhatsNewRelease }) {
 	const { t, locale } = useI18n();
 	const colors = useTokens();
-	const { width: windowWidth } = useWindowDimensions();
-	// The column inside a screen's padding and a card's.
-	const column = windowWidth - spacing.md * 4;
 	return (
 		<View style={{ gap: spacing.lg }}>
 			{release.updates.map((update) => (
@@ -44,8 +41,8 @@ export function ReleaseNotes({ release }: { release: WhatsNewRelease }) {
 							<AppText variant="heading">{item.title[locale]}</AppText>
 							<AppText variant="secondary">{item.body[locale]}</AppText>
 							{item.screenshots.map((shot) => {
-								// Shots are 2x: half size, never wider than the column.
-								const width = Math.min(shot.width / 2, column);
+								// Shots are 2x: half size, never wider than the column
+								// they sit in (a card, a form sheet, an iPad pane).
 								return (
 									<Image
 										key={shot.url}
@@ -55,7 +52,8 @@ export function ReleaseNotes({ release }: { release: WhatsNewRelease }) {
 										accessibilityLabel={shot.alt[locale]}
 										contentFit="contain"
 										style={{
-											width,
+											width: shot.width / 2,
+											maxWidth: "100%",
 											aspectRatio: shot.width / shot.height,
 											marginTop: spacing.xs,
 											borderRadius: radius.card,
