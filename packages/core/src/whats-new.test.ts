@@ -355,6 +355,35 @@ describe("webWhatsNew", () => {
 		expect(webWhatsNew(big, first.seen).release).toBeNull();
 	});
 
+	it("shows a fix that sits under two dates of a release once", () => {
+		const again = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							updates: [
+								{
+									date: "2026-12-18",
+									new: [],
+									fixed: [{ nl: "Dubbel", en: "Twice" }],
+								},
+								{
+									date: "2026-12-11",
+									new: [],
+									fixed: [{ nl: "Dubbel", en: "Twice" }],
+								},
+							],
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+		const result = webWhatsNew(again, everything);
+		expect(result.release?.updates).toEqual([
+			{ date: "2026-12-18", new: [], fixed: [{ nl: "Dubbel", en: "Twice" }] },
+		]);
+	});
+
 	it("shows the newest release with unseen changes and notes them all", () => {
 		const result = webWhatsNew(parsed, ["fixed:Eerste"]);
 		expect(result.release?.id).toBe("1.1.0");

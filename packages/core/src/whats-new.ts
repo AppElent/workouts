@@ -220,15 +220,20 @@ function changeKeys(release: WhatsNewRelease): string[] {
 	]);
 }
 
-/** A release with only the changes whose key is not in `seen`. */
+/**
+ * A release with only the changes whose key is not in `seen`, each once (the
+ * same fix can sit under two dates of one release).
+ */
 function unseenPart(
 	release: WhatsNewRelease,
 	seen: ReadonlySet<string>,
 ): WhatsNewRelease | null {
+	const shown = new Set(seen);
+	const fresh = (key: string) => !shown.has(key) && Boolean(shown.add(key));
 	const updates = present(
 		release.updates.map((update) => {
-			const items = update.new.filter((item) => !seen.has(itemKey(item)));
-			const fixed = update.fixed.filter((fix) => !seen.has(fixKey(fix)));
+			const items = update.new.filter((item) => fresh(itemKey(item)));
+			const fixed = update.fixed.filter((fix) => fresh(fixKey(fix)));
 			return items.length || fixed.length
 				? { ...update, new: items, fixed }
 				: null;

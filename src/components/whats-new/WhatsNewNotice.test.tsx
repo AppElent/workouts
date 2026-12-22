@@ -112,6 +112,19 @@ it("shows a web change once while the app version is still the store version", a
 	vi.restoreAllMocks();
 });
 
+it("does not show what another tab noted while the feed loaded", async () => {
+	window.localStorage.setItem(SEEN, JSON.stringify(["fixed:Gerepareerd"]));
+	fetchMock.mockImplementation(async () => {
+		// Another tab shows the notice and notes everything first.
+		window.localStorage.setItem(SEEN, JSON.stringify(ALL));
+		return Response.json(feed);
+	});
+	show();
+	await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+	await settle();
+	expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 it("shows nothing and notes nothing when the fetch fails", async () => {
 	window.localStorage.setItem(SEEN, JSON.stringify([]));
 	fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));

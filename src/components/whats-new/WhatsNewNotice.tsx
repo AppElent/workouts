@@ -25,11 +25,13 @@ export function WhatsNewNotice() {
 	const [open, setOpen] = useState(false);
 
 	useEffect(() => {
-		const seen = readSeenChanges();
-		if (seen === "unavailable") return;
+		if (readSeenChanges() === "unavailable") return;
 		let live = true;
 		void fetchWhatsNewFeed().then((feed) => {
 			if (!live || !feed) return;
+			// Read again after the fetch: another tab may have shown it meanwhile.
+			const seen = readSeenChanges();
+			if (seen === "unavailable") return;
 			const next = webWhatsNew(feed, seen);
 			// Never show what cannot be noted: it would show on every load.
 			if (!writeSeenChanges(next.seen) || !next.release) return;
