@@ -159,15 +159,17 @@ tap. Study: [profile](../../designs/app/profile_final.html).
       usually before `expo.version` (bumped per store build) names it. The
       web matches changes, not versions
       ([APP-1968](https://linear.app/appelent/issue/APP-1968)): it notes the
-      key of each listed change (a new item's Dutch title and body, or a
-      fix's Dutch text, which stay put when a release moves stage and its
-      dates change) and shows the newest listed release that has changes not
+      key of each listed change (its feed id, `<week file>#<n>`
+      ([APP-1984](https://linear.app/appelent/issue/APP-1984)); without one,
+      a new item's Dutch title and body, or a fix's Dutch text; both stay put
+      when a release moves stage and its dates change) and shows the newest listed release that has changes not
       noted yet, with only those, titled "Nieuw in Foundry". Then it adds
       every listed change to what it noted. Keys of a release that is
       unlisted for a while stay noted, so it never replays. Every listed
       key stays; keys of unlisted releases fill up to 500 keys in all,
-      oldest dropped first. A change whose Dutch
-      text is edited later shows once more. Tabs read, decide and note one at
+      oldest dropped first. A change noted by its
+      text counts as noted once the feed gives it an id. Only a change
+      without an id whose Dutch text is edited later shows once more. Tabs read, decide and note one at
       a time (a Web Lock where the browser has one), so two tabs that load
       together show it once. A storage that refuses to read or to write
       shows nothing. A browser that only has the APP-1954
