@@ -4,7 +4,10 @@ import {
 	listedReleases,
 	parseWhatsNewFeed,
 	releaseForVersion,
+	WEB_SEEN_LIMIT,
 	WHATS_NEW_FEED_URL,
+	type WhatsNewFeed,
+	webWhatsNew,
 	whatsNewLaunchStep,
 } from "./whats-new";
 
@@ -190,6 +193,225 @@ describe("whatsNewLaunchStep", () => {
 		expect(whatsNewLaunchStep(null, "1.0.0")).toBe("remember");
 		expect(whatsNewLaunchStep("1.0.0", "1.0.0")).toBe("none");
 		expect(whatsNewLaunchStep("1.0.0", "1.1.0")).toBe("check");
+	});
+});
+
+describe("webWhatsNew", () => {
+	const parsed = parseWhatsNewFeed(feed) as WhatsNewFeed;
+	const everything = webWhatsNew(parsed, null).seen;
+	// Each of the 1.1.0 web release's changes lands on the web on its own day.
+	const withWeek = (week: {
+		date: string;
+		new: unknown[];
+		fixed: unknown[];
+	}): WhatsNewFeed =>
+		parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							date: week.date,
+							updates: [week, ...(release.updates ?? [])],
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+
+	it("only notes the listed changes on a first visit", () => {
+		expect(webWhatsNew(parsed, null)).toEqual({
+			release: null,
+			seen: [
+				"fixed:Eerste",
+				"fixed:Alleen Nederlands",
+				"fixed:Gerepareerd",
+				"new:Trainen op je Apple Watch\nStart een routine.",
+			],
+		});
+	});
+
+	it("shows a web change that is not in the app version yet, once", () => {
+		const later = withWeek({
+			date: "2026-12-18",
+			new: [
+				{
+					title: { nl: "Supersets", en: "Supersets" },
+					body: { nl: "Wissel af.", en: "Alternate." },
+				},
+			],
+			fixed: [{ nl: "Sneller laden", en: "Loads faster" }],
+		});
+		const first = webWhatsNew(later, everything);
+		expect(first.release?.id).toBe("1.1.0");
+		expect(first.release?.updates).toEqual([
+			{
+				date: "2026-12-18",
+				new: [
+					{
+						title: { nl: "Supersets", en: "Supersets" },
+						body: { nl: "Wissel af.", en: "Alternate." },
+						screenshots: [],
+					},
+				],
+				fixed: [{ nl: "Sneller laden", en: "Loads faster" }],
+			},
+		]);
+		expect(webWhatsNew(later, first.seen).release).toBeNull();
+	});
+
+	it("does not show changes again when their release moves stage and date", () => {
+		const moved = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							stage: "testflight",
+							date: "2027-01-10",
+							updates: (release.updates ?? []).map((update) => ({
+								...update,
+								date: "2027-01-10",
+							})),
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+		expect(webWhatsNew(moved, everything).release).toBeNull();
+	});
+
+	it("leaves out releases that are not out and keeps keys of unlisted ones", () => {
+		const result = webWhatsNew(parsed, ["fixed:Oud", ...everything]);
+		expect(result.release).toBeNull();
+		expect(result.seen).toEqual(["fixed:Oud", ...everything]);
+		// 1.2.0 is not out yet (stage null): its fix is never shown or noted.
+		expect(result.seen).not.toContain("fixed:a");
+	});
+
+	it("does not replay a release that is unlisted for a while (web, null, web)", () => {
+		const pending = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0" ? { ...release, stage: null } : release,
+			),
+		}) as WhatsNewFeed;
+		const away = webWhatsNew(pending, everything);
+		expect(away.release).toBeNull();
+		expect(webWhatsNew(parsed, away.seen).release).toBeNull();
+	});
+
+	it("tells apart new items with the same title", () => {
+		const twin = withWeek({
+			date: "2026-12-18",
+			new: [
+				{
+					title: {
+						nl: "Trainen op je Apple Watch",
+						en: "Train on your Apple Watch",
+					},
+					body: { nl: "Nu ook met hartslag.", en: "Now with heart rate." },
+				},
+			],
+			fixed: [],
+		});
+		const result = webWhatsNew(twin, everything);
+		expect(result.release?.updates.map((u) => u.date)).toEqual(["2026-12-18"]);
+	});
+
+	it("caps the keys it keeps, dropping unlisted ones first", () => {
+		const old = Array.from({ length: WEB_SEEN_LIMIT }, (_, i) => `fixed:${i}`);
+		const result = webWhatsNew(parsed, [...everything, ...old]);
+		expect(result.seen).toHaveLength(WEB_SEEN_LIMIT);
+		expect(result.seen.slice(-everything.length)).toEqual(everything);
+		expect(result.release).toBeNull();
+	});
+
+	it("keeps every listed key when the listing alone is over the cap", () => {
+		const big = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							updates: [
+								{
+									date: "2026-12-11",
+									new: [],
+									fixed: Array.from(
+										{ length: WEB_SEEN_LIMIT + 10 },
+										(_, i) => ({
+											nl: `fix ${i}`,
+											en: `fix ${i}`,
+										}),
+									),
+								},
+							],
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+		const first = webWhatsNew(big, ["fixed:Oud"]);
+		expect(first.seen).not.toContain("fixed:Oud");
+		expect(first.seen).toContain("fixed:fix 0");
+		expect(webWhatsNew(big, first.seen).release).toBeNull();
+	});
+
+	it("shows a fix that sits under two dates of a release once", () => {
+		const again = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0"
+					? {
+							...release,
+							updates: [
+								{
+									date: "2026-12-18",
+									new: [],
+									fixed: [{ nl: "Dubbel", en: "Twice" }],
+								},
+								{
+									date: "2026-12-11",
+									new: [],
+									fixed: [{ nl: "Dubbel", en: "Twice" }],
+								},
+							],
+						}
+					: release,
+			),
+		}) as WhatsNewFeed;
+		const result = webWhatsNew(again, everything);
+		expect(result.release?.updates).toEqual([
+			{ date: "2026-12-18", new: [], fixed: [{ nl: "Dubbel", en: "Twice" }] },
+		]);
+	});
+
+	it("drops the oldest unlisted keys first at the cap", () => {
+		const filler = Array.from(
+			{ length: WEB_SEEN_LIMIT - 3 },
+			(_, i) => `fixed:oud ${i}`,
+		);
+		// 1.1.0 (newer) and 1.0.0 (older) both drop out of the listing.
+		const without = parseWhatsNewFeed({
+			...feed,
+			releases: feed.releases.map((release) =>
+				release.id === "1.1.0" || release.id === "1.0.0"
+					? { ...release, stage: null }
+					: release,
+			),
+		}) as WhatsNewFeed;
+		const away = webWhatsNew(without, [...filler, ...everything]);
+		expect(away.seen).toContain(
+			"new:Trainen op je Apple Watch\nStart een routine.",
+		);
+		expect(away.seen).toContain("fixed:Gerepareerd");
+		expect(away.seen).toContain("fixed:Eerste");
+		expect(away.seen).not.toContain("fixed:oud 0");
+		expect(webWhatsNew(parsed, away.seen).release).toBeNull();
+	});
+
+	it("shows the newest release with unseen changes and notes them all", () => {
+		const result = webWhatsNew(parsed, ["fixed:Eerste"]);
+		expect(result.release?.id).toBe("1.1.0");
+		expect(result.seen).toEqual(everything);
 	});
 });
 

@@ -16,6 +16,6 @@ export const whatsNew = {
 	new: "Nieuw",
 	fixed: "Opgelost",
 	allUpdates: "Alle updates op appelent.nl",
-	noticeTitle: "Nieuw in Foundry {version}",
+	noticeTitle: "Nieuw in Foundry",
 	close: "Sluiten",
 };
