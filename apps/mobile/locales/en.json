@@ -1,5 +1,6 @@
 {
 	"NSCameraUsageDescription": "Foundry uses the camera to scan food barcodes for nutrition data and to take Food and profile photos.",
 	"NSPhotoLibraryUsageDescription": "Foundry uses your photo library so you can choose Food and profile photos.",
-	"NSHealthShareUsageDescription": "Foundry reads your runs, rides, heart rate and weight to add them to your log."
+	"NSHealthShareUsageDescription": "Foundry reads your runs, rides, heart rate and weight to add them to your log.",
+	"NSHealthUpdateUsageDescription": "Foundry imports workouts, heart rate and weight into your log. It does not write data to Apple Health."
 }

@@ -1,5 +1,6 @@
 {
 	"NSCameraUsageDescription": "Foundry gebruikt de camera om barcodes te scannen voor voedingswaarden en om voedings- en profielfoto's te maken.",
 	"NSPhotoLibraryUsageDescription": "Foundry gebruikt je fotobibliotheek zodat je voedings- en profielfoto's kunt kiezen.",
-	"NSHealthShareUsageDescription": "Foundry leest je runs, ritten, hartslag en gewicht om ze in je logboek te zetten."
+	"NSHealthShareUsageDescription": "Foundry leest je runs, ritten, hartslag en gewicht om ze in je logboek te zetten.",
+	"NSHealthUpdateUsageDescription": "Foundry importeert trainingen, hartslag en gewicht in je logboek. De app schrijft geen gegevens naar Apple Gezondheid."
 }
