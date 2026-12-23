@@ -392,6 +392,9 @@ async function bodyWeightTrend(
 		.withIndex("by_user_date", (q) => q.eq("userId", userId).gte("date", from))
 		.order("desc")
 		.take(WEIGHT_ROWS);
+	// Where the search for an older latest weigh-in starts: below the window,
+	// or at the end of the day the cap cut into.
+	let searchBelow = from;
 	if (windowRows.length === WEIGHT_ROWS) {
 		const cut = isoDateAt(
 			windowRows[windowRows.length - 1].date,
@@ -400,42 +403,62 @@ async function bodyWeightTrend(
 		windowRows = windowRows.filter(
 			(row) => isoDateAt(row.date, utcOffsetMinutes) !== cut,
 		);
+		searchBelow = dayStart(shiftIsoDate(cut, 1), utcOffsetMinutes);
 	}
 	const points = counted(windowRows).sort((a, b) => a.date - b.date);
-	let latest = points[points.length - 1] ?? null;
-	if (latest === null) {
-		// Rows without a weight (body fat only) can be newer than the last
-		// weigh-in. Find the newest row with a weight, then read its whole local
-		// day: a manual weigh-in that day outranks a Health one.
-		let newest: Doc<"bodyMetrics"> | null = null;
-		let scanned = 0;
-		for await (const row of ctx.db
-			.query("bodyMetrics")
-			.withIndex("by_user_date", (q) => q.eq("userId", userId).lt("date", from))
-			.order("desc")) {
-			if (row.weight !== undefined) {
-				newest = row;
-				break;
-			}
-			if (++scanned >= WEIGH_IN_SCAN) break;
+	return {
+		points,
+		latest:
+			points[points.length - 1] ??
+			(await latestWeighIn(ctx, userId, searchBelow, utcOffsetMinutes)),
+	};
+}
+
+/**
+ * The newest counted weight before `before`. Rows without a weight (body fat
+ * only) can be newer than it, so find the newest row with a weight, then walk
+ * its local day newest first: a manual weigh-in that day outranks a Health one,
+ * so the newest manual weight wins, else the newest weight.
+ */
+async function latestWeighIn(
+	ctx: QueryCtx,
+	userId: string,
+	before: number,
+	utcOffsetMinutes: number,
+) {
+	let newest: Doc<"bodyMetrics"> | null = null;
+	let scanned = 0;
+	for await (const row of ctx.db
+		.query("bodyMetrics")
+		.withIndex("by_user_date", (q) => q.eq("userId", userId).lt("date", before))
+		.order("desc")) {
+		if (row.weight !== undefined) {
+			newest = row;
+			break;
 		}
-		if (newest) {
-			const day = isoDateAt(newest.date, utcOffsetMinutes);
-			const start = dayStart(day, utcOffsetMinutes);
-			const end = Math.min(
-				from,
-				dayStart(shiftIsoDate(day, 1), utcOffsetMinutes),
-			);
-			latest =
-				counted(
-					await ctx.db
-						.query("bodyMetrics")
-						.withIndex("by_user_date", (q) =>
-							q.eq("userId", userId).gte("date", start).lt("date", end),
-						)
-						.take(WEIGHT_ROWS),
-				).sort((a, b) => b.date - a.date)[0] ?? null;
-		}
+		if (++scanned >= WEIGH_IN_SCAN) return null;
 	}
-	return { points, latest };
+	if (newest === null || newest.source === undefined)
+		return newest && pointOf(newest);
+	const start = dayStart(
+		isoDateAt(newest.date, utcOffsetMinutes),
+		utcOffsetMinutes,
+	);
+	for await (const row of ctx.db
+		.query("bodyMetrics")
+		.withIndex("by_user_date", (q) =>
+			q.eq("userId", userId).gte("date", start).lte("date", newest.date),
+		)
+		.order("desc")) {
+		if (row.weight !== undefined && row.source === undefined)
+			return pointOf(row);
+		if (++scanned >= WEIGH_IN_SCAN) break;
+	}
+	return pointOf(newest);
+}
+
+function pointOf(row: Doc<"bodyMetrics">) {
+	return row.weight === undefined
+		? null
+		: { date: row.date, weight: row.weight, unit: row.unit };
 }

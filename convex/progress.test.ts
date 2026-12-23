@@ -388,6 +388,40 @@ describe("overview", () => {
 		});
 	});
 
+	it("finds a weigh-in on a day crowded past the read cap", async () => {
+		const { t, overview } = await account();
+		const fat = (date: number) => ({
+			userId: "alice",
+			date,
+			bodyFatPct: 18,
+			unit: "kg" as const,
+		});
+		// A recent day with 999 rows besides its weigh-in, and an older
+		// weigh-in after 1,000 earlier rows on its day.
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-09-20", 9),
+				weight: 84,
+				unit: "kg",
+			});
+			for (let row = 0; row < 1000; row++)
+				await ctx.db.insert("bodyMetrics", fat(at("2026-09-20", 6) + row));
+		});
+		expect((await overview()).bodyWeight.latest?.weight).toBe(84);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-11-17", 7),
+				weight: 82,
+				unit: "kg",
+			});
+			for (let row = 0; row < 999; row++)
+				await ctx.db.insert("bodyMetrics", fat(at("2026-11-17", 8) + row));
+		});
+		expect((await overview()).bodyWeight.latest?.weight).toBe(82);
+	});
+
 	it("keeps a recent record behind many older or manual records written later", async () => {
 		const { t, session, overview, ids } = await account();
 		const [press] = await session("2026-11-16", [
