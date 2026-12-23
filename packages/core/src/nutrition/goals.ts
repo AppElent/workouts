@@ -87,15 +87,9 @@ const NUTRITION_GOAL_LIMITS = Object.freeze({
 
 /** `${nutrient}.${direction}` for one bound, `${nutrient}.range` for a min/max pair. */
 type NutritionGoalField =
-	| "goals"
-	| `${NutrientKey}.${GoalDirection}`
-	| `${NutrientKey}.range`;
+	"goals" | `${NutrientKey}.${GoalDirection}` | `${NutrientKey}.range`;
 type NutritionGoalCode =
-	| "tooMany"
-	| "notPositive"
-	| "tooLarge"
-	| "duplicate"
-	| "minAboveMax";
+	"tooMany" | "notPositive" | "tooLarge" | "duplicate" | "minAboveMax";
 
 /** A goal set as the server stores it: positive capped targets, one bound per direction, min ≤ max. */
 export function validateNutritionGoals<G extends NutritionGoalValue>(
@@ -223,13 +217,7 @@ export function goalBounds(
  *   `exceeded` a maximum.
  */
 type GoalStatus =
-	| "noGoal"
-	| "empty"
-	| "incomplete"
-	| "below"
-	| "met"
-	| "within"
-	| "exceeded";
+	"noGoal" | "empty" | "incomplete" | "below" | "met" | "within" | "exceeded";
 
 type GoalEvaluation = {
 	readonly status: GoalStatus;

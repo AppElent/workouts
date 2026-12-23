@@ -5,11 +5,7 @@ import * as ImagePicker from "../observability/native-presentation";
 
 export type FoodPhotoSource = "camera" | "library";
 export type FoodPhotoCropPosition =
-	| "center"
-	| "top"
-	| "bottom"
-	| "left"
-	| "right";
+	"center" | "top" | "bottom" | "left" | "right";
 
 type FoodPhotoChoice =
 	| {

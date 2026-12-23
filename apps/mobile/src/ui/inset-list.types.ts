@@ -19,9 +19,7 @@ export type SFSymbol = NonNullable<ImageProps["systemName"]>;
 
 /** What sits before the title. A sport tile, an SF Symbol, or anything RN. */
 export type RowLeading =
-	| { sport: SportKey; size?: number }
-	| { symbol: SFSymbol }
-	| ReactElement;
+	{ sport: SportKey; size?: number } | { symbol: SFSymbol } | ReactElement;
 
 export interface InsetListProps {
 	/** Content card inside an existing scroll view; no outer section margins. */

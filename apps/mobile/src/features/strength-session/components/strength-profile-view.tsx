@@ -45,8 +45,7 @@ import {
 const PERCENT_ROWS = [100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50];
 const REP_ROWS = [1, 2, 3, 4, 5, 6, 8, 10];
 type Pick =
-	| { kind: "percent"; value: number }
-	| { kind: "reps"; value: number };
+	{ kind: "percent"; value: number } | { kind: "reps"; value: number };
 
 function ReferenceRow({
 	label,

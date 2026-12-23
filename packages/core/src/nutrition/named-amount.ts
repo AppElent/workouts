@@ -11,11 +11,7 @@ export const NAMED_AMOUNT_LIMITS = { maxName: 40, maxAmount: 10_000 } as const;
 
 type NamedAmountField = "name" | "amount";
 type NamedAmountCode =
-	| "required"
-	| "tooLong"
-	| "notPositive"
-	| "tooLarge"
-	| "tooPrecise";
+	"required" | "tooLong" | "notPositive" | "tooLarge" | "tooPrecise";
 
 type NamedAmount = {
 	readonly name: string;

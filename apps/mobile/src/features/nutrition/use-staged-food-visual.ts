@@ -7,8 +7,7 @@ import {
 
 /** A food's visual while editing: a saved one, or an imported photo not yet copied. */
 export type EditorVisual =
-	| FoodVisual
-	| { readonly kind: "remote"; readonly uri: string };
+	FoodVisual | { readonly kind: "remote"; readonly uri: string };
 
 /**
  * The visual a food form is building. A photo taken or chosen here is

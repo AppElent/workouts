@@ -11,10 +11,7 @@ export const DATA_DELETED_SEARCH = "deleted=data";
  * or the whole account with how Sign in with Apple ended.
  */
 export type Deleted =
-	| "data"
-	| "account"
-	| "accountAppleRevoked"
-	| "accountAppleNotRevoked";
+	"data" | "account" | "accountAppleRevoked" | "accountAppleNotRevoked";
 
 const DELETED: readonly Deleted[] = [
 	"data",

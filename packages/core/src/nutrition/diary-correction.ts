@@ -12,16 +12,9 @@ import type {
 } from "./snapshot";
 
 type DiaryCorrectionField =
-	| "baseUnit"
-	| "basisAmount"
-	| "nutrients"
-	| NutrientKey;
+	"baseUnit" | "basisAmount" | "nutrients" | NutrientKey;
 type DiaryCorrectionCode =
-	| "unitMismatch"
-	| "notPositive"
-	| "required"
-	| "invalid"
-	| "negative";
+	"unitMismatch" | "notPositive" | "required" | "invalid" | "negative";
 
 /**
  * The entry's nutrients with the correction applied at the entry's amount.

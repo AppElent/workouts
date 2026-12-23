@@ -114,8 +114,7 @@ export interface SetGroup {
 	lastRounds?: number;
 }
 export type OrderEntry =
-	| { kind: "exercise"; exerciseId: string }
-	| { kind: "group"; groupId: string };
+	{ kind: "exercise"; exerciseId: string } | { kind: "group"; groupId: string };
 export interface SessionPlan {
 	version: 1;
 	order: OrderEntry[];

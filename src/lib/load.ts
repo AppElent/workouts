@@ -25,10 +25,7 @@ export function setReference(set: Doc<"sets">) {
 
 /** Which Overview hint an exercise with no notes shows; see `overviewHint`. */
 export type OverviewHint =
-	| "signInHold"
-	| "signInOneRepMax"
-	| "noHolds"
-	| "noOneRepMax";
+	"signInHold" | "signInOneRepMax" | "noHolds" | "noOneRepMax";
 
 /**
  * The Overview hint for an exercise with no notes, or null when the Overview
