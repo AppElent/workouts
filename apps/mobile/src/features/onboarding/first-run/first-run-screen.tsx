@@ -1,5 +1,7 @@
 import { Stack, useRouter } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
+import { appleHealthAvailable } from "../../../data/apple-health";
 import { useI18n } from "../../../i18n";
 import { radius, spacing, useTokens } from "../../../theme";
 import {
@@ -15,11 +17,16 @@ import { AppText } from "../../../ui/text";
  * leads to the existing goal editor, which returns to the diary on save; a
  * workout instead opens Train. Skip, or a swipe down, leaves the app as it
  * is: goals stay reachable from Profile.
+ *
+ * Optional steps (APP-1225) sit below, each skippable and each still in
+ * Profile afterwards: the Apple Health import where the phone has it. A goal
+ * rate (APP-1221) and a starting rotation (APP-1224) join once they exist.
  */
 export function FirstRunScreen() {
 	const { t } = useI18n();
 	const copy = t.firstRun;
 	const router = useRouter();
+	const [healthAvailable] = useState(appleHealthAvailable);
 	const close = () =>
 		router.canGoBack() ? router.back() : router.replace("/");
 
@@ -54,6 +61,22 @@ export function FirstRunScreen() {
 					<Step number={1} title={copy.goalsStep} hint={copy.goalsHint} />
 					<Step number={2} title={copy.logStep} hint={copy.logHint} />
 				</FormSection>
+				{healthAvailable ? (
+					<FormSection title={copy.optional} footer={copy.healthLater}>
+						<DisclosureRow
+							label={copy.healthStep}
+							icon={{
+								name: {
+									ios: "heart.fill",
+									android: "favorite",
+									web: "favorite",
+								},
+								tile: "pink",
+							}}
+							onPress={() => router.push("/apple-health")}
+						/>
+					</FormSection>
+				) : null}
 				<FormSection footer={copy.later}>
 					<DisclosureRow
 						label={copy.workoutInstead}

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Run or Ride logging, Activity history, or endurance progress.
-version: 1.1.0
+version: 1.2.0
 status: current
 ---
 
@@ -14,12 +14,21 @@ into shared history.
 
 | Screen | Immediate job and primary action | Navigation and native pattern |
 | --- | --- | --- |
-| Log run / Log ride | Record date/time, distance and exercise duration; Save activity | Home, activity picker or filtered history opens a native stack screen using the shared form seam. Optional details are progressively disclosed. Save replaces creation with details; edit returns to details. Back asks before discarding changed input. |
+| Log run / Log ride | Record date/time, distance and exercise duration; Save activity | Start activity opens a native stack screen using the shared form seam. Optional details are progressively disclosed. Save replaces creation with details; edit returns to details. Back asks before discarding changed input. |
 | Activity detail | Review a saved activity; Edit | History or Save opens a stack screen. Grouped metrics and optional details use opaque surfaces. Delete uses the shared confirmation with a sport-specific label and returns to history. |
-| Activity history | Find completed activities; Log run/ride for the selected sport | Home See all or Train opens a stack screen. Native segmented/menu selection filters All, Strength, Running, Cycling. Rows open sport-specific details; Load more retrieves older records. |
+| Activity history | Find completed activities | Home See all, the week card or Train opens a stack screen. Native segmented/menu selection filters All, Strength, Running, Cycling. It has no Start or log action of its own (APP-1225): logging starts from Start activity. Rows open sport-specific details; Load more retrieves older records. |
 | Progress, Running/Cycling | Review weekly distance, duration and average pace/speed; choose week | The Progress overview's Running and Cycling tiles open these views (APP-1222). Running/Cycling show the current week and eleven preceding weeks using native chart adapters. Week navigation uses local Monday boundaries. The current week shows the sport's Weekly Goal, a 4-week rolling pace or speed line and the Best Efforts follow the charts. |
 | Weekly Goal | Set, change or remove the sport's goal; Save | Progress opens a form sheet. Whole kilometres 1–1000; decimals are rounded down on entry; Save is disabled outside the range and offline. |
-| Home | Review this week and continue/log training | Existing native tab retains active strength resume. Recent completed activities lead to details; See all opens history. The illustrative run recommendation is replaced by working logging actions. |
+| Home | Review this week and continue or start training | Cards in a fixed order, each only when it applies (APP-1225): the active session (Resume), or else one Start activity pill with "Pick a routine" to Train; Next up (APP-1224) and the check-in (APP-1221) once they exist; this week against last week (activities, time, distance and one neutral delta in time), tapping through to history; recent activities with See all. A new account sees the Start pill, "Pick a routine" and one empty state, not zero tiles. |
+
+**Activity rows** (Home and history, APP-1225, spec in APP-1219): a 40 pt tile
+in the sport's tint, the title, date · duration, and the key metric on the
+right: volume and working Sets for strength, distance and pace for a run,
+distance and speed for a ride. At large text sizes the metric moves under the
+title. A strength row with new records wears the trophy badge with their count;
+a run or ride keeps its best-effort badges. VoiceOver reads a row as one
+sentence. `activities.list` derives `setCount`, `volumeKg` and `recordCount` for
+strength rows (records as `/summary` counts them); no schema change.
 
 ## States
 

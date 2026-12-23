@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing the First Run, the new-account start, or what counts as an empty account.
-version: 1.0.0
+version: 1.1.0
 status: current
 ---
 
@@ -28,6 +28,11 @@ explanation. Mobile only, like the Nutrition Diary. Issue:
   over the sheet. Saving goes to the Nutrition Diary for today, where the first
   Diary Entry is one tap away. Closing the editor without saving returns to the
   sheet.
+- **Optional steps** (APP-1225) follow under "Optional", each skippable and each
+  still reachable later. Today: **Import from Apple Health**, shown only where
+  the phone has Apple Health, opens the Apple Health screen that Profile also
+  opens. A goal rate (APP-1221) and a starting rotation (APP-1224) join here
+  once their features exist, with the same rule.
 - **Start with a workout instead** closes the sheet and opens Train.
 - **Skip**, or swiping the sheet down, leaves the app as it was. Nothing is
   blocked; goals stay one tap deep in [Profile](profile.md).
@@ -47,7 +52,8 @@ scales with Dynamic Type, and uses theme tokens in light and dark.
 ## Acceptance
 
 - Jest, sheet: saving goals reaches the diary, the workout choice reaches Train,
-  and Skip leaves Home usable.
+  and Skip leaves Home usable; the Apple Health step shows only where Apple
+  Health is available and opens its screen.
 - Jest, prompt: a new account gets the sheet when the tab shell opens; an account
   with goals or history, or a failed query, gets nothing; after Skip it is not
   offered again on the device.

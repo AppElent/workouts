@@ -5,6 +5,7 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
+import { type ExerciseCache, strengthWork } from "./lib/sessionHistory";
 import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
@@ -15,9 +16,19 @@ const summaryValidator = v.object({
 	title: v.optional(v.string()),
 	distanceMeters: v.optional(v.number()),
 	source: v.optional(recordSource),
+	setCount: v.optional(v.number()),
+	volumeKg: v.optional(v.number()),
+	recordCount: v.optional(v.number()),
 });
 
-type Entry = ActivitySummary & { creationTime: number };
+/** The largest page `list` enriches with strength work. */
+const WORK_LIMIT = 30;
+
+type Entry = ActivitySummary & {
+	creationTime: number;
+	/** The Strength Session behind a strength entry, for its work. */
+	session?: Doc<"workoutSessions">;
+};
 
 type SourceKey = { at: number; creationTime: number };
 type PageState = {
@@ -138,6 +149,7 @@ async function fetchStrength(
 				: Math.max(0, (session.endTime - session.startTime) / 1000),
 		title: session.name,
 		creationTime: session._creationTime,
+		session,
 	}));
 }
 
@@ -226,13 +238,22 @@ export const list = query({
 		to: v.optional(v.number()),
 		cursor: v.optional(v.union(v.string(), v.null())),
 		limit: v.optional(v.number()),
+		/**
+		 * Sets, volume and records per strength row, for typed rows. It reads
+		 * every Set on the page, so it is opt-in and caps `limit` at
+		 * {@link WORK_LIMIT}.
+		 */
+		work: v.optional(v.boolean()),
 	},
 	returns: v.object({
 		items: v.array(summaryValidator),
 		cursor: v.union(v.string(), v.null()),
 		isDone: v.boolean(),
 	}),
-	handler: async (ctx, { sport, from, to, cursor, limit = 20 }) => {
+	handler: async (
+		ctx,
+		{ sport, from, to, cursor, limit = 20, work = false },
+	) => {
 		const userId = await requireUserId(ctx);
 		if (
 			(from !== undefined && !Number.isSafeInteger(from)) ||
@@ -240,7 +261,11 @@ export const list = query({
 			(from !== undefined && to !== undefined && from >= to)
 		)
 			throw appError("invalid", "to");
-		if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+		if (
+			!Number.isSafeInteger(limit) ||
+			limit < 1 ||
+			limit > (work ? WORK_LIMIT : 100)
+		)
 			throw appError("invalid", "limit");
 		const state = decodeCursor(cursor, userId, sport, from, to);
 		const [strength, endurance] = await Promise.all([
@@ -282,8 +307,18 @@ export const list = query({
 			enduranceIndex === endurance.length &&
 			strength.length < limit &&
 			endurance.length < limit;
+		const exercises: ExerciseCache = new Map();
 		return {
-			items: items.map(({ creationTime: _creationTime, ...entry }) => entry),
+			items: await Promise.all(
+				items.map(async ({ creationTime: _creationTime, session, ...entry }) =>
+					work && session
+						? {
+								...entry,
+								...(await strengthWork(ctx, userId, session, exercises)),
+							}
+						: entry,
+				),
+			),
 			cursor: isDone ? null : JSON.stringify(state),
 			isDone,
 		};

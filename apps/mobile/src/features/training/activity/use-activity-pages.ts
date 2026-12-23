@@ -13,6 +13,8 @@ type Options = {
 	from?: number;
 	to?: number;
 	limit?: number;
+	/** Strength Sets, volume and records, for typed rows (pages of 30 at most). */
+	work?: boolean;
 };
 
 /** Keep every loaded page subscribed, including historical edits and deletions. */

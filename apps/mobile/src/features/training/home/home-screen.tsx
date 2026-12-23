@@ -1,12 +1,23 @@
-import { enduranceTotals, formatDuration } from "@foundry/core";
+import {
+	enduranceTotals,
+	fmt,
+	formatDuration,
+	formatDurationGap,
+	type IsoDate,
+	plural,
+	shiftIsoDate,
+} from "@foundry/core";
 import { useRouter } from "expo-router";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useActiveSession } from "../../../data/session-data";
+import { isoDateToLocalDate } from "../../../dates/calendar-day";
+import { useToday } from "../../../dates/use-today";
 import { dateLocale, useI18n } from "../../../i18n";
-import { useTokens } from "../../../theme";
+import { radius, spacing, useTokens } from "../../../theme";
 import { GhostButton, PrimaryButton } from "../../../ui/button";
-import { Card, Eyebrow, StatBox } from "../../../ui/coach";
+import { Card, Eyebrow } from "../../../ui/coach";
 import { EmptyState } from "../../../ui/empty-state";
+import { TextAction } from "../../../ui/form";
 import {
 	SkeletonCard,
 	SkeletonGroup,
@@ -16,17 +27,23 @@ import { AppText } from "../../../ui/text";
 import { ActivityRow } from "../activity/activity-row";
 import { activityWeek } from "../activity/activity-week";
 import { useActivityPages } from "../activity/use-activity-pages";
+import { formatKilometers } from "../endurance/endurance-format";
 
+/**
+ * Home (APP-1225): cards in a fixed order, each only when it applies: the
+ * active session (or the one Start action when there is none), this week, and
+ * recent activities. Next up (APP-1224) and the check-in (APP-1221) take the
+ * second and third places once they exist. A new account sees one Start action
+ * and "Pick a routine", not zero tiles.
+ */
 export function HomeScreen() {
-	const router = useRouter();
 	const colors = useTokens();
 	const { locale, t } = useI18n();
 	const copy = t.activity;
 	const active = useActiveSession();
-	const recent = useActivityPages({ limit: 4 });
-	const week = activityWeek();
-	const weekly = useActivityPages({ from: week.from, to: week.to }, true);
-	const totals = enduranceTotals(weekly.items);
+	const today = useToday();
+	const recent = useActivityPages({ limit: 4, work: true });
+	const fresh = !recent.loading && recent.items.length === 0;
 	return (
 		<ScrollView
 			testID="home-screen"
@@ -36,90 +53,198 @@ export function HomeScreen() {
 		>
 			<View style={{ gap: 4 }}>
 				<AppText variant="caption">
-					{new Date().toLocaleDateString(dateLocale(locale), {
+					{isoDateToLocalDate(today).toLocaleDateString(dateLocale(locale), {
 						weekday: "long",
 						day: "numeric",
 						month: "long",
 					})}
 				</AppText>
-				<AppText variant="title">{copy.ready}</AppText>
+				<AppText variant="title" accessibilityRole="header">
+					{copy.ready}
+				</AppText>
 			</View>
-			<Eyebrow>{copy.thisWeek}</Eyebrow>
-			{weekly.loading ? (
-				<SkeletonGroup label={copy.loading}>
-					<SkeletonCard />
-				</SkeletonGroup>
-			) : (
-				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-					<StatBox value={String(totals.count)} label={copy.activities} />
-					<StatBox
-						value={formatDuration(totals.durationSeconds, t.common.duration)}
-						label={copy.duration}
-					/>
-				</View>
-			)}
 			{active === undefined ? (
 				<SkeletonGroup label={copy.loading}>
 					<SkeletonCard />
 				</SkeletonGroup>
 			) : active ? (
-				<Card>
-					<Eyebrow>{copy.inProgress}</Eyebrow>
-					<AppText variant="heading">{active.name || copy.session}</AppText>
-					<PrimaryButton
-						label={copy.resume}
-						onPress={() =>
-							router.push({ pathname: "/session", params: { id: active._id } })
-						}
-					/>
-				</Card>
+				<ActiveSessionCard id={active._id} name={active.name} />
 			) : (
-				<View style={{ gap: 12 }}>
-					<AppText variant="caption">{copy.logBody}</AppText>
-					<PrimaryButton
-						label={copy.startActivity}
-						onPress={() => router.push("/start-activity")}
-					/>
-				</View>
+				<StartCard />
 			)}
-			<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-				<GhostButton
-					label={copy.logRun}
-					onPress={() =>
-						router.push({
-							pathname: "/endurance-editor",
-							params: { sport: "running" },
-						})
-					}
-				/>
-				<GhostButton
-					label={copy.logRide}
-					onPress={() =>
-						router.push({
-							pathname: "/endurance-editor",
-							params: { sport: "cycling" },
-						})
-					}
-				/>
-			</View>
+			{fresh ? null : <WeekCard today={today} />}
 			<View style={{ gap: 12 }}>
 				<Eyebrow>{copy.recent}</Eyebrow>
 				{recent.loading ? (
 					<SkeletonGroup label={copy.loading}>
 						<SkeletonList rows={4} />
 					</SkeletonGroup>
-				) : recent.items.length ? (
-					recent.items.map((item) => (
-						<ActivityRow key={`${item.sport}:${item.id}`} item={item} />
-					))
-				) : (
+				) : fresh ? (
 					<EmptyState title={copy.emptyTitle} body={copy.emptyBody} />
+				) : (
+					<>
+						<View
+							style={{
+								backgroundColor: colors.surface,
+								borderRadius: radius.cardLg,
+								borderCurve: "continuous",
+								overflow: "hidden",
+							}}
+						>
+							{recent.items.map((item, index) => (
+								<ActivityRow
+									key={`${item.sport}:${item.id}`}
+									item={item}
+									grouped={index > 0 ? "after" : "first"}
+								/>
+							))}
+						</View>
+						<SeeAll />
+					</>
 				)}
-				<GhostButton
-					label={copy.seeAll}
-					onPress={() => router.push("/activity-history")}
-				/>
 			</View>
 		</ScrollView>
+	);
+}
+
+function ActiveSessionCard({ id, name }: { id: string; name?: string }) {
+	const router = useRouter();
+	const copy = useI18n().t.activity;
+	return (
+		<Card style={{ gap: spacing.sm }}>
+			<Eyebrow>{copy.inProgress}</Eyebrow>
+			<AppText variant="heading">{name || copy.session}</AppText>
+			<PrimaryButton
+				label={copy.resume}
+				onPress={() => router.push({ pathname: "/session", params: { id } })}
+			/>
+		</Card>
+	);
+}
+
+/** The one Start action on Home; Start activity also logs a run or ride. */
+function StartCard() {
+	const router = useRouter();
+	const copy = useI18n().t.activity;
+	return (
+		<View testID="home-start" style={{ gap: spacing.sm }}>
+			<PrimaryButton
+				label={copy.startActivity}
+				onPress={() => router.push("/start-activity")}
+			/>
+			<View style={{ alignSelf: "center" }}>
+				<TextAction
+					label={`${copy.pickRoutine} ›`}
+					onPress={() => router.navigate("/train")}
+				/>
+			</View>
+		</View>
+	);
+}
+
+/** This week against last week: activities, time and distance, one delta. */
+function WeekCard({ today }: { today: IsoDate }) {
+	const router = useRouter();
+	const colors = useTokens();
+	const { locale, t } = useI18n();
+	const copy = t.activity;
+	const week = activityWeek(today);
+	const previous = activityWeek(shiftIsoDate(today, -7));
+	const current = useActivityPages({ from: week.from, to: week.to }, true);
+	const last = useActivityPages({ from: previous.from, to: previous.to }, true);
+	if (current.loading)
+		return (
+			<SkeletonGroup label={copy.loading}>
+				<SkeletonCard />
+			</SkeletonGroup>
+		);
+	const totals = enduranceTotals(current.items);
+	const values = [
+		plural(locale, totals.count, copy.activityCount),
+		formatDuration(totals.durationSeconds, t.common.duration),
+		totals.distanceMeters > 0
+			? `${formatKilometers(totals.distanceMeters, locale)} km`
+			: null,
+	].filter((value): value is string => value !== null);
+	const delta = last.loading
+		? null
+		: weekDelta(
+				totals.durationSeconds,
+				enduranceTotals(last.items).durationSeconds,
+				copy,
+				t.common.duration,
+			);
+	return (
+		<Pressable
+			testID="home-week"
+			accessibilityRole="button"
+			accessibilityLabel={[
+				copy.thisWeek,
+				totals.count === 0
+					? `${copy.weekNothingTitle} ${copy.weekNothingBody}`
+					: values.join(", "),
+				delta,
+			]
+				.filter(Boolean)
+				.join(". ")}
+			onPress={() => router.push("/activity-history")}
+			style={({ pressed }) => ({
+				gap: spacing.sm,
+				padding: spacing.md,
+				borderRadius: radius.cardLg,
+				borderCurve: "continuous",
+				backgroundColor: colors.surface,
+				opacity: pressed ? 0.7 : 1,
+			})}
+		>
+			<View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+				<Eyebrow>{copy.thisWeek}</Eyebrow>
+				<AppText variant="caption">›</AppText>
+			</View>
+			{totals.count === 0 ? (
+				<View style={{ gap: 2 }}>
+					<AppText variant="body">{copy.weekNothingTitle}</AppText>
+					<AppText variant="caption">{copy.weekNothingBody}</AppText>
+				</View>
+			) : (
+				<AppText variant="heading">{values.join(" · ")}</AppText>
+			)}
+			{delta ? (
+				<AppText variant="caption" style={{ color: colors.text }}>
+					{delta}
+				</AppText>
+			) : null}
+		</Pressable>
+	);
+}
+
+/** The absolute change in time trained, neutral, in words (APP-1219 delta rule). */
+export function weekDelta(
+	thisWeekSeconds: number,
+	lastWeekSeconds: number,
+	copy: { weekUp: string; weekDown: string; weekSame: string },
+	units: Parameters<typeof formatDurationGap>[1],
+): string | null {
+	if (lastWeekSeconds === 0 && thisWeekSeconds === 0) return null;
+	const diff = thisWeekSeconds - lastWeekSeconds;
+	// "Same" only when the two weeks read the same at the precision shown.
+	if (
+		formatDuration(thisWeekSeconds, units) ===
+		formatDuration(lastWeekSeconds, units)
+	)
+		return copy.weekSame;
+	return fmt(diff > 0 ? copy.weekUp : copy.weekDown, {
+		value: formatDurationGap(diff, units),
+	});
+}
+
+function SeeAll() {
+	const router = useRouter();
+	const copy = useI18n().t.activity;
+	return (
+		<GhostButton
+			label={copy.seeAll}
+			onPress={() => router.push("/activity-history")}
+		/>
 	);
 }

@@ -18,7 +18,11 @@ import { setDocument, workoutSessionDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
 import { resolveExercise } from "./lib/exerciseCatalog";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
-import { sessionSummary, sessionSummaryValidator } from "./lib/sessionHistory";
+import {
+	type ExerciseCache,
+	sessionSummary,
+	sessionSummaryValidator,
+} from "./lib/sessionHistory";
 import { recalcStrengthReferences } from "./lib/strengthReferences";
 import {
 	ensureSessionExercise,
@@ -67,9 +71,11 @@ export const listRecentFinished = query({
 			)
 			.order("desc")
 			.take(Math.max(1, Math.min(limit, 50)));
-		const timed = new Map<string, boolean>();
+		const exercises: ExerciseCache = new Map();
 		return Promise.all(
-			sessions.map((session) => sessionSummary(ctx, userId, session, timed)),
+			sessions.map((session) =>
+				sessionSummary(ctx, userId, session, exercises),
+			),
 		);
 	},
 });
@@ -90,11 +96,13 @@ export const listHistory = query({
 				...paginationOpts,
 				numItems: Math.max(1, Math.min(paginationOpts.numItems, 50)),
 			});
-		const timed = new Map<string, boolean>();
+		const exercises: ExerciseCache = new Map();
 		return {
 			...page,
 			page: await Promise.all(
-				page.page.map((session) => sessionSummary(ctx, userId, session, timed)),
+				page.page.map((session) =>
+					sessionSummary(ctx, userId, session, exercises),
+				),
 			),
 		};
 	},

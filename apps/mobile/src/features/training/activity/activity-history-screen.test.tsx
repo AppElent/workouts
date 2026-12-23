@@ -28,15 +28,52 @@ beforeEach(() => {
 	});
 });
 
-it("filters the history and opens the matching logger", async () => {
+it("filters the history without a Start button of its own", async () => {
 	await render(<ActivityHistoryScreen />);
 	await fireEvent.press(screen.getByRole("radio", { name: "Cycling" }));
-	expect(mockPages).toHaveBeenLastCalledWith({ sport: "cycling" });
-	await fireEvent.press(screen.getByRole("button", { name: "Log ride" }));
-	expect(mockPush).toHaveBeenCalledWith({
-		pathname: "/endurance-editor",
-		params: { sport: "cycling" },
+	expect(mockPages).toHaveBeenLastCalledWith({ sport: "cycling", work: true });
+	expect(screen.queryByRole("button", { name: "Log ride" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Start activity" })).toBeNull();
+});
+
+it("reads each typed row as one sentence with its key metric", async () => {
+	const occurredAt = new Date(2026, 11, 4, 18).getTime();
+	mockPages.mockReturnValue({
+		items: [
+			{
+				id: "strength-id",
+				sport: "strength",
+				occurredAt,
+				title: "Push A",
+				durationSeconds: 3480,
+				setCount: 18,
+				volumeKg: 8240,
+				recordCount: 2,
+			},
+			{
+				id: "run-id",
+				sport: "running",
+				occurredAt,
+				durationSeconds: 1800,
+				distanceMeters: 6000,
+			},
+		],
+		loading: false,
+		hasMore: false,
+		loadMore: jest.fn(),
 	});
+	await render(<ActivityHistoryScreen />);
+	expect(
+		screen.getByRole("button", {
+			name: "Push A, Strength session, 4 Dec 2026, 58 min, 8,240 kg, 18 sets, 2 records",
+		}),
+	).toBeTruthy();
+	expect(screen.getByText("2 records")).toBeTruthy();
+	expect(
+		screen.getByRole("button", {
+			name: "Run, 4 Dec 2026, 30 min, 6 km, 5:00 /km",
+		}),
+	).toBeTruthy();
 });
 
 it("opens endurance details and keeps strength summary navigation", async () => {

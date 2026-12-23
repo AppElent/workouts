@@ -17,6 +17,10 @@ export type ActivitySummary = {
 	distanceMeters?: number;
 	/** Absent means logged by hand. */
 	source?: RecordSource;
+	/** Strength only: working Sets, work volume in kg, and new records. */
+	setCount?: number;
+	volumeKg?: number;
+	recordCount?: number;
 };
 
 type EnduranceInput = {

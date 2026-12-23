@@ -1,10 +1,10 @@
 import { ACTIVITY_SPORTS, type ActivitySport } from "@foundry/core";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useI18n } from "../../../i18n";
 import { useTokens } from "../../../theme";
-import { GhostButton, PrimaryButton } from "../../../ui/button";
+import { GhostButton } from "../../../ui/button";
 import { EmptyState } from "../../../ui/empty-state";
 import { Segmented } from "../../../ui/segmented";
 import { SkeletonGroup, SkeletonList } from "../../../ui/skeleton";
@@ -19,9 +19,8 @@ export function ActivityHistoryScreen() {
 	const { t } = useI18n();
 	const copy = t.activity;
 	const colors = useTokens();
-	const router = useRouter();
 	const { items, loading, hasMore, loadMore } = useActivityPages(
-		sport === "all" ? {} : { sport },
+		sport === "all" ? { work: true } : { sport, work: true },
 	);
 	return (
 		<ScrollView
@@ -36,20 +35,6 @@ export function ActivityHistoryScreen() {
 				options={(["all", "strength", "running", "cycling"] as const).map(
 					(value) => ({ value, label: copy[value] }),
 				)}
-			/>
-			<PrimaryButton
-				label={
-					sport === "running"
-						? copy.logRun
-						: sport === "cycling"
-							? copy.logRide
-							: copy.startActivity
-				}
-				onPress={() =>
-					sport === "running" || sport === "cycling"
-						? router.push({ pathname: "/endurance-editor", params: { sport } })
-						: router.push("/start-activity")
-				}
 			/>
 			<View style={{ gap: 8 }}>
 				{items.map((item) => (
