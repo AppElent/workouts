@@ -94,3 +94,18 @@ it("shows muscle groups, lifts, records, weight and links (APP-1222)", async () 
 		params: { id: BENCH },
 	});
 });
+
+it("keeps All exercises reachable for an account with only a weigh-in (APP-1222)", async () => {
+	const date = Date.parse("2026-12-01T08:00:00Z");
+	mockOverview({
+		...empty,
+		bodyWeight: {
+			latest: { date, weight: 80, unit: "kg" },
+			points: [{ date, weight: 80, unit: "kg" }],
+		},
+	});
+	await renderScreen(<ProgressScreen />);
+	expect(screen.queryByTestId("progress-empty")).toBeNull();
+	fireEvent.press(screen.getByText("All exercises ›"));
+	expect(mockPush).toHaveBeenCalledWith("/progress/exercises");
+});

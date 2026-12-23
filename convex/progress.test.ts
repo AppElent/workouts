@@ -342,6 +342,81 @@ describe("overview", () => {
 		});
 	});
 
+	it("finds the latest weigh-in past ties, split days and many rows without a weight", async () => {
+		const { t, overview } = await account();
+		const fat = (date: number) => ({
+			userId: "alice",
+			date,
+			bodyFatPct: 18,
+			unit: "kg" as const,
+		});
+		// A manual weigh-in outranks a later Health one on the same local day,
+		// and a weigh-in sharing its time with newer rows is still found.
+		const morning = at("2026-08-03", 6);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: morning,
+				weight: 85,
+				unit: "kg",
+			});
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-08-03", 20),
+				weight: 90,
+				unit: "kg",
+				source: "appleHealth",
+			});
+			for (let row = 0; row < 120; row++)
+				await ctx.db.insert("bodyMetrics", fat(at("2026-08-03", 20)));
+			for (let row = 0; row < 600; row++)
+				await ctx.db.insert(
+					"bodyMetrics",
+					fat(at("2026-08-10") + row * 60_000),
+				);
+		});
+		expect((await overview()).bodyWeight.latest).toEqual({
+			date: morning,
+			weight: 85,
+			unit: "kg",
+		});
+	});
+
+	it("keeps a recent record behind many older records written later", async () => {
+		const { t, session, overview, ids } = await account();
+		const [press] = await session("2026-11-16", [
+			{ exercise: "press", weight: 100, reps: 5 },
+		]);
+		const [squat] = await session("2026-06-01", [
+			{ exercise: "squat", weight: 100, reps: 5 },
+		]);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("oneRepMaxes", {
+				userId: "alice",
+				exerciseId: ids.press,
+				value: 116.7,
+				unit: "kg",
+				date: at("2026-11-16"),
+				source: "calculated",
+				sourceSetId: press,
+			});
+			for (let row = 0; row < 1100; row++)
+				await ctx.db.insert("oneRepMaxes", {
+					userId: "alice",
+					exerciseId: ids.squat,
+					value: 100 + row / 100,
+					unit: "kg",
+					date: at("2026-06-01"),
+					source: "calculated",
+					sourceSetId: squat,
+				});
+		});
+		expect((await overview()).records[0]).toMatchObject({
+			exerciseId: ids.press,
+			valueKg: 116.7,
+		});
+	});
+
 	it("draws six weeks of counted weigh-ins and keeps an older latest weight", async () => {
 		const { t, overview } = await account();
 		const weigh = (date: string, weight: number, appleHealth = false) =>

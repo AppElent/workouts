@@ -82,9 +82,7 @@ export function ProgressScreen() {
 						<MuscleGroupCard groups={overview.muscleGroups} />
 						{overview.topLifts.length > 0 ? (
 							<LiftsCard lifts={overview.topLifts} />
-						) : (
-							<AllExercisesCard />
-						)}
+						) : null}
 						{overview.records.length > 0 ? (
 							<RecordsCard records={overview.records} />
 						) : null}
@@ -101,6 +99,9 @@ export function ProgressScreen() {
 							body={copy.noStrengthBody}
 						/>
 					</View>
+				)}
+				{overview.hasStrength && overview.topLifts.length > 0 ? null : (
+					<AllExercisesCard />
 				)}
 				<WeightCard weight={overview.bodyWeight} />
 				<LinkTiles />
