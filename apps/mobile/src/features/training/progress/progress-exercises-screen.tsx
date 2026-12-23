@@ -1,4 +1,4 @@
-import { fmt } from "@foundry/core";
+import { fmt, toKg } from "@foundry/core";
 import { Stack, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
@@ -89,7 +89,7 @@ export function ProgressExercisesScreen() {
 					const detail = orm
 						? fmt(copy.oneRepMax, {
 								value: localizeDecimal(
-									String(Math.round(orm.value * 10) / 10),
+									String(Math.round(toKg(orm.value, orm.unit) * 10) / 10),
 									locale,
 								),
 								date: new Date(orm.date).toLocaleDateString(

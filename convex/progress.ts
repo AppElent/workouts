@@ -72,6 +72,17 @@ const OVERVIEW_WEEKS = 12;
 /** The complete weeks before this one that the muscle-group average spans. */
 const AVERAGE_WEEKS = 4;
 const TOP_LIFTS = 5;
+/**
+ * Read budgets that keep the overview inside Convex's per-query limits: the
+ * newest sessions and their sets are read first, so a very large account loses
+ * only its oldest weeks.
+ */
+const SESSION_BUDGET = 400;
+const SET_BUDGET = 8000;
+const RECORD_BUDGET = 1000;
+/** Body-metric rows scanned, newest first, for the latest weigh-in. */
+const WEIGH_IN_PAGE = 100;
+const WEIGH_IN_PAGES = 5;
 const RECENT_RECORDS = 3;
 /** Days of weigh-ins the body-weight tile draws. */
 const WEIGHT_DAYS = 42;
@@ -153,9 +164,14 @@ export const overview = query({
 		const sessions = await ctx.db
 			.query("workoutSessions")
 			.withIndex("by_user_status_date", (q) =>
-				q.eq("userId", userId).eq("status", "completed").gte("date", from),
+				q
+					.eq("userId", userId)
+					.eq("status", "completed")
+					.gte("date", from)
+					.lt("date", dayStart(shiftIsoDate(today, 1), utcOffsetMinutes)),
 			)
-			.collect();
+			.order("desc")
+			.take(SESSION_BUDGET);
 		const exercises = new Map<
 			string,
 			Awaited<ReturnType<typeof resolveExercise>>
@@ -175,11 +191,14 @@ export const overview = query({
 				bySession: Map<string, { date: number; valueKg: number }>;
 			}
 		>();
+		let setsRead = 0;
 		for (const session of sessions) {
+			if (setsRead >= SET_BUDGET) break;
 			const sets = await ctx.db
 				.query("sets")
 				.withIndex("by_session", (q) => q.eq("sessionId", session._id))
-				.collect();
+				.take(SET_BUDGET - setsRead);
+			setsRead += sets.length;
 			for (const set of sets) {
 				if (set.userId !== userId || set.setType === "warmup") continue;
 				const exercise = await exerciseOf(set.exerciseId);
@@ -274,7 +293,8 @@ async function recentRecords(
 	for (const record of await ctx.db
 		.query("oneRepMaxes")
 		.withIndex("by_user", (q) => q.eq("userId", userId))
-		.collect()) {
+		.order("desc")
+		.take(RECORD_BUDGET)) {
 		if (!record.sourceSetId) continue;
 		byExercise.set(record.exerciseId, [
 			...(byExercise.get(record.exerciseId) ?? []),
@@ -341,15 +361,21 @@ async function bodyWeightTrend(
 			)
 			.collect(),
 	).sort((a, b) => a.date - b.date);
-	const latest =
-		points[points.length - 1] ??
-		counted(
-			await ctx.db
-				.query("bodyMetrics")
-				.withIndex("by_user_date", (q) => q.eq("userId", userId))
-				.order("desc")
-				.take(20),
-		).sort((a, b) => b.date - a.date)[0] ??
-		null;
+	let latest = points[points.length - 1] ?? null;
+	// Rows without a weight (body fat only) can be newer than the last
+	// weigh-in, so page back by date until a counted weight turns up.
+	let before = from;
+	for (let page = 0; latest === null && page < WEIGH_IN_PAGES; page++) {
+		const rows = await ctx.db
+			.query("bodyMetrics")
+			.withIndex("by_user_date", (q) =>
+				q.eq("userId", userId).lt("date", before),
+			)
+			.order("desc")
+			.take(WEIGH_IN_PAGE);
+		latest = counted(rows).sort((a, b) => b.date - a.date)[0] ?? null;
+		if (rows.length < WEIGH_IN_PAGE) break;
+		before = rows[rows.length - 1].date;
+	}
 	return { points, latest };
 }

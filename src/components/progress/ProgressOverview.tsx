@@ -107,20 +107,34 @@ export function ProgressOverview() {
 				)}
 				<WeightCard weight={overview.bodyWeight} />
 			</div>
-			<Link
-				to="/progress"
-				search={{ view: "body" }}
-				className="flex items-center gap-3 self-start rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-text hover:bg-surface-2"
-			>
-				<Scale size={18} aria-hidden="true" className="text-text-muted" />
-				{copy.body}
-				<ChevronRight
-					size={16}
-					aria-hidden="true"
-					className="text-text-faint"
-				/>
-			</Link>
+			<div className="flex flex-wrap gap-3">
+				<LinkTile view="exercises" icon={Dumbbell} label={copy.allExercises} />
+				<LinkTile view="body" icon={Scale} label={copy.body} />
+			</div>
 		</div>
+	);
+}
+
+/** A tile under the cards that opens a sub-view of Progress. */
+function LinkTile({
+	view,
+	icon: Icon,
+	label,
+}: {
+	view: "exercises" | "body";
+	icon: typeof Scale;
+	label: string;
+}) {
+	return (
+		<Link
+			to="/progress"
+			search={{ view }}
+			className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-text hover:bg-surface-2"
+		>
+			<Icon size={18} aria-hidden="true" className="text-text-muted" />
+			{label}
+			<ChevronRight size={16} aria-hidden="true" className="text-text-faint" />
+		</Link>
 	);
 }
 
@@ -218,14 +232,6 @@ function LiftsCard({ lifts }: { lifts: Overview["topLifts"] }) {
 					);
 				})}
 			</ul>
-			<Link
-				to="/progress"
-				search={{ view: "exercises" }}
-				className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent-ink"
-			>
-				{copy.allExercises}
-				<ChevronRight size={14} aria-hidden="true" />
-			</Link>
 		</section>
 	);
 }
@@ -311,7 +317,6 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 			to="/progress"
 			search={{ view: "body" }}
 			className={cn(CARD, "block hover:bg-surface-2")}
-			aria-labelledby="progress-weight"
 		>
 			<h2 id="progress-weight" className={OVERLINE}>
 				{trend ? copy.weightTitle : copy.weightLatestTitle}

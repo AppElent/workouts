@@ -49,7 +49,8 @@ vi.mock("convex/react", () => ({
 				? [
 						{
 							exerciseId: "shipped:exercise:barbell-back-squat",
-							value: 140,
+							value: 225,
+							unit: "lbs",
 							date: Date.parse("2026-11-18T12:00:00Z"),
 						},
 					]
@@ -147,6 +148,9 @@ it("opens on strength cards and weight, with Body but no Running (APP-1222)", ()
 	expect(screen.getByText("▲ 2,5 kg")).toBeTruthy();
 	expect(screen.getByText("▼ 1,3 kg in 6 weken")).toBeTruthy();
 	expect(screen.getByText("Lichaam")).toBeTruthy();
+	expect(
+		screen.getByRole("link", { name: "Alle oefeningen" }).getAttribute("href"),
+	).toBe("/progress?view=exercises");
 	expect(screen.queryByText("Hardlopen")).toBeNull();
 	expect(
 		screen
@@ -160,6 +164,8 @@ it("lists trained exercises and searches all of them (APP-1222)", () => {
 	renderPage();
 	expect(screen.getByText("Trained")).toBeTruthy();
 	expect(screen.getByText("Barbell Back Squat")).toBeTruthy();
+	// Stored in pounds, shown in kilos.
+	expect(screen.getByText(/^1RM 102\.1 kg/)).toBeTruthy();
 	expect(screen.queryByText("Barbell Bench Press")).toBeNull();
 	fireEvent.change(screen.getByLabelText("Search an exercise"), {
 		target: { value: "bench" },

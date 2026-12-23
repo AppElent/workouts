@@ -318,6 +318,30 @@ describe("overview", () => {
 		]);
 	});
 
+	it("finds an older weigh-in behind newer measurements without a weight", async () => {
+		const { t, overview } = await account();
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-08-03", 8),
+				weight: 85,
+				unit: "kg",
+			});
+			for (let day = 1; day <= 30; day++)
+				await ctx.db.insert("bodyMetrics", {
+					userId: "alice",
+					date: at("2026-08-04", 8) + day * 60_000,
+					bodyFatPct: 18,
+					unit: "kg",
+				});
+		});
+		expect((await overview()).bodyWeight.latest).toEqual({
+			date: at("2026-08-03", 8),
+			weight: 85,
+			unit: "kg",
+		});
+	});
+
 	it("draws six weeks of counted weigh-ins and keeps an older latest weight", async () => {
 		const { t, overview } = await account();
 		const weigh = (date: string, weight: number, appleHealth = false) =>

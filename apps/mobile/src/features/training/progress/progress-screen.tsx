@@ -82,7 +82,9 @@ export function ProgressScreen() {
 						<MuscleGroupCard groups={overview.muscleGroups} />
 						{overview.topLifts.length > 0 ? (
 							<LiftsCard lifts={overview.topLifts} />
-						) : null}
+						) : (
+							<AllExercisesCard />
+						)}
 						{overview.records.length > 0 ? (
 							<RecordsCard records={overview.records} />
 						) : null}
@@ -187,11 +189,7 @@ function MuscleGroupCard({ groups }: { groups: Overview["muscleGroups"] }) {
 	const large = useLargeText();
 	const scale = Math.max(1, ...groups.flatMap((g) => [g.sets, g.average]));
 	return (
-		<TapCard
-			title={copy.muscleTitle}
-			href="/progress/exercises"
-			label={`${copy.muscleTitle}. ${t.progress.exerciseList.title}`}
-		>
+		<TapCard title={copy.muscleTitle}>
 			{groups.every((group) => group.sets === 0) ? (
 				<AppText variant="secondary" style={styles.muted}>
 					{copy.noSetsThisWeek}
@@ -255,6 +253,29 @@ function MuscleValue({ sets, average }: { sets: number; average: number }) {
 			<AppText variant="caption">
 				{fmt(t.progress.overview.average, { n: number(average) })}
 			</AppText>
+		</View>
+	);
+}
+
+/**
+ * The way to the exercise list when no lift qualifies for the trend card
+ * (bodyweight training only, or nothing loaded in 12 weeks).
+ */
+function AllExercisesCard() {
+	const styles = useThemedStyles(createStyles);
+	const router = useRouter();
+	const { t } = useI18n();
+	return (
+		<View style={styles.card}>
+			<Pressable
+				accessibilityRole="button"
+				onPress={() => router.push("/progress/exercises")}
+				style={styles.footer}
+			>
+				<AppText variant="control" style={styles.action}>
+					{t.progress.overview.allExercises}
+				</AppText>
+			</Pressable>
 		</View>
 	);
 }
@@ -454,7 +475,11 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 		<TapCard
 			title={kilos.length >= 2 ? copy.weightTitle : copy.weightLatestTitle}
 			href="/progress/body"
-			label={[copy.weightTitle, summary ?? delta].join(". ")}
+			label={[
+				kilos.length >= 2 ? copy.weightTitle : copy.weightLatestTitle,
+				`${number(latest.weight)} ${latest.unit}`,
+				summary ?? delta,
+			].join(". ")}
 		>
 			<View style={styles.weightValue}>
 				<AppText variant="stat">{number(latest.weight)}</AppText>

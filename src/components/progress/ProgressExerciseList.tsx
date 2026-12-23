@@ -1,5 +1,5 @@
 import { api } from "@convex/_generated/api";
-import { fmt } from "@foundry/core";
+import { fmt, toKg } from "@foundry/core";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { ChevronRight, Search } from "lucide-react";
@@ -41,7 +41,7 @@ export function ProgressExerciseList() {
 								detail: fmt(copy.oneRepMax, {
 									value: new Intl.NumberFormat(locale, {
 										maximumFractionDigits: 1,
-									}).format(orm.value),
+									}).format(toKg(orm.value, orm.unit)),
 									date: formatShortDate(locale, orm.date),
 								}),
 							},
