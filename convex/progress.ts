@@ -75,7 +75,7 @@ const TOP_LIFTS = 5;
 /**
  * Read budgets that keep the overview inside Convex's per-query limits: the
  * newest sessions and their sets are read first, so a very large account loses
- * only its oldest weeks. Together they stay under 26,000 of the 32,000 documents
+ * only its oldest weeks. Together they stay under 28,000 of the 32,000 documents
  * a query may read.
  */
 const SESSION_BUDGET = 400;
@@ -84,6 +84,8 @@ const SET_BUDGET = 16000;
 const RECORD_BUDGET = 4000;
 /** Body-metric rows scanned, newest first, for the day of the latest weigh-in. */
 const WEIGH_IN_SCAN = 5000;
+/** Body-metric rows the trend reads, newest first, and the most read for one day. */
+const WEIGHT_ROWS = 1000;
 const RECENT_RECORDS = 3;
 /** Days of weigh-ins the body-weight tile draws. */
 const WEIGHT_DAYS = 42;
@@ -260,7 +262,7 @@ export const overview = query({
 			}));
 
 		const hasStrength =
-			sessions.length > 0 ||
+			trained.size > 0 ||
 			(await ctx.db
 				.query("sets")
 				.withIndex("by_user", (q) => q.eq("userId", userId))
@@ -383,14 +385,23 @@ async function bodyWeightTrend(
 				? [{ date: row.date, weight: row.weight, unit: row.unit }]
 				: [],
 		);
-	const points = counted(
-		await ctx.db
-			.query("bodyMetrics")
-			.withIndex("by_user_date", (q) =>
-				q.eq("userId", userId).gte("date", from),
-			)
-			.collect(),
-	).sort((a, b) => a.date - b.date);
+	// Newest rows first, capped; when the cap cuts into a day, drop that
+	// partial day so the manual-over-Health rule always sees whole days.
+	let windowRows = await ctx.db
+		.query("bodyMetrics")
+		.withIndex("by_user_date", (q) => q.eq("userId", userId).gte("date", from))
+		.order("desc")
+		.take(WEIGHT_ROWS);
+	if (windowRows.length === WEIGHT_ROWS) {
+		const cut = isoDateAt(
+			windowRows[windowRows.length - 1].date,
+			utcOffsetMinutes,
+		);
+		windowRows = windowRows.filter(
+			(row) => isoDateAt(row.date, utcOffsetMinutes) !== cut,
+		);
+	}
+	const points = counted(windowRows).sort((a, b) => a.date - b.date);
 	let latest = points[points.length - 1] ?? null;
 	if (latest === null) {
 		// Rows without a weight (body fat only) can be newer than the last
@@ -422,7 +433,7 @@ async function bodyWeightTrend(
 						.withIndex("by_user_date", (q) =>
 							q.eq("userId", userId).gte("date", start).lt("date", end),
 						)
-						.collect(),
+						.take(WEIGHT_ROWS),
 				).sort((a, b) => b.date - a.date)[0] ?? null;
 		}
 	}

@@ -166,6 +166,12 @@ describe("overview", () => {
 		});
 	});
 
+	it("counts a completed session without sets as no strength history", async () => {
+		const { session, overview } = await account();
+		await session("2026-11-17", []);
+		expect((await overview()).hasStrength).toBe(false);
+	});
+
 	it("counts working sets per primary muscle group against the 4-week average", async () => {
 		const { session, overview } = await account();
 		await session("2026-11-17", [
