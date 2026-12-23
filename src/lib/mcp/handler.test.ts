@@ -1436,6 +1436,35 @@ describe("Foundry MCP views", () => {
 		).toBe(true);
 	});
 
+	it("reviews the nutrition week that holds any given day", async () => {
+		const review = (args: { startDate: string }) => ({
+			startDate: args.startDate,
+		});
+		for (const [day, monday] of [
+			["2026-12-23", "2026-12-21"],
+			["2026-12-21", "2026-12-21"],
+			["2026-12-27", "2026-12-21"],
+		]) {
+			const backend = fakeBackend({ "nutritionReview:week": review });
+			const call = await callTool(backend, "get_nutrition_week", {
+				startDate: day,
+			});
+			expect(call.isError).toBeUndefined();
+			expect(backend.calls[0]?.args).toMatchObject({ startDate: monday });
+		}
+	});
+
+	it("refuses a nutrition week start that is no real date", async () => {
+		for (const startDate of ["2026-02-30", "abc"]) {
+			const backend = fakeBackend();
+			const call = await callTool(backend, "get_nutrition_week", {
+				startDate,
+			});
+			expect(call.isError).toBe(true);
+			expect(backend.calls).toHaveLength(0);
+		}
+	});
+
 	it("rejects an impossible week start", async () => {
 		const call = await callTool(fakeBackend(), "show_week_overview", {
 			weekStart: "2026-02-31",

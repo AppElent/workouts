@@ -1,6 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
+	isRealIsoDate,
 	NUTRIENT_KEYS,
 	NUTRIENT_UNITS,
 	type NutrientKey,
@@ -12,6 +13,7 @@ import {
 	type ServingOption,
 	type ShippedFoodId,
 	servingOptions,
+	weekStartMonday,
 } from "@foundry/core";
 import {
 	foodSnapshot,
@@ -187,14 +189,18 @@ export const nutritionTools = [
 		name: "get_nutrition_week",
 		title: "Get nutrition week",
 		description:
-			"Return a Monday-to-Sunday review: per-day totals against goals, plus energy and protein averages.",
+			"Return a Monday-to-Sunday review: per-day totals against goals, plus energy and protein averages. Any day of the week selects the week that contains it.",
 		access: "read",
 		input: {
-			startDate: date.describe("The Monday that starts the week, YYYY-MM-DD"),
+			startDate: date.describe(
+				"Any day in the week, YYYY-MM-DD; the review starts on that week's Monday",
+			),
 		},
 		async run({ startDate }, { backend, now }) {
+			if (!isRealIsoDate(startDate))
+				throw new ToolInputError("startDate must be a real YYYY-MM-DD date.");
 			return await backend.query(api.nutritionReview.week, {
-				startDate,
+				startDate: weekStartMonday(startDate),
 				today: today(now()),
 			});
 		},
