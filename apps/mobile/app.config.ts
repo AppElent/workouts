@@ -62,7 +62,8 @@ const PLUGIN_OPTIONS: Record<string, object> = {
 	// entitlement goes to the phone app only; the watch target has its own.
 	"@kingstinct/react-native-healthkit": {
 		NSHealthShareUsageDescription: permissions.NSHealthShareUsageDescription,
-		NSHealthUpdateUsageDescription: false,
+		// Apple checks for the SDK’s write APIs even when we request only reads.
+		NSHealthUpdateUsageDescription: permissions.NSHealthUpdateUsageDescription,
 		background: false,
 	},
 	"expo-notifications": { color: darkColors.accentFill },
