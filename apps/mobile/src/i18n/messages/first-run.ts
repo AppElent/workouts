@@ -10,6 +10,10 @@ export const firstRunEn = {
 	workoutInstead: "Start with a workout instead",
 	later: "You can set goals any time from Profile.",
 	skip: "Skip",
+	optional: "Optional",
+	healthStep: "Import from Apple Health",
+	healthLater:
+		"Brings in runs, rides and your weight. Skip it if you like: Apple Health stays in Profile.",
 };
 
 export const firstRunNl = {
@@ -24,4 +28,8 @@ export const firstRunNl = {
 	workoutInstead: "Liever eerst een training",
 	later: "Je kunt doelen altijd later instellen via Profiel.",
 	skip: "Overslaan",
+	optional: "Optioneel",
+	healthStep: "Importeren uit Apple Health",
+	healthLater:
+		"Haalt runs, ritten en je gewicht binnen. Sla het gerust over: Apple Health vind je ook in Profiel.",
 } satisfies typeof firstRunEn;

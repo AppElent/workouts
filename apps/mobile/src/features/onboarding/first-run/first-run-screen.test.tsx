@@ -5,12 +5,18 @@ import * as FirstRunRoute from "../../../../app/(app)/first-run";
 import { renderApp } from "../../../test-support/render-app";
 
 const mockUseMutation = jest.mocked(useMutation);
+const mockHealthAvailable = jest.fn(() => false);
+jest.mock("../../../data/apple-health", () => ({
+	...jest.requireActual("../../../data/apple-health"),
+	appleHealthAvailable: () => mockHealthAvailable(),
+}));
 
 /** Home and Train stand in for the tabs the sheet leads back to. */
 const routes = {
 	index: { default: () => <Text>Home tab</Text> },
 	train: { default: () => <Text>Train tab</Text> },
 	"first-run": FirstRunRoute,
+	"apple-health": { default: () => <Text>Apple Health screen</Text> },
 };
 
 describe("first run sheet", () => {
@@ -53,5 +59,24 @@ describe("first run sheet", () => {
 		await waitFor(() => expect(app.getPathname()).toBe("/"));
 		expect(screen.queryByText("Welcome to Foundry")).toBeNull();
 		expect(screen.getByText("Home tab")).toBeTruthy();
+	});
+
+	it("offers the Apple Health import as an optional step", async () => {
+		mockHealthAvailable.mockReturnValue(true);
+		const app = await renderApp("/first-run", routes);
+
+		expect(await screen.findByText("Optional")).toBeTruthy();
+		await fireEvent.press(
+			screen.getByRole("button", { name: /Import from Apple Health/ }),
+		);
+		await waitFor(() => expect(app.getPathname()).toBe("/apple-health"));
+		mockHealthAvailable.mockReturnValue(false);
+	});
+
+	it("leaves the health step out where the phone has no Apple Health", async () => {
+		await renderApp("/first-run", routes);
+
+		expect(await screen.findByText("Welcome to Foundry")).toBeTruthy();
+		expect(screen.queryByText("Import from Apple Health")).toBeNull();
 	});
 });

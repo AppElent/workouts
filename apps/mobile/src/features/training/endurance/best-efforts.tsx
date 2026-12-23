@@ -48,45 +48,61 @@ export function BestEffortBadges({
 }: {
 	kinds: readonly BestEffortKind[] | undefined;
 }) {
-	const colors = useTokens();
 	const labels = useBestEffortLabels();
 	if (!kinds?.length) return null;
 	return (
 		<View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
 			{kinds.map((kind) => (
-				<View
+				<RecordBadge
 					key={kind}
 					testID={`best-effort-${kind}`}
-					style={{
-						flexDirection: "row",
-						alignItems: "center",
-						gap: spacing.xs,
-						paddingVertical: spacing.xs,
-						paddingHorizontal: spacing.sm + 2,
-						borderRadius: 9999,
-						backgroundColor: colors.accentDim,
-						alignSelf: "flex-start",
-					}}
-				>
-					<SymbolView
-						name="trophy"
-						size={12}
-						weight="semibold"
-						tintColor={colors.accentInk}
-						fallback={null}
-					/>
-					<AppText
-						style={{
-							...type.caption,
-							fontWeight: "700",
-							color: colors.accentInk,
-							flexShrink: 1,
-						}}
-					>
-						{labels.badge[kind]}
-					</AppText>
-				</View>
+					label={labels.badge[kind]}
+				/>
 			))}
+		</View>
+	);
+}
+
+/** The trophy pill a record wears: one of the accent's few data uses (APP-1219). */
+export function RecordBadge({
+	label,
+	testID,
+}: {
+	label: string;
+	testID?: string;
+}) {
+	const colors = useTokens();
+	return (
+		<View
+			testID={testID}
+			style={{
+				flexDirection: "row",
+				alignItems: "center",
+				gap: spacing.xs,
+				paddingVertical: spacing.xs,
+				paddingHorizontal: spacing.sm + 2,
+				borderRadius: 9999,
+				backgroundColor: colors.accentDim,
+				alignSelf: "flex-start",
+			}}
+		>
+			<SymbolView
+				name="trophy"
+				size={12}
+				weight="semibold"
+				tintColor={colors.accentInk}
+				fallback={null}
+			/>
+			<AppText
+				style={{
+					...type.caption,
+					fontWeight: "700",
+					color: colors.accentInk,
+					flexShrink: 1,
+				}}
+			>
+				{label}
+			</AppText>
 		</View>
 	);
 }

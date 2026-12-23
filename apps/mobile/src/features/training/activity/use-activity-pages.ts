@@ -13,6 +13,8 @@ type Options = {
 	from?: number;
 	to?: number;
 	limit?: number;
+	/** False skips strength Sets, volume and records, for totals only. */
+	work?: boolean;
 };
 
 /** Keep every loaded page subscribed, including historical edits and deletions. */

@@ -5,6 +5,7 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
+import { type ExerciseCache, strengthWork } from "./lib/sessionHistory";
 import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
@@ -15,9 +16,16 @@ const summaryValidator = v.object({
 	title: v.optional(v.string()),
 	distanceMeters: v.optional(v.number()),
 	source: v.optional(recordSource),
+	setCount: v.optional(v.number()),
+	volumeKg: v.optional(v.number()),
+	recordCount: v.optional(v.number()),
 });
 
-type Entry = ActivitySummary & { creationTime: number };
+type Entry = ActivitySummary & {
+	creationTime: number;
+	/** The Strength Session behind a strength entry, for its work. */
+	session?: Doc<"workoutSessions">;
+};
 
 type SourceKey = { at: number; creationTime: number };
 type PageState = {
@@ -138,6 +146,7 @@ async function fetchStrength(
 				: Math.max(0, (session.endTime - session.startTime) / 1000),
 		title: session.name,
 		creationTime: session._creationTime,
+		session,
 	}));
 }
 
@@ -226,13 +235,18 @@ export const list = query({
 		to: v.optional(v.number()),
 		cursor: v.optional(v.union(v.string(), v.null())),
 		limit: v.optional(v.number()),
+		/** Sets, volume and records per strength row; false skips those reads. */
+		work: v.optional(v.boolean()),
 	},
 	returns: v.object({
 		items: v.array(summaryValidator),
 		cursor: v.union(v.string(), v.null()),
 		isDone: v.boolean(),
 	}),
-	handler: async (ctx, { sport, from, to, cursor, limit = 20 }) => {
+	handler: async (
+		ctx,
+		{ sport, from, to, cursor, limit = 20, work = true },
+	) => {
 		const userId = await requireUserId(ctx);
 		if (
 			(from !== undefined && !Number.isSafeInteger(from)) ||
@@ -282,8 +296,18 @@ export const list = query({
 			enduranceIndex === endurance.length &&
 			strength.length < limit &&
 			endurance.length < limit;
+		const exercises: ExerciseCache = new Map();
 		return {
-			items: items.map(({ creationTime: _creationTime, ...entry }) => entry),
+			items: await Promise.all(
+				items.map(async ({ creationTime: _creationTime, session, ...entry }) =>
+					work && session
+						? {
+								...entry,
+								...(await strengthWork(ctx, userId, session, exercises)),
+							}
+						: entry,
+				),
+			),
 			cursor: isDone ? null : JSON.stringify(state),
 			isDone,
 		};

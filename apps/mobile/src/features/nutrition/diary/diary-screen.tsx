@@ -19,6 +19,7 @@ import {
 import { useNutritionDiary } from "../../../data/nutrition-diary";
 import { useNutritionDrafts } from "../../../data/nutrition-drafts";
 import { formatLongDate } from "../../../dates/calendar-day";
+import { useToday } from "../../../dates/use-today";
 import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
 import { useConfirm } from "../../../ui/confirm-dialog";
@@ -40,7 +41,6 @@ import { DiarySelectionActions } from "./components/diary-selection-actions";
 import { DiarySummary } from "./components/diary-summary";
 import { DiaryWeekStrip } from "./components/diary-week-strip";
 import { useDiaryDateRequest } from "./use-diary-date-request";
-import { useToday } from "./use-today";
 
 export function DiaryScreen() {
 	const { t, locale } = useI18n();
