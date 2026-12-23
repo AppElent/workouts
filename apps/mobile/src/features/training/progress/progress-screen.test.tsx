@@ -109,3 +109,21 @@ it("keeps All exercises reachable for an account with only a weigh-in (APP-1222)
 	fireEvent.press(screen.getByText("All exercises ›"));
 	expect(mockPush).toHaveBeenCalledWith("/progress/exercises");
 });
+
+it("describes the span the weigh-ins really cover (APP-2068)", async () => {
+	const first = Date.parse("2026-12-01T08:00:00Z");
+	const last = Date.parse("2026-12-04T08:00:00Z");
+	mockOverview({
+		...empty,
+		bodyWeight: {
+			latest: { date: last, weight: 81.9, unit: "kg" },
+			points: [
+				{ date: first, weight: 82.4, unit: "kg" },
+				{ date: last, weight: 81.9, unit: "kg" },
+			],
+		},
+	});
+	await renderScreen(<ProgressScreen />);
+	expect(screen.getByText("▼ 0.5 kg in 3 days")).toBeTruthy();
+	expect(screen.queryByText(/6 weeks/)).toBeNull();
+});

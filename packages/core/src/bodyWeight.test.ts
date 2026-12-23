@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { countsAsWeight, markUncountedWeights } from "./bodyWeight";
+import {
+	countsAsWeight,
+	markUncountedWeights,
+	weightTrendSpan,
+} from "./bodyWeight";
 
 const day = (iso: string) => Date.parse(iso);
 
@@ -58,5 +62,27 @@ describe("markUncountedWeights", () => {
 		expect(markUncountedWeights(rows, 0)[1]?.weightNotCounted).toBeUndefined();
 		// 23:30 UTC is 00:30 on the 16th in CET.
 		expect(markUncountedWeights(rows, 60)[1]?.weightNotCounted).toBe(true);
+	});
+});
+
+describe("weightTrendSpan", () => {
+	it("counts days under two weeks and whole weeks after", () => {
+		const start = day("2026-12-01T07:00:00Z");
+		expect(weightTrendSpan(start, day("2026-12-04T07:30:00Z"))).toEqual({
+			unit: "days",
+			count: 3,
+		});
+		expect(weightTrendSpan(start, day("2026-12-01T19:00:00Z"))).toEqual({
+			unit: "days",
+			count: 1,
+		});
+		expect(weightTrendSpan(start, day("2026-12-15T07:00:00Z"))).toEqual({
+			unit: "weeks",
+			count: 2,
+		});
+		expect(weightTrendSpan(start, day("2027-01-11T07:00:00Z"))).toEqual({
+			unit: "weeks",
+			count: 6,
+		});
 	});
 });

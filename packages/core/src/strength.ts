@@ -197,6 +197,31 @@ export function isReferenceEligible(
 }
 
 /**
+ * The best estimated 1RM (Epley) of each session, in kg, oldest first: the
+ * trend the Progress overview draws for its top lifts (APP-1222), so a session
+ * that improved multi-rep sets shows even without a new record (APP-2068).
+ * Warm-ups and sets that may not feed references do not count.
+ */
+export function sessionEstimates(
+	sets: readonly (PerformedSet & { sessionId: string; sessionDate: number })[],
+	exercise: LoggedExercise | null | undefined,
+): { date: number; valueKg: number }[] {
+	const bySession = new Map<string, { date: number; valueKg: number }>();
+	for (const set of sets) {
+		if (set.setType === "warmup" || !isReferenceEligible(set, exercise))
+			continue;
+		const valueKg =
+			Math.round(
+				calculateOneRepMax(toKg(set.weight, set.unit), set.reps).value * 10,
+			) / 10;
+		const best = bySession.get(set.sessionId);
+		if (!best || valueKg > best.valueKg)
+			bySession.set(set.sessionId, { date: set.sessionDate, valueKg });
+	}
+	return [...bySession.values()].sort((a, b) => a.date - b.date);
+}
+
+/**
  * Total kg × reps; warm-ups and timed holds (a count of seconds, see
  * `timedLookup`) are not work volume.
  */

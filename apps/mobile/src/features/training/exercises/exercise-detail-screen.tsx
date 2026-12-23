@@ -23,6 +23,7 @@ import {
 	primaryMuscleGroup,
 	repMaxCurve,
 	roundLoad,
+	sessionEstimates,
 } from "@foundry/core";
 import type { ExerciseId } from "@foundry/core/exercises";
 import { useMutation } from "convex/react";
@@ -371,6 +372,8 @@ export function ExerciseDetailScreen() {
 					{timed ? null : (
 						<ProgressTab
 							exerciseId={exerciseId}
+							history={history}
+							exercise={exercise}
 							repMaxes={records?.repMaxes ?? []}
 							currentOrm={currentOrm ?? null}
 						/>
@@ -414,10 +417,14 @@ export function ExerciseDetailScreen() {
 
 function ProgressTab({
 	exerciseId,
+	history,
+	exercise,
 	repMaxes,
 	currentOrm,
 }: {
 	exerciseId: ExerciseId | undefined;
+	history: Parameters<typeof sessionEstimates>[0] | undefined;
+	exercise: Parameters<typeof sessionEstimates>[1];
 	repMaxes: readonly { reps: number; valueKg: number }[];
 	currentOrm: { value: number } | null;
 }) {
@@ -436,6 +443,17 @@ function ProgressTab({
 				label: shortDate(point.date, locale),
 			})),
 		[ormHistory, locale],
+	);
+
+	// The best estimate of each session, as the overview's top lifts draw it,
+	// so better multi-rep sets show without a new record (APP-2068).
+	const sessionPoints = useMemo(
+		() =>
+			sessionEstimates(history ?? [], exercise).map((point) => ({
+				value: point.valueKg,
+				label: shortDate(point.date, locale),
+			})),
+		[history, exercise, locale],
 	);
 
 	const actualCurve = useMemo(
@@ -475,6 +493,14 @@ function ProgressTab({
 						: undefined
 				}
 			/>
+
+			{sessionPoints.length > 0 ? (
+				<TrendChart
+					title={t.exercises.detail.sessionTrend}
+					note={t.exercises.detail.sessionTrendNote}
+					points={sessionPoints}
+				/>
+			) : null}
 
 			{hasCurve ? (
 				<TrendChart

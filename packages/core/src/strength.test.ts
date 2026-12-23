@@ -12,6 +12,7 @@ import {
 	resolveStrengthReferences,
 	SET_NOTE_LENGTH,
 	type StrengthReferenceRecord,
+	sessionEstimates,
 	sessionOneRepMax,
 	validateManualOneRepMax,
 	validatePlannedExercise,
@@ -356,5 +357,47 @@ describe("validateSetNote", () => {
 			ok: false,
 			errors: [{ field: "notes", code: "tooLong" }],
 		});
+	});
+});
+
+describe("sessionEstimates", () => {
+	const at = (
+		sessionId: string,
+		sessionDate: number,
+		weight: number,
+		reps: number,
+		extra: Partial<PerformedSet> = {},
+	) => ({ ...set(weight, reps, extra), sessionId, sessionDate });
+
+	it("keeps the best Epley estimate per session in kilos, oldest first", () => {
+		expect(
+			sessionEstimates(
+				[
+					at("b", 2, 100, 5),
+					at("a", 1, 100, 3),
+					at("b", 2, 105, 3),
+					at("a", 1, 200, 1, { setType: "warmup" }),
+					at("a", 1, 120, 1, { performanceVerified: false }),
+					at("c", 3, 225, 1, { unit: "lbs" }),
+				],
+				barbell,
+			),
+		).toEqual([
+			{ date: 1, valueKg: 110 },
+			{ date: 2, valueKg: 116.7 },
+			{ date: 3, valueKg: 102.1 },
+		]);
+	});
+
+	it("is empty for a hold or a bodyweight exercise", () => {
+		expect(
+			sessionEstimates([at("a", 1, 20, 30)], {
+				equipment: "dumbbell",
+				measure: "seconds",
+			}),
+		).toEqual([]);
+		expect(
+			sessionEstimates([at("a", 1, 20, 10)], { equipment: "bodyweight" }),
+		).toEqual([]);
 	});
 });

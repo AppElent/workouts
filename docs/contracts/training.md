@@ -343,7 +343,9 @@ read from the one query `progress.overview`:
   confirmed working sets in the last 12 weeks: per session the best Epley
   estimate over reference-eligible sets. Ties go to the more recent session.
 - The three newest set-derived One-rep Max records, one per exercise.
-- Counted weigh-ins of the last six weeks and the latest weigh-in ever.
+- Counted weigh-ins of the last six weeks and the latest weigh-in ever. The
+  change names the span the weigh-ins really cover ("in 3 days", "in 2
+  weeks"); the title says "6 weeks" only when they span it (APP-2068).
 - On the phone, tiles to Body, Running and Cycling; the web shows Body only.
 
 An account with no strength set, no weigh-in and no Run or Ride sees one empty
@@ -351,7 +353,13 @@ state with a start button. Otherwise a missing strength history shows one
 "no strength training yet" card and the rest stays. "All exercises" opens a
 searchable list: without a query the exercises with a current 1RM, with one
 every match. A row opens the exercise detail on the phone and the exercise's
-charts on the web (`/progress?exercise=`).
+charts on the web (`/progress?exercise=`). The web keeps the search in the URL
+as it is typed (replacing the history entry), so Back restores it.
+
+An exercise's 1RM chart shows, next to its records in kilos, the same
+per-session best Epley estimate as the overview's sparklines
+(`sessionEstimates` in `@foundry/core`), so a session that improved
+multi-rep sets shows without a new record (APP-2068).
 
 ## States
 

@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import { fmt, toKg } from "@foundry/core";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { ChevronRight, Search } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -13,7 +13,8 @@ import { formatShortDate } from "#/lib/i18n/format";
  * The searchable exercise list that replaced the picker (APP-1222): without a
  * query the exercises with a current 1RM, newest first; with one, every match.
  * A row opens the exercise's progress charts, which lead back here with the
- * same search (APP-2050).
+ * same search (APP-2050). The search is kept in the URL as it is typed,
+ * replacing the entry, so the browser's Back restores it too (APP-2068).
  */
 export function ProgressExerciseList({
 	initialQuery = "",
@@ -25,6 +26,15 @@ export function ProgressExerciseList({
 	const exercises = useExercises();
 	const current = useQuery(api.oneRepMaxes.listCurrentForUser, {});
 	const [search, setSearch] = useState(initialQuery);
+	const navigate = useNavigate();
+	const changeSearch = (value: string) => {
+		setSearch(value);
+		void navigate({
+			to: "/progress",
+			search: { view: "exercises", q: value.trim() || undefined },
+			replace: true,
+		});
+	};
 	const query = search.trim().toLocaleLowerCase(locale);
 
 	const rows = useMemo(() => {
@@ -68,7 +78,7 @@ export function ProgressExerciseList({
 					placeholder={copy.search}
 					aria-label={copy.search}
 					value={search}
-					onChange={(e) => setSearch(e.target.value)}
+					onChange={(e) => changeSearch(e.target.value)}
 					className="flex-1 bg-transparent text-sm text-text placeholder:text-text-muted focus:outline-none"
 				/>
 			</div>
