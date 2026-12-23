@@ -4,9 +4,9 @@ import {
 	type StrengthReferenceSource,
 } from "@foundry/core";
 import type { ExerciseId } from "@foundry/core/exercises";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import {
 	Bar,
 	BarChart,
@@ -19,79 +19,72 @@ import {
 	YAxis,
 } from "recharts";
 import { BodyMetricsPanel } from "#/components/progress/BodyMetricsPanel";
+import { ProgressExerciseList } from "#/components/progress/ProgressExerciseList";
+import { ProgressOverview } from "#/components/progress/ProgressOverview";
 import { useExercises } from "#/lib/exercises";
-import { fmt, useI18n, useMessages } from "#/lib/i18n";
+import { fmt, useI18n } from "#/lib/i18n";
 import { formatShortDate, formatWeekLabel } from "#/lib/i18n/format";
-import { cn } from "#/lib/utils";
+
+type ProgressSearch = {
+	view?: "exercises" | "body";
+	exercise?: ExerciseId;
+};
 
 export const Route = createFileRoute("/_app/_authed/progress/")({
+	validateSearch: (search: Record<string, unknown>): ProgressSearch => ({
+		view:
+			search.view === "exercises" || search.view === "body"
+				? search.view
+				: undefined,
+		exercise:
+			typeof search.exercise === "string" && search.exercise
+				? (search.exercise as ExerciseId)
+				: undefined,
+	}),
 	component: ProgressPage,
 });
 
-type ProgressTab = "exercises" | "body";
-
+/**
+ * Progress opens on the overview (APP-1222). `?view=exercises` is the
+ * searchable list, `?exercise=` one exercise's charts, `?view=body` the
+ * body metrics.
+ */
 function ProgressPage() {
+	const { view, exercise } = Route.useSearch();
+	const { messages } = useI18n();
+	const t = messages.progress;
 	const exercises = useExercises();
-	const [selectedId, setSelectedId] = useState<ExerciseId | "">("");
-	const [tab, setTab] = useState<ProgressTab>("exercises");
-	const { progress: t } = useMessages();
-
-	const tabs: { id: ProgressTab; label: string }[] = [
-		{ id: "exercises", label: t.tabs.exercises },
-		{ id: "body", label: t.tabs.body },
-	];
+	const subtitle = exercise
+		? exercises.find((e) => e._id === exercise)?.name
+		: view === "body"
+			? t.overview.body
+			: view === "exercises"
+				? t.exerciseList.title
+				: undefined;
 
 	return (
 		<div className="p-4 md:p-6 max-w-4xl mx-auto">
-			<h1 className="text-2xl font-bold text-text mb-4">{t.title}</h1>
-
-			<div className="flex border-b border-border mb-6">
-				{tabs.map((tabItem) => (
-					<button
-						key={tabItem.id}
-						type="button"
-						onClick={() => setTab(tabItem.id)}
-						className={cn(
-							"flex-1 sm:flex-none sm:px-6 py-2.5 text-sm font-semibold transition-colors",
-							tab === tabItem.id
-								? "text-accent-ink border-b-2 border-accent-ink"
-								: "text-text-muted hover:text-text",
-						)}
-					>
-						{tabItem.label}
-					</button>
-				))}
-			</div>
-
-			{tab === "exercises" && (
-				<>
-					<div className="mb-6">
-						<select
-							aria-label={t.selectExerciseLabel}
-							value={selectedId}
-							onChange={(e) => setSelectedId(e.target.value as ExerciseId)}
-							className="h-10 rounded-lg border border-border bg-surface px-3 text-sm text-text min-w-[240px] w-full sm:w-auto focus:outline-none focus:ring-1 focus:ring-accent-ink"
-						>
-							<option value="">{t.selectExercise}</option>
-							{exercises.map((ex) => (
-								<option key={ex._id} value={ex._id}>
-									{ex.name}
-								</option>
-							))}
-						</select>
-					</div>
-
-					{selectedId ? (
-						<ExerciseCharts exerciseId={selectedId as ExerciseId} />
-					) : (
-						<div className="rounded-xl bg-surface border border-border p-10 text-center">
-							<p className="text-text-muted text-sm">{t.selectHint}</p>
-						</div>
-					)}
-				</>
+			{exercise || view ? (
+				<Link
+					to="/progress"
+					className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-accent-ink"
+				>
+					<ChevronLeft size={16} aria-hidden="true" />
+					{t.overview.back}
+				</Link>
+			) : null}
+			<h1 className="text-2xl font-bold text-text mb-4">
+				{subtitle ?? t.title}
+			</h1>
+			{exercise ? (
+				<ExerciseCharts exerciseId={exercise} />
+			) : view === "exercises" ? (
+				<ProgressExerciseList />
+			) : view === "body" ? (
+				<BodyMetricsPanel />
+			) : (
+				<ProgressOverview />
 			)}
-
-			{tab === "body" && <BodyMetricsPanel />}
 		</div>
 	);
 }

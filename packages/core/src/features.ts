@@ -252,7 +252,11 @@ export const FEATURES = defineFeatures([
 		platforms: ["web", "mobile"],
 		routes: {
 			web: ["_app/_authed/progress/index"],
-			mobile: ["(app)/(coach)/progress/index"],
+			mobile: [
+				"(app)/(coach)/progress/index",
+				"(app)/(coach)/progress/exercises",
+				"(app)/(coach)/progress/body",
+			],
 		},
 	},
 	{
@@ -368,6 +372,8 @@ export const FEATURES = defineFeatures([
 				"(app)/endurance-editor",
 				"(app)/endurance-goal",
 				"(app)/endurance/*",
+				"(app)/(coach)/progress/running",
+				"(app)/(coach)/progress/cycling",
 			],
 		},
 	},

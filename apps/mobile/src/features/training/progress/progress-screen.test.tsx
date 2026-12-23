@@ -1,0 +1,96 @@
+import { fireEvent, screen } from "@testing-library/react-native";
+import { useQuery } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { renderScreen } from "../../../test-support/render-screen";
+import { ProgressScreen } from "./progress-screen";
+
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+
+const BENCH = "shipped:exercise:barbell-bench-press";
+const SQUAT = "shipped:exercise:barbell-back-squat";
+
+const empty = {
+	hasStrength: false,
+	hasEndurance: false,
+	muscleGroups: [],
+	topLifts: [],
+	records: [],
+	bodyWeight: { latest: null, points: [] },
+};
+
+function mockOverview(overview: unknown) {
+	const args: unknown[] = [];
+	jest.mocked(useQuery).mockImplementation(((reference: never, a: never) => {
+		if (getFunctionName(reference) !== "progress:overview") return undefined;
+		args.push(a);
+		return overview;
+	}) as never);
+	return args;
+}
+
+beforeEach(() => mockPush.mockClear());
+
+it("shows one empty state with Start for an account with nothing logged (APP-1222)", async () => {
+	const args = mockOverview(empty);
+	await renderScreen(<ProgressScreen />);
+	expect(args[0]).toEqual({
+		today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+		utcOffsetMinutes: expect.any(Number),
+	});
+	expect(screen.getByTestId("progress-empty")).toBeTruthy();
+	expect(screen.queryByText("Recent records")).toBeNull();
+	fireEvent.press(screen.getByText("Start activity"));
+	expect(mockPush).toHaveBeenCalledWith("/start-activity");
+});
+
+it("shows muscle groups, lifts, records, weight and links (APP-1222)", async () => {
+	mockOverview({
+		hasStrength: true,
+		hasEndurance: false,
+		muscleGroups: [{ group: "chest", sets: 12, average: 10.5 }],
+		topLifts: [
+			{
+				exerciseId: BENCH,
+				sets: 9,
+				points: [
+					{ date: Date.parse("2026-11-04T12:00:00Z"), valueKg: 100 },
+					{ date: Date.parse("2026-11-18T12:00:00Z"), valueKg: 102.5 },
+				],
+			},
+		],
+		records: [
+			{
+				exerciseId: SQUAT,
+				kind: "measured",
+				date: Date.parse("2026-11-18T12:00:00Z"),
+				valueKg: 140,
+				weight: 140,
+				reps: 1,
+				unit: "kg",
+			},
+		],
+		bodyWeight: {
+			latest: {
+				date: Date.parse("2026-11-18T12:00:00Z"),
+				weight: 81.1,
+				unit: "kg",
+			},
+			points: [
+				{ date: Date.parse("2026-11-01T12:00:00Z"), weight: 82.4, unit: "kg" },
+				{ date: Date.parse("2026-11-18T12:00:00Z"), weight: 81.1, unit: "kg" },
+			],
+		},
+	});
+	await renderScreen(<ProgressScreen />);
+	expect(screen.queryByTestId("progress-empty")).toBeNull();
+	expect(screen.getByText("Barbell Bench Press")).toBeTruthy();
+	expect(screen.getByText("Barbell Back Squat")).toBeTruthy();
+	expect(screen.getByText("Recent records")).toBeTruthy();
+	expect(screen.getByText("Running")).toBeTruthy();
+	fireEvent.press(screen.getByText("Barbell Bench Press"));
+	expect(mockPush).toHaveBeenCalledWith({
+		pathname: "/exercise/[id]",
+		params: { id: BENCH },
+	});
+});

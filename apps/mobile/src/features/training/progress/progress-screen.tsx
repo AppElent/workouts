@@ -1,183 +1,664 @@
-import { deviceUtcOffsetMinutes } from "@foundry/core";
-import type { ExerciseId } from "@foundry/core/exercises";
-import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { deviceUtcOffsetMinutes, fmt, isoDateAt, toKg } from "@foundry/core";
+import type { FunctionReturnType } from "convex/server";
+import { type Href, useRouter } from "expo-router";
+import type { ReactNode } from "react";
+import { useMemo } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { useExercises } from "../../../data/exercises";
-import { dateLocale, useI18n } from "../../../i18n";
-import { type Tokens, type, useThemedStyles, useTokens } from "../../../theme";
-import { BucketChart, TrendChart } from "../../../ui/chart";
-import { Chip, Eyebrow } from "../../../ui/coach";
-import { Segmented } from "../../../ui/segmented";
+import { dateLocale, localizeDecimal, useI18n } from "../../../i18n";
+import {
+	radius,
+	spacing,
+	type Tokens,
+	useThemedStyles,
+	useTokens,
+} from "../../../theme";
+import { SportIcon } from "../../../ui/coach";
+import { EmptyState } from "../../../ui/empty-state";
+import { SkeletonGroup, SkeletonList } from "../../../ui/skeleton";
 import { AppText } from "../../../ui/text";
-import { EnduranceProgress } from "../endurance/endurance-progress";
-import { BodyMetricsPanel } from "./body-metrics-panel";
+import { useLargeText } from "../../../ui/use-large-text";
+import { Sparkline } from "./sparkline";
 
-const TABS = ["Exercises", "Running", "Cycling", "Body"] as const;
-type Tab = (typeof TABS)[number];
+type Overview = FunctionReturnType<typeof api.progress.overview>;
 
-export function ProgressScreen() {
-	const styles = useThemedStyles(createStyles);
-	const [tab, setTab] = useState<Tab>("Exercises");
-	const exercises = useExercises();
-	const { t } = useI18n();
-	const copy = t.activity;
-
-	return (
-		<ScrollView
-			contentInsetAdjustmentBehavior="automatic"
-			automaticallyAdjustKeyboardInsets
-			keyboardDismissMode="interactive"
-			style={styles.root}
-			contentContainerStyle={styles.content}
-			showsVerticalScrollIndicator={false}
-		>
-			<Segmented
-				value={tab}
-				onChange={setTab}
-				options={TABS.map((value) => ({
-					value,
-					label:
-						value === "Exercises"
-							? copy.exercises
-							: value === "Body"
-								? copy.body
-								: value === "Running"
-									? copy.running
-									: copy.cycling,
-				}))}
-			/>
-
-			{tab === "Exercises" ? (
-				<ExerciseProgress exercises={exercises} />
-			) : tab === "Running" || tab === "Cycling" ? (
-				<EnduranceProgress
-					key={tab}
-					sport={tab === "Running" ? "running" : "cycling"}
-				/>
-			) : (
-				<BodyMetricsPanel />
-			)}
-		</ScrollView>
-	);
+/** One decimal at most, in the reader's locale: 122.5 → "122,5". */
+function useNumber() {
+	const { locale } = useI18n();
+	return (value: number) =>
+		localizeDecimal(String(Math.round(value * 10) / 10), locale);
 }
 
-function ExerciseProgress({
-	exercises,
-}: {
-	exercises: ReturnType<typeof useExercises>;
-}) {
-	const colors = useTokens();
+/**
+ * What Progress opens on (APP-1222, designs/app/progress-overview_final.md):
+ * working sets per muscle group, estimated-1RM trends of the most-trained
+ * lifts, recent records, the weight trend and links to Body, Running and
+ * Cycling. An account with nothing logged sees one empty state.
+ */
+export function ProgressScreen() {
 	const styles = useThemedStyles(createStyles);
-	const { t, locale } = useI18n();
-	const copy = t.progress;
-	const [selected, setSelected] = useState<ExerciseId | null>(null);
+	const router = useRouter();
+	const { t } = useI18n();
+	const copy = t.progress.overview;
+	const offset = deviceUtcOffsetMinutes();
+	const overview = useQuery(api.progress.overview, {
+		today: isoDateAt(Date.now(), offset),
+		utcOffsetMinutes: offset,
+	});
 
-	const ormHistory = useQuery(
-		api.oneRepMaxes.listForExercise,
-		selected ? { exerciseId: selected } : "skip",
-	);
-	const weekly = useQuery(
-		api.progress.weeklyVolume,
-		selected
-			? { exerciseId: selected, utcOffsetMinutes: deviceUtcOffsetMinutes() }
-			: "skip",
-	);
-
-	// Only exercises the user has actually trained are worth offering — the
-	// catalog runs to hundreds of rows, almost none of which have a trend.
-	const currentOrms = useQuery(api.oneRepMaxes.listCurrentForUser, {});
-	const trained = useMemo(() => {
-		if (!exercises || !currentOrms) return [];
-		const ids = new Set(currentOrms.map((o) => o.exerciseId));
-		return exercises.filter((e) => ids.has(e._id));
-	}, [exercises, currentOrms]);
-
-	const ormPoints = useMemo(
-		() =>
-			(ormHistory ?? []).map((o) => ({
-				value: o.value,
-				label: new Date(o.date).toLocaleDateString(dateLocale(locale), {
-					day: "numeric",
-					month: "short",
-				}),
-			})),
-		[ormHistory, locale],
-	);
-
-	const volumePoints = useMemo(
-		() =>
-			(weekly ?? []).map((w) => ({
-				value: w.volume,
-				// "2026-W12" → "W12"; the year is constant across a chart this wide.
-				label: w.week.split("-")[1] ?? w.week,
-			})),
-		[weekly],
-	);
-
-	if (currentOrms === undefined || exercises === undefined) {
-		return <AppText style={styles.muted}>{copy.loading}</AppText>;
-	}
-
-	if (trained.length === 0) {
-		return (
-			<View style={styles.empty}>
-				<AppText variant="heading" style={{ color: colors.textMuted }}>
-					{copy.emptyTitle}
-				</AppText>
-				<AppText variant="caption" style={styles.centered}>
-					{copy.emptyHint}
-				</AppText>
+	let content: ReactNode;
+	if (overview === undefined) {
+		content = (
+			<SkeletonGroup label={t.progress.loading}>
+				<SkeletonList rows={4} />
+			</SkeletonGroup>
+		);
+	} else if (
+		!overview.hasStrength &&
+		!overview.hasEndurance &&
+		overview.bodyWeight.latest === null
+	) {
+		content = (
+			<View style={styles.card} testID="progress-empty">
+				<EmptyState
+					icon={{ ios: "chart.bar", android: "bar_chart", web: "bar_chart" }}
+					title={copy.emptyTitle}
+					body={copy.emptyBody}
+					action={{
+						label: copy.start,
+						onPress: () => router.push("/start-activity"),
+						prominent: true,
+					}}
+				/>
 			</View>
+		);
+	} else {
+		content = (
+			<>
+				{overview.hasStrength ? (
+					<>
+						<MuscleGroupCard groups={overview.muscleGroups} />
+						{overview.topLifts.length > 0 ? (
+							<LiftsCard lifts={overview.topLifts} />
+						) : null}
+						{overview.records.length > 0 ? (
+							<RecordsCard records={overview.records} />
+						) : null}
+					</>
+				) : (
+					<View style={styles.card}>
+						<EmptyState
+							icon={{
+								ios: "dumbbell",
+								android: "fitness_center",
+								web: "fitness_center",
+							}}
+							title={copy.noStrengthTitle}
+							body={copy.noStrengthBody}
+						/>
+					</View>
+				)}
+				<WeightCard weight={overview.bodyWeight} />
+				<LinkTiles />
+			</>
 		);
 	}
 
 	return (
-		<>
-			<Eyebrow>{copy.exercise}</Eyebrow>
-			<ScrollView horizontal showsHorizontalScrollIndicator={false}>
-				<View style={styles.chipRow}>
-					{trained.map((e) => (
-						<Chip
-							key={e._id}
-							label={e.name}
-							active={e._id === selected}
-							onPress={() => setSelected(e._id)}
-						/>
-					))}
-				</View>
-			</ScrollView>
+		<ScrollView
+			contentInsetAdjustmentBehavior="automatic"
+			style={styles.root}
+			contentContainerStyle={styles.content}
+			showsVerticalScrollIndicator={false}
+		>
+			{content}
+		</ScrollView>
+	);
+}
 
-			{selected === null ? (
-				<AppText style={styles.muted}>{copy.pick}</AppText>
+/** A card the whole of which opens `href`, with its subject as an overline. */
+function TapCard({
+	title,
+	href,
+	label,
+	children,
+	footer,
+}: {
+	title: string;
+	href?: Href;
+	label?: string;
+	children: ReactNode;
+	footer?: ReactNode;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const router = useRouter();
+	const head = (
+		<View style={styles.head}>
+			<AppText variant="overline" style={styles.overline}>
+				{title}
+			</AppText>
+			{href ? <Chevron /> : null}
+		</View>
+	);
+	return (
+		<View style={styles.card}>
+			{href ? (
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={label ?? title}
+					onPress={() => router.push(href)}
+					style={({ pressed }) => [styles.tapArea, pressed && styles.pressed]}
+				>
+					{head}
+					{children}
+				</Pressable>
 			) : (
 				<>
-					<TrendChart title={copy.oneRepMax} points={ormPoints} />
-					<BucketChart
-						title={copy.weeklyVolume}
-						note={copy.weeklyVolumeNote}
-						points={volumePoints}
-					/>
+					{head}
+					{children}
 				</>
 			)}
-		</>
+			{footer}
+		</View>
+	);
+}
+
+function Chevron() {
+	const styles = useThemedStyles(createStyles);
+	return (
+		<AppText
+			variant="secondary"
+			style={styles.chevron}
+			importantForAccessibility="no"
+			accessibilityElementsHidden
+		>
+			›
+		</AppText>
+	);
+}
+
+function MuscleGroupCard({ groups }: { groups: Overview["muscleGroups"] }) {
+	const styles = useThemedStyles(createStyles);
+	const { t } = useI18n();
+	const copy = t.progress.overview;
+	const number = useNumber();
+	const large = useLargeText();
+	const scale = Math.max(1, ...groups.flatMap((g) => [g.sets, g.average]));
+	return (
+		<TapCard
+			title={copy.muscleTitle}
+			href="/progress/exercises"
+			label={`${copy.muscleTitle}. ${t.progress.exerciseList.title}`}
+		>
+			{groups.every((group) => group.sets === 0) ? (
+				<AppText variant="secondary" style={styles.muted}>
+					{copy.noSetsThisWeek}
+				</AppText>
+			) : null}
+			{groups.map((group) => {
+				const name = copy.groups[group.group];
+				const bar = (
+					<View style={styles.track}>
+						<View
+							style={[styles.fill, { width: `${(group.sets / scale) * 100}%` }]}
+						/>
+						<View
+							style={[
+								styles.average,
+								{ left: `${(group.average / scale) * 100}%` },
+							]}
+						/>
+					</View>
+				);
+				return (
+					<View
+						key={group.group}
+						accessible
+						accessibilityLabel={fmt(copy.muscleRow, {
+							group: name,
+							sets: group.sets,
+							average: number(group.average),
+						})}
+						style={large ? styles.muscleStack : styles.muscleRow}
+					>
+						<View style={large ? styles.muscleHead : styles.muscleName}>
+							<AppText variant="label" style={styles.text}>
+								{name}
+							</AppText>
+							{large ? (
+								<MuscleValue sets={group.sets} average={group.average} />
+							) : null}
+						</View>
+						{large ? bar : <View style={styles.flex}>{bar}</View>}
+						{large ? null : (
+							<MuscleValue sets={group.sets} average={group.average} />
+						)}
+					</View>
+				);
+			})}
+			<AppText variant="footnote">{copy.averageNote}</AppText>
+		</TapCard>
+	);
+}
+
+function MuscleValue({ sets, average }: { sets: number; average: number }) {
+	const styles = useThemedStyles(createStyles);
+	const { t } = useI18n();
+	const number = useNumber();
+	return (
+		<View style={styles.value}>
+			<AppText variant="label" style={styles.strong}>
+				{String(sets)}
+			</AppText>
+			<AppText variant="caption">
+				{fmt(t.progress.overview.average, { n: number(average) })}
+			</AppText>
+		</View>
+	);
+}
+
+function LiftsCard({ lifts }: { lifts: Overview["topLifts"] }) {
+	const styles = useThemedStyles(createStyles);
+	const router = useRouter();
+	const { t } = useI18n();
+	const copy = t.progress.overview;
+	const number = useNumber();
+	const large = useLargeText();
+	const names = useExerciseNames();
+	return (
+		<TapCard
+			title={copy.liftsTitle}
+			footer={
+				<Pressable
+					accessibilityRole="button"
+					onPress={() => router.push("/progress/exercises")}
+					style={styles.footer}
+				>
+					<AppText variant="control" style={styles.action}>
+						{copy.allExercises}
+					</AppText>
+				</Pressable>
+			}
+		>
+			{lifts.map((lift, index) => {
+				const values = lift.points.map((point) => point.valueKg);
+				const latest = values[values.length - 1] ?? 0;
+				const change = Math.round((latest - (values[0] ?? latest)) * 10) / 10;
+				const delta =
+					values.length < 2
+						? null
+						: change > 0
+							? fmt(copy.up, { n: number(change) })
+							: change < 0
+								? fmt(copy.down, { n: number(-change) })
+								: copy.same;
+				const spoken =
+					change > 0
+						? fmt(copy.changeUp, { n: number(change) })
+						: change < 0
+							? fmt(copy.changeDown, { n: number(-change) })
+							: copy.changeSame;
+				const name = names.get(lift.exerciseId) ?? "";
+				return (
+					<Pressable
+						key={lift.exerciseId}
+						accessibilityRole="button"
+						accessibilityLabel={fmt(copy.liftRow, {
+							name,
+							value: number(latest),
+							change: spoken,
+						})}
+						onPress={() =>
+							router.push({
+								pathname: "/exercise/[id]",
+								params: { id: lift.exerciseId },
+							})
+						}
+						style={({ pressed }) => [
+							large ? styles.liftStack : styles.liftRow,
+							index > 0 && styles.separated,
+							pressed && styles.pressed,
+						]}
+					>
+						<AppText variant="label" style={[styles.text, styles.flex]}>
+							{name}
+						</AppText>
+						{large ? null : (
+							<Sparkline values={values} width={72} height={24} />
+						)}
+						<View style={styles.value}>
+							<AppText variant="label" style={styles.strong}>
+								{`${number(latest)} kg`}
+							</AppText>
+							{delta ? <AppText variant="caption">{delta}</AppText> : null}
+						</View>
+						{large ? <Sparkline values={values} height={28} /> : null}
+					</Pressable>
+				);
+			})}
+		</TapCard>
+	);
+}
+
+function RecordsCard({ records }: { records: Overview["records"] }) {
+	const styles = useThemedStyles(createStyles);
+	const router = useRouter();
+	const { t, locale } = useI18n();
+	const copy = t.progress.overview;
+	const number = useNumber();
+	const names = useExerciseNames();
+	return (
+		<TapCard title={copy.recordsTitle}>
+			{records.map((record, index) => {
+				const name = names.get(record.exerciseId) ?? "";
+				const set = `${number(record.weight)} ${record.unit} × ${record.reps}`;
+				const date = new Date(record.date).toLocaleDateString(
+					dateLocale(locale),
+					{ day: "numeric", month: "short" },
+				);
+				// The newest record is the one value this card highlights.
+				const highlighted = index === 0;
+				return (
+					<Pressable
+						key={record.exerciseId}
+						accessibilityRole="button"
+						accessibilityLabel={`${fmt(copy.recordRow, { name, set, date })}${highlighted ? `, ${copy.record}` : ""}`}
+						onPress={() =>
+							router.push({
+								pathname: "/exercise/[id]",
+								params: { id: record.exerciseId },
+							})
+						}
+						style={({ pressed }) => [
+							styles.recordRow,
+							index > 0 && styles.separated,
+							pressed && styles.pressed,
+						]}
+					>
+						<View style={styles.flex}>
+							<AppText variant="label" style={styles.text}>
+								{name}
+							</AppText>
+							<AppText variant="footnote">{date}</AppText>
+						</View>
+						<View style={styles.value}>
+							<AppText
+								variant="label"
+								style={[styles.strong, highlighted && styles.accent]}
+							>
+								{set}
+							</AppText>
+							{highlighted ? (
+								<AppText variant="caption">{copy.record}</AppText>
+							) : null}
+						</View>
+					</Pressable>
+				);
+			})}
+		</TapCard>
+	);
+}
+
+function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
+	const styles = useThemedStyles(createStyles);
+	const router = useRouter();
+	const { t, locale } = useI18n();
+	const copy = t.progress.overview;
+	const number = useNumber();
+	const { points, latest } = weight;
+	if (latest === null)
+		return (
+			<TapCard title={copy.weightLatestTitle}>
+				<EmptyState
+					icon={{
+						ios: "scalemass",
+						android: "monitor_weight",
+						web: "monitor_weight",
+					}}
+					title={copy.noWeight}
+					body={copy.noWeightBody}
+					action={{
+						label: copy.weighIn,
+						onPress: () => router.push("/progress/body"),
+					}}
+				/>
+			</TapCard>
+		);
+	const kilos = points.map((point) => toKg(point.weight, point.unit));
+	const first = kilos[0];
+	const last = kilos[kilos.length - 1];
+	const change =
+		first === undefined || last === undefined || kilos.length < 2
+			? null
+			: Math.round((last - first) * 10) / 10;
+	const delta =
+		change === null
+			? fmt(copy.weightSince, {
+					date: new Date(latest.date).toLocaleDateString(dateLocale(locale), {
+						day: "numeric",
+						month: "short",
+					}),
+				})
+			: change < 0
+				? fmt(copy.weightDown, { n: number(-change) })
+				: change > 0
+					? fmt(copy.weightUp, { n: number(change) })
+					: copy.weightSame;
+	const summary =
+		first !== undefined && last !== undefined && kilos.length >= 2
+			? fmt(copy.weightSummary, { from: number(first), to: number(last) })
+			: undefined;
+	return (
+		<TapCard
+			title={kilos.length >= 2 ? copy.weightTitle : copy.weightLatestTitle}
+			href="/progress/body"
+			label={[copy.weightTitle, summary ?? delta].join(". ")}
+		>
+			<View style={styles.weightValue}>
+				<AppText variant="stat">{number(latest.weight)}</AppText>
+				<AppText variant="label">{latest.unit}</AppText>
+			</View>
+			<AppText variant="footnote">{delta}</AppText>
+			{kilos.length >= 2 ? <Sparkline values={kilos} height={48} /> : null}
+		</TapCard>
+	);
+}
+
+function LinkTiles() {
+	const styles = useThemedStyles(createStyles);
+	const router = useRouter();
+	const colors = useTokens();
+	const { t } = useI18n();
+	const copy = t.progress.overview;
+	const large = useLargeText();
+	const tiles = [
+		{ href: "/progress/body", label: copy.body, sport: null },
+		{ href: "/progress/running", label: copy.running, sport: "running" },
+		{ href: "/progress/cycling", label: copy.cycling, sport: "cycling" },
+	] as const;
+	return (
+		<View style={large ? styles.linkList : styles.links}>
+			{tiles.map((tile, index) => (
+				<Pressable
+					key={tile.href}
+					accessibilityRole="button"
+					accessibilityLabel={tile.label}
+					onPress={() => router.push(tile.href)}
+					style={({ pressed }) => [
+						large ? styles.linkRow : styles.linkTile,
+						large && index > 0 && styles.separated,
+						pressed && styles.pressed,
+					]}
+				>
+					{tile.sport ? (
+						<SportIcon sport={tile.sport} size={32} />
+					) : (
+						<View
+							style={[styles.bodyIcon, { backgroundColor: colors.surface2 }]}
+						>
+							<AppText variant="label" style={styles.muted}>
+								kg
+							</AppText>
+						</View>
+					)}
+					<View style={styles.linkLabel}>
+						<AppText
+							variant="label"
+							style={[styles.text, styles.flex]}
+							numberOfLines={large ? undefined : 1}
+							adjustsFontSizeToFit={!large}
+						>
+							{tile.label}
+						</AppText>
+						<Chevron />
+					</View>
+				</Pressable>
+			))}
+		</View>
+	);
+}
+
+/** Exercise names by ID, shipped and personal. */
+function useExerciseNames() {
+	const exercises = useExercises();
+	return useMemo(
+		() => new Map((exercises ?? []).map((e) => [e._id as string, e.name])),
+		[exercises],
 	);
 }
 
 const createStyles = (colors: Tokens) =>
 	StyleSheet.create({
 		root: { flex: 1, backgroundColor: colors.bg },
-		content: { padding: 20, paddingTop: 12, gap: 14, paddingBottom: 24 },
-		chipRow: { flexDirection: "row", gap: 7 },
-		muted: { fontSize: type.footnote.fontSize, color: colors.textMuted },
-		centered: { textAlign: "center" },
-		empty: {
-			alignItems: "center",
-			gap: 4,
-			paddingVertical: 24,
-			paddingHorizontal: 16,
+		content: {
+			padding: 20,
+			paddingTop: 12,
+			gap: 12,
+			paddingBottom: spacing.lg,
+		},
+		card: {
 			backgroundColor: colors.surface,
-			borderRadius: 14,
+			borderRadius: radius.cardLg,
+			borderCurve: "continuous",
+			paddingHorizontal: spacing.md,
+			paddingVertical: 14,
+			gap: 10,
+		},
+		tapArea: { gap: 10 },
+		pressed: { opacity: 0.6 },
+		head: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+		overline: { flex: 1, color: colors.textMuted },
+		chevron: { color: colors.textFaint },
+		flex: { flex: 1, minWidth: 0 },
+		text: { color: colors.text },
+		strong: { color: colors.text, fontWeight: "700" },
+		accent: { color: colors.accentInk },
+		muted: { color: colors.textMuted },
+		action: { color: colors.accentInk },
+		value: { alignItems: "flex-end" },
+		muscleRow: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 10,
+			minHeight: 36,
+		},
+		muscleStack: { gap: 6, paddingVertical: 4 },
+		muscleName: { width: 92 },
+		muscleHead: {
+			flexDirection: "row",
+			justifyContent: "space-between",
+			alignItems: "center",
+			gap: spacing.sm,
+		},
+		track: {
+			height: 10,
+			borderRadius: 5,
+			backgroundColor: colors.surface2,
+		},
+		fill: {
+			position: "absolute",
+			left: 0,
+			top: 0,
+			bottom: 0,
+			borderRadius: 5,
+			backgroundColor: colors.textMuted,
+			opacity: 0.55,
+		},
+		average: {
+			position: "absolute",
+			top: -4,
+			bottom: -4,
+			width: 0,
+			marginLeft: -1,
+			borderLeftWidth: 2,
+			borderStyle: "dotted",
+			borderColor: colors.text,
+		},
+		liftRow: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 10,
+			minHeight: 48,
+			paddingVertical: 6,
+		},
+		liftStack: { gap: 4, paddingVertical: 8 },
+		separated: {
+			borderTopWidth: StyleSheet.hairlineWidth,
+			borderTopColor: colors.separator,
+		},
+		recordRow: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 10,
+			minHeight: 48,
+			paddingVertical: 6,
+		},
+		footer: {
+			minHeight: 44,
+			justifyContent: "center",
+			borderTopWidth: StyleSheet.hairlineWidth,
+			borderTopColor: colors.separator,
+		},
+		weightValue: { flexDirection: "row", alignItems: "baseline", gap: 4 },
+		links: { flexDirection: "row", gap: spacing.sm },
+		linkTile: {
+			flex: 1,
+			minHeight: 44,
+			gap: spacing.sm,
+			padding: 12,
+			paddingHorizontal: 10,
+			backgroundColor: colors.surface,
+			borderRadius: radius.card,
+			borderCurve: "continuous",
+		},
+		linkList: {
+			backgroundColor: colors.surface,
+			borderRadius: radius.card,
+			borderCurve: "continuous",
+			overflow: "hidden",
+		},
+		linkRow: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 12,
+			minHeight: 52,
+			paddingHorizontal: 12,
+			paddingVertical: 10,
+		},
+		linkLabel: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 2,
+			flexShrink: 1,
+			flexGrow: 1,
+		},
+		bodyIcon: {
+			width: 32,
+			height: 32,
+			borderRadius: 10,
+			alignItems: "center",
+			justifyContent: "center",
 		},
 	});
