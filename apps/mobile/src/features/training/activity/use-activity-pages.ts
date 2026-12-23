@@ -13,7 +13,7 @@ type Options = {
 	from?: number;
 	to?: number;
 	limit?: number;
-	/** False skips strength Sets, volume and records, for totals only. */
+	/** Strength Sets, volume and records, for typed rows (pages of 30 at most). */
 	work?: boolean;
 };
 

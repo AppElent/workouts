@@ -31,7 +31,7 @@ beforeEach(() => {
 it("filters the history without a Start button of its own", async () => {
 	await render(<ActivityHistoryScreen />);
 	await fireEvent.press(screen.getByRole("radio", { name: "Cycling" }));
-	expect(mockPages).toHaveBeenLastCalledWith({ sport: "cycling" });
+	expect(mockPages).toHaveBeenLastCalledWith({ sport: "cycling", work: true });
 	expect(screen.queryByRole("button", { name: "Log ride" })).toBeNull();
 	expect(screen.queryByRole("button", { name: "Start activity" })).toBeNull();
 });

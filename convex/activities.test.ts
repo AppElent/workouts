@@ -40,6 +40,7 @@ it("lists a Strength Session with its Sets, volume and new records (APP-1225)", 
 	const second = await session(70);
 	const { items } = await athlete.query(api.activities.list, {
 		sport: "strength",
+		work: true,
 	});
 	expect(
 		items.map(({ id, setCount, volumeKg, recordCount }) => ({
@@ -54,11 +55,13 @@ it("lists a Strength Session with its Sets, volume and new records (APP-1225)", 
 	]);
 	const totals = await athlete.query(api.activities.list, {
 		sport: "strength",
-		work: false,
 	});
 	expect(totals.items.map((item) => item.id)).toEqual([second, first]);
 	for (const item of totals.items) {
 		expect(item.setCount).toBeUndefined();
 		expect(item.recordCount).toBeUndefined();
 	}
+	await expect(
+		athlete.query(api.activities.list, { work: true, limit: 31 }),
+	).rejects.toThrow();
 });

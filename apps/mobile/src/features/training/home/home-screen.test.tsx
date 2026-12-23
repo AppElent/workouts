@@ -54,7 +54,7 @@ function pages(
 	mockPages.mockImplementation((options = {}, automatic = false) => {
 		let items: ActivitySummary[] = [];
 		if (options.limit !== undefined) items = recent;
-		else if (!automatic || options.work !== false)
+		else if (!automatic || options.work)
 			throw new Error(`week card asked ${JSON.stringify(options)}`);
 		else if (options.from === current.from && options.to === current.to)
 			items = thisWeek;

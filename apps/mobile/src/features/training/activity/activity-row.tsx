@@ -1,6 +1,6 @@
 import { type ActivitySummary, formatDuration, plural } from "@foundry/core";
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { dateLocale, useI18n } from "../../../i18n";
 import { radius, spacing, useTokens } from "../../../theme";
 import { SportIcon } from "../../../ui/coach";
@@ -21,9 +21,16 @@ import {
  * One finished activity (APP-1225, row spec in APP-1219): the sport's tile and
  * tint, title, date · duration, and the key metric for its type: volume and
  * Sets for strength, distance and pace or speed for a run or ride. Records show
- * as the trophy badge. VoiceOver reads the row as one sentence.
+ * as the trophy badge. VoiceOver reads the row as one sentence. `grouped` puts
+ * the row inside one shared card, with a separator after the first row.
  */
-export function ActivityRow({ item }: { item: ActivitySummary }) {
+export function ActivityRow({
+	item,
+	grouped,
+}: {
+	item: ActivitySummary;
+	grouped?: "first" | "after";
+}) {
 	const router = useRouter();
 	const colors = useTokens();
 	const large = useLargeText();
@@ -96,9 +103,17 @@ export function ActivityRow({ item }: { item: ActivitySummary }) {
 				alignItems: "center",
 				gap: 12,
 				padding: spacing.md,
-				backgroundColor: colors.surface,
-				borderRadius: radius.card,
-				borderCurve: "continuous",
+				...(grouped
+					? {
+							borderTopWidth:
+								grouped === "after" ? StyleSheet.hairlineWidth : 0,
+							borderTopColor: colors.separator,
+						}
+					: {
+							backgroundColor: colors.surface,
+							borderRadius: radius.card,
+							borderCurve: "continuous" as const,
+						}),
 				opacity: pressed ? 0.7 : 1,
 			})}
 		>

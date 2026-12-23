@@ -21,6 +21,9 @@ const summaryValidator = v.object({
 	recordCount: v.optional(v.number()),
 });
 
+/** The largest page `list` enriches with strength work. */
+const WORK_LIMIT = 30;
+
 type Entry = ActivitySummary & {
 	creationTime: number;
 	/** The Strength Session behind a strength entry, for its work. */
@@ -235,7 +238,11 @@ export const list = query({
 		to: v.optional(v.number()),
 		cursor: v.optional(v.union(v.string(), v.null())),
 		limit: v.optional(v.number()),
-		/** Sets, volume and records per strength row; false skips those reads. */
+		/**
+		 * Sets, volume and records per strength row, for typed rows. It reads
+		 * every Set on the page, so it is opt-in and caps `limit` at
+		 * {@link WORK_LIMIT}.
+		 */
 		work: v.optional(v.boolean()),
 	},
 	returns: v.object({
@@ -245,7 +252,7 @@ export const list = query({
 	}),
 	handler: async (
 		ctx,
-		{ sport, from, to, cursor, limit = 20, work = true },
+		{ sport, from, to, cursor, limit = 20, work = false },
 	) => {
 		const userId = await requireUserId(ctx);
 		if (
@@ -254,7 +261,11 @@ export const list = query({
 			(from !== undefined && to !== undefined && from >= to)
 		)
 			throw appError("invalid", "to");
-		if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+		if (
+			!Number.isSafeInteger(limit) ||
+			limit < 1 ||
+			limit > (work ? WORK_LIMIT : 100)
+		)
 			throw appError("invalid", "limit");
 		const state = decodeCursor(cursor, userId, sport, from, to);
 		const [strength, endurance] = await Promise.all([

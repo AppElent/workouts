@@ -20,7 +20,7 @@ export function ActivityHistoryScreen() {
 	const copy = t.activity;
 	const colors = useTokens();
 	const { items, loading, hasMore, loadMore } = useActivityPages(
-		sport === "all" ? {} : { sport },
+		sport === "all" ? { work: true } : { sport, work: true },
 	);
 	return (
 		<ScrollView

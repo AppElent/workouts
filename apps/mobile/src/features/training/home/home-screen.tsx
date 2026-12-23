@@ -3,12 +3,14 @@ import {
 	fmt,
 	formatDuration,
 	formatDurationGap,
+	type IsoDate,
 	plural,
 	shiftIsoDate,
 } from "@foundry/core";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { useActiveSession } from "../../../data/session-data";
+import { isoDateToLocalDate } from "../../../dates/calendar-day";
 import { useToday } from "../../../dates/use-today";
 import { dateLocale, useI18n } from "../../../i18n";
 import { radius, spacing, useTokens } from "../../../theme";
@@ -39,7 +41,8 @@ export function HomeScreen() {
 	const { locale, t } = useI18n();
 	const copy = t.activity;
 	const active = useActiveSession();
-	const recent = useActivityPages({ limit: 4 });
+	const today = useToday();
+	const recent = useActivityPages({ limit: 4, work: true });
 	const fresh = !recent.loading && recent.items.length === 0;
 	return (
 		<ScrollView
@@ -50,7 +53,7 @@ export function HomeScreen() {
 		>
 			<View style={{ gap: 4 }}>
 				<AppText variant="caption">
-					{new Date().toLocaleDateString(dateLocale(locale), {
+					{isoDateToLocalDate(today).toLocaleDateString(dateLocale(locale), {
 						weekday: "long",
 						day: "numeric",
 						month: "long",
@@ -69,7 +72,7 @@ export function HomeScreen() {
 			) : (
 				<StartCard />
 			)}
-			{fresh ? null : <WeekCard />}
+			{fresh ? null : <WeekCard today={today} />}
 			<View style={{ gap: 12 }}>
 				<Eyebrow>{copy.recent}</Eyebrow>
 				{recent.loading ? (
@@ -80,9 +83,22 @@ export function HomeScreen() {
 					<EmptyState title={copy.emptyTitle} body={copy.emptyBody} />
 				) : (
 					<>
-						{recent.items.map((item) => (
-							<ActivityRow key={`${item.sport}:${item.id}`} item={item} />
-						))}
+						<View
+							style={{
+								backgroundColor: colors.surface,
+								borderRadius: radius.cardLg,
+								borderCurve: "continuous",
+								overflow: "hidden",
+							}}
+						>
+							{recent.items.map((item, index) => (
+								<ActivityRow
+									key={`${item.sport}:${item.id}`}
+									item={item}
+									grouped={index > 0 ? "after" : "first"}
+								/>
+							))}
+						</View>
 						<SeeAll />
 					</>
 				)}
@@ -127,22 +143,15 @@ function StartCard() {
 }
 
 /** This week against last week: activities, time and distance, one delta. */
-function WeekCard() {
+function WeekCard({ today }: { today: IsoDate }) {
 	const router = useRouter();
 	const colors = useTokens();
 	const { locale, t } = useI18n();
 	const copy = t.activity;
-	const today = useToday();
 	const week = activityWeek(today);
 	const previous = activityWeek(shiftIsoDate(today, -7));
-	const current = useActivityPages(
-		{ from: week.from, to: week.to, work: false },
-		true,
-	);
-	const last = useActivityPages(
-		{ from: previous.from, to: previous.to, work: false },
-		true,
-	);
+	const current = useActivityPages({ from: week.from, to: week.to }, true);
+	const last = useActivityPages({ from: previous.from, to: previous.to }, true);
 	if (current.loading)
 		return (
 			<SkeletonGroup label={copy.loading}>
