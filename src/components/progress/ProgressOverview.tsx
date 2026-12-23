@@ -1,5 +1,12 @@
 import { api } from "@convex/_generated/api";
-import { deviceUtcOffsetMinutes, fmt, isoDateAt, toKg } from "@foundry/core";
+import {
+	deviceUtcOffsetMinutes,
+	fmt,
+	isoDateAt,
+	plural,
+	toKg,
+	weightTrendSpan,
+} from "@foundry/core";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -312,6 +319,14 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 	const change = trend
 		? Math.round((kilos[kilos.length - 1] - kilos[0]) * 10) / 10
 		: 0;
+	// The span the weigh-ins really cover, not the 6-week window (APP-2068).
+	const spanOf = weightTrendSpan(
+		weight.points[0]?.date ?? 0,
+		weight.points[weight.points.length - 1]?.date ?? 0,
+		deviceUtcOffsetMinutes,
+	);
+	const sameDay = spanOf.unit === "days" && spanOf.count === 0;
+	const span = plural(locale, spanOf.count, copy.weightSpan[spanOf.unit]);
 	return (
 		<Link
 			to="/progress"
@@ -319,7 +334,9 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 			className={cn(CARD, "block hover:bg-surface-2")}
 		>
 			<h2 id="progress-weight" className={OVERLINE}>
-				{trend ? copy.weightTitle : copy.weightLatestTitle}
+				{trend && spanOf.unit === "weeks" && spanOf.count >= 6
+					? copy.weightTitle
+					: copy.weightLatestTitle}
 			</h2>
 			<p className="mt-2 text-2xl font-bold tabular-nums text-text">
 				{number(latest)} kg
@@ -327,10 +344,18 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 			<p className="text-xs text-text-muted">
 				{trend
 					? change < 0
-						? fmt(copy.weightDown, { n: number(-change) })
+						? fmt(sameDay ? copy.weightDownSameDay : copy.weightDown, {
+								n: number(-change),
+								span,
+							})
 						: change > 0
-							? fmt(copy.weightUp, { n: number(change) })
-							: copy.weightSame
+							? fmt(sameDay ? copy.weightUpSameDay : copy.weightUp, {
+									n: number(change),
+									span,
+								})
+							: sameDay
+								? copy.weightSameSameDay
+								: fmt(copy.weightSame, { span })
 					: fmt(copy.weightSince, {
 							date: formatShortDate(locale, weight.latest.date),
 						})}

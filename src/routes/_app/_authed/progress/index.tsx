@@ -1,8 +1,5 @@
 import { api } from "@convex/_generated/api";
-import {
-	deviceUtcOffsetMinutes,
-	type StrengthReferenceSource,
-} from "@foundry/core";
+import { deviceUtcOffsetMinutes } from "@foundry/core";
 import type { ExerciseId } from "@foundry/core/exercises";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
@@ -19,6 +16,10 @@ import {
 	YAxis,
 } from "recharts";
 import { BodyMetricsPanel } from "#/components/progress/BodyMetricsPanel";
+import {
+	type ExerciseTrendPoint,
+	exerciseTrend,
+} from "#/components/progress/exerciseTrend";
 import { ProgressExerciseList } from "#/components/progress/ProgressExerciseList";
 import { ProgressOverview } from "#/components/progress/ProgressOverview";
 import { useExercises } from "#/lib/exercises";
@@ -101,8 +102,10 @@ function ProgressPage() {
 function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 	const { locale, messages } = useI18n();
 	const t = messages.progress;
+	const exercise = useExercises().find((e) => e._id === exerciseId);
 	const ormRecords =
 		useQuery(api.oneRepMaxes.listForExercise, { exerciseId }) ?? [];
+	const history = useQuery(api.exercises.getHistory, { exerciseId }) ?? [];
 	const volumeData = (
 		useQuery(api.progress.weeklyVolume, {
 			exerciseId,
@@ -110,13 +113,9 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 		}) ?? []
 	).map((w) => ({ ...w, weekLabel: formatWeekLabel(locale, w.week) }));
 
-	const ormChartData = [...ormRecords]
-		.sort((a, b) => a.date - b.date)
-		.map((r) => ({
-			date: formatShortDate(locale, r.date),
-			value: r.value,
-			source: r.source,
-		}));
+	const ormChartData = exerciseTrend(ormRecords, history, exercise);
+	const hasRecords = ormChartData.some((p) => p.record !== undefined);
+	const hasSessions = ormChartData.some((p) => p.session !== undefined);
 
 	const tooltipStyle = {
 		contentStyle: {
@@ -132,13 +131,19 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 		<div className="flex flex-col gap-6">
 			<div className="rounded-xl bg-surface border border-border p-5">
 				<h2 className="text-sm font-semibold text-text mb-1">{t.orm.title}</h2>
-				<p className="text-xs text-text-muted mb-4">{t.orm.note}</p>
+				<p className="text-xs text-text-muted mb-4">
+					{hasSessions ? t.orm.trendNote : t.orm.note}
+				</p>
 				{ormChartData.length > 0 ? (
 					<ResponsiveContainer width="100%" height={240}>
 						<LineChart data={ormChartData}>
 							<CartesianGrid strokeDasharray="3 3" stroke="var(--separator)" />
 							<XAxis
 								dataKey="date"
+								type="number"
+								scale="time"
+								domain={["dataMin", "dataMax"]}
+								tickFormatter={(date: number) => formatShortDate(locale, date)}
 								tick={{ fill: "var(--text-muted)", fontSize: 11 }}
 								axisLine={false}
 								tickLine={false}
@@ -146,35 +151,59 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 							<YAxis
 								tick={{ fill: "var(--text-muted)", fontSize: 11 }}
 								unit="kg"
+								domain={["auto", "auto"]}
 								axisLine={false}
 								tickLine={false}
 								width={48}
 							/>
 							<Tooltip
 								{...tooltipStyle}
+								labelFormatter={
+									((date: number) =>
+										formatShortDate(locale, date)) as unknown as never
+								}
 								formatter={
 									((
 										value: number | undefined,
-										_: string,
-										entry: { payload: { source: StrengthReferenceSource } },
-									) => [
-										fmt(t.orm.tooltip, {
-											value: value ?? "",
-											source: t.orm.source[entry.payload.source],
-										}),
-										t.orm.series,
-										// biome-ignore lint/suspicious/noExplicitAny: Recharts formatter type mismatch
-									]) as any
+										name: string,
+										entry: { payload: ExerciseTrendPoint },
+									) =>
+										name === "record" && entry.payload.source
+											? [
+													fmt(t.orm.tooltip, {
+														value: value ?? "",
+														source: t.orm.source[entry.payload.source],
+													}),
+													t.orm.series,
+												]
+											: [
+													fmt(t.volume.tooltip, { value: value ?? "" }),
+													t.orm.sessionSeries,
+												]) as unknown as never
 								}
 							/>
-							<Line
-								type="monotone"
-								dataKey="value"
-								stroke="var(--accent-ink)"
-								strokeWidth={2}
-								dot={{ fill: "var(--accent-ink)", r: 4, strokeWidth: 0 }}
-								activeDot={{ r: 6, fill: "var(--accent-ink)" }}
-							/>
+							{hasSessions ? (
+								<Line
+									type="linear"
+									dataKey="session"
+									connectNulls
+									stroke="var(--text-muted)"
+									strokeWidth={2}
+									dot={{ fill: "var(--text-muted)", r: 2.5, strokeWidth: 0 }}
+									activeDot={{ r: 4, fill: "var(--text-muted)" }}
+								/>
+							) : null}
+							{hasRecords ? (
+								<Line
+									type="monotone"
+									dataKey="record"
+									connectNulls
+									stroke={hasSessions ? "none" : "var(--accent-ink)"}
+									strokeWidth={2}
+									dot={{ fill: "var(--accent-ink)", r: 4, strokeWidth: 0 }}
+									activeDot={{ r: 6, fill: "var(--accent-ink)" }}
+								/>
+							) : null}
 						</LineChart>
 					</ResponsiveContainer>
 				) : (

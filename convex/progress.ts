@@ -1,5 +1,4 @@
 import {
-	calculateOneRepMax,
 	countsAsWeight,
 	isoDateAt,
 	isoWeekKey,
@@ -10,6 +9,7 @@ import {
 	markUncountedWeights,
 	primaryMuscleGroup,
 	resolveStrengthReferences,
+	sessionEstimates,
 	shiftIsoDate,
 	toKg,
 	weekStartMonday,
@@ -189,9 +189,9 @@ export const overview = query({
 		const lifts = new Map<
 			string,
 			{
-				sets: number;
 				last: number;
-				bySession: Map<string, { date: number; valueKg: number }>;
+				exercise: Awaited<ReturnType<typeof resolveExercise>>;
+				sets: (Doc<"sets"> & { sessionDate: number })[];
 			}
 		>();
 		let setsRead = 0;
@@ -215,23 +215,13 @@ export const overview = query({
 				else if (week >= averageFrom && week < thisWeek) counts.before += 1;
 				groupSets.set(group, counts);
 				if (!isReferenceEligible(set, exercise)) continue;
-				const estimate = calculateOneRepMax(
-					toKg(set.weight, set.unit),
-					set.reps,
-				).value;
 				const lift = lifts.get(set.exerciseId) ?? {
-					sets: 0,
 					last: 0,
-					bySession: new Map(),
+					exercise,
+					sets: [],
 				};
-				lift.sets += 1;
 				lift.last = Math.max(lift.last, session.date);
-				const best = lift.bySession.get(session._id);
-				if (!best || estimate > best.valueKg)
-					lift.bySession.set(session._id, {
-						date: session.date,
-						valueKg: estimate,
-					});
+				lift.sets.push({ ...set, sessionDate: session.date });
 				lifts.set(set.exerciseId, lift);
 			}
 		}
@@ -252,13 +242,16 @@ export const overview = query({
 		const topLifts = [...lifts]
 			.sort(
 				([idA, a], [idB, b]) =>
-					b.sets - a.sets || b.last - a.last || idA.localeCompare(idB),
+					b.sets.length - a.sets.length ||
+					b.last - a.last ||
+					idA.localeCompare(idB),
 			)
 			.slice(0, TOP_LIFTS)
 			.map(([exerciseId, lift]) => ({
 				exerciseId,
-				sets: lift.sets,
-				points: [...lift.bySession.values()].sort((a, b) => a.date - b.date),
+				sets: lift.sets.length,
+				// The same per-session trend as one exercise's chart (APP-2068).
+				points: sessionEstimates(lift.sets, lift.exercise),
 			}));
 
 		const hasStrength =

@@ -48,6 +48,14 @@ export const getHistory = query({
 		setDocument.extend({
 			sessionDate: v.number(),
 			sessionName: v.union(v.string(), v.null()),
+			/** Absent when the session is gone. Trends count only completed ones (APP-2068). */
+			sessionStatus: v.optional(
+				v.union(
+					v.literal("active"),
+					v.literal("completed"),
+					v.literal("cancelled"),
+				),
+			),
 		}),
 	),
 	handler: async (ctx, { exerciseId }) => {
@@ -60,6 +68,7 @@ export const getHistory = query({
 				...set,
 				sessionDate: session?.date ?? set.loggedAt,
 				sessionName: session?.name ?? null,
+				...(session ? { sessionStatus: session.status } : {}),
 			});
 		}
 		return result.sort((a, b) => a.loggedAt - b.loggedAt);

@@ -40,3 +40,27 @@ export function countsAsWeight(row: {
 }): row is { weight: number } {
 	return row.weight !== undefined && row.weightNotCounted !== true;
 }
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The span a weight trend really covers, for its wording (APP-2068): local
+ * calendar days under two weeks, else whole weeks rounded down, so 41 days
+ * is 5 weeks and only 42 or more says "6 weeks". Two weigh-ins on one local
+ * day are 0 days, which the cards word as "within a day". Each date uses its
+ * own UTC offset, so a DST change between them does not shift a day.
+ */
+export function weightTrendSpan(
+	firstDate: number,
+	lastDate: number,
+	utcOffsetAt: (instant: number) => number,
+): { unit: "days" | "weeks"; count: number } {
+	const days = Math.round(
+		(Date.parse(isoDateAt(lastDate, utcOffsetAt(lastDate))) -
+			Date.parse(isoDateAt(firstDate, utcOffsetAt(firstDate)))) /
+			DAY_MS,
+	);
+	return days < 14
+		? { unit: "days", count: Math.max(0, days) }
+		: { unit: "weeks", count: Math.floor(days / 7) };
+}

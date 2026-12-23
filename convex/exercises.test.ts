@@ -271,6 +271,7 @@ it("returns history with each set's session name, or null without one", async ()
 			loggedAt: 11,
 			sessionDate: 10,
 			sessionName: "Push",
+			sessionStatus: "completed",
 		},
 		{
 			...row,
@@ -279,6 +280,7 @@ it("returns history with each set's session name, or null without one", async ()
 			loggedAt: 21,
 			sessionDate: 20,
 			sessionName: null,
+			sessionStatus: "completed",
 		},
 		{
 			...row,

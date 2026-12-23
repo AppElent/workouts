@@ -55,6 +55,28 @@ export function dailyBest(records: readonly OneRepMax[]) {
 }
 
 /**
+ * Every session estimate as its own point, marking those that share a local
+ * day with another session: the phone's charts key a point by its label, so
+ * those labels need the time to stay apart (APP-2068).
+ */
+export function sessionDays(
+	points: readonly { date: number; valueKg: number }[],
+) {
+	const perDay = new Map<number, number>();
+	for (const point of points) {
+		const day = dayOf(point.date);
+		perDay.set(day, (perDay.get(day) ?? 0) + 1);
+	}
+	return [...points]
+		.sort((a, b) => a.date - b.date)
+		.map((point) => ({
+			date: point.date,
+			kg: point.valueKg,
+			sharedDay: (perDay.get(dayOf(point.date)) ?? 0) > 1,
+		}));
+}
+
+/**
  * The 1RM trend: the best record per day, up to the day the current 1RM was
  * set, ending at the current value. A later estimate that the session rule
  * does not use never pulls the line past the headline.

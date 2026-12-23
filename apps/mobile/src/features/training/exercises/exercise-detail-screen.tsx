@@ -23,6 +23,7 @@ import {
 	primaryMuscleGroup,
 	repMaxCurve,
 	roundLoad,
+	sessionEstimates,
 } from "@foundry/core";
 import type { ExerciseId } from "@foundry/core/exercises";
 import { useMutation } from "convex/react";
@@ -64,7 +65,12 @@ import {
 } from "../../strength-session/strength-levels";
 import { spokenSet } from "../set-speech";
 import { useTrainExercise } from "../use-train-exercise";
-import { dailyBest, dayOf, exerciseInsight } from "./exercise-insight";
+import {
+	dailyBest,
+	dayOf,
+	exerciseInsight,
+	sessionDays,
+} from "./exercise-insight";
 import { MuscleIcon } from "./muscle-icon";
 
 type Tab = "Overview" | "History" | "Records";
@@ -91,11 +97,50 @@ function volumeChangeText(
 		value,
 	});
 }
-const shortDate = (time: number, locale: Locale) =>
+const shortDate = (time: number, locale: Locale, withYear = false) =>
 	new Date(time).toLocaleDateString(dateLocale(locale), {
 		day: "numeric",
 		month: "short",
+		...(withYear ? { year: "2-digit" as const } : {}),
 	});
+
+/**
+ * Chart points labelled by day; the iOS chart keys a point by its label, so
+ * a series across years gets the year in every label (APP-2068).
+ */
+/**
+ * Session points labelled by day, with the time on a day that had more than
+ * one session, so every completed session keeps its own point (APP-2068).
+ */
+function sessionChartPoints(
+	sessions: readonly { date: number; kg: number; sharedDay: boolean }[],
+	locale: Locale,
+) {
+	const years = new Set(sessions.map((s) => new Date(s.date).getFullYear()));
+	return sessions.map((session) => {
+		const day = shortDate(session.date, locale, years.size > 1);
+		return {
+			value: Math.round(session.kg * 10) / 10,
+			label: session.sharedDay
+				? `${day} ${new Date(session.date).toLocaleTimeString(
+						dateLocale(locale),
+						{ hour: "2-digit", minute: "2-digit" },
+					)}`
+				: day,
+		};
+	});
+}
+
+function dayPoints(
+	days: readonly { date: number; kg: number }[],
+	locale: Locale,
+) {
+	const years = new Set(days.map((day) => new Date(day.date).getFullYear()));
+	return days.map((day) => ({
+		value: Math.round(day.kg * 10) / 10,
+		label: shortDate(day.date, locale, years.size > 1),
+	}));
+}
 
 export function ExerciseDetailScreen() {
 	const errorMessage = useWriteFailureMessage();
@@ -371,6 +416,8 @@ export function ExerciseDetailScreen() {
 					{timed ? null : (
 						<ProgressTab
 							exerciseId={exerciseId}
+							history={history}
+							exercise={exercise}
 							repMaxes={records?.repMaxes ?? []}
 							currentOrm={currentOrm ?? null}
 						/>
@@ -414,10 +461,18 @@ export function ExerciseDetailScreen() {
 
 function ProgressTab({
 	exerciseId,
+	history,
+	exercise,
 	repMaxes,
 	currentOrm,
 }: {
 	exerciseId: ExerciseId | undefined;
+	history:
+		| (Parameters<typeof sessionEstimates>[0][number] & {
+				sessionStatus?: string;
+		  })[]
+		| undefined;
+	exercise: Parameters<typeof sessionEstimates>[1];
 	repMaxes: readonly { reps: number; valueKg: number }[];
 	currentOrm: { value: number } | null;
 }) {
@@ -430,12 +485,25 @@ function ProgressTab({
 
 	// One point per day: two records on one day drew a vertical spike.
 	const ormPoints = useMemo(
-		() =>
-			dailyBest(ormHistory ?? []).map((point) => ({
-				value: Math.round(point.kg * 10) / 10,
-				label: shortDate(point.date, locale),
-			})),
+		() => dayPoints(dailyBest(ormHistory ?? []), locale),
 		[ormHistory, locale],
+	);
+
+	// The best estimate of each session, as the overview's top lifts draw it,
+	// so better multi-rep sets show without a new record (APP-2068).
+	const sessionPoints = useMemo(
+		() =>
+			sessionChartPoints(
+				sessionDays(
+					sessionEstimates(
+						// Completed sessions only, as the overview counts them.
+						(history ?? []).filter((set) => set.sessionStatus === "completed"),
+						exercise,
+					),
+				),
+				locale,
+			),
+		[history, exercise, locale],
 	);
 
 	const actualCurve = useMemo(
@@ -475,6 +543,14 @@ function ProgressTab({
 						: undefined
 				}
 			/>
+
+			{sessionPoints.length > 0 ? (
+				<TrendChart
+					title={t.exercises.detail.sessionTrend}
+					note={t.exercises.detail.sessionTrendNote}
+					points={sessionPoints}
+				/>
+			) : null}
 
 			{hasCurve ? (
 				<TrendChart

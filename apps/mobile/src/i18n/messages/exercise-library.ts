@@ -103,6 +103,9 @@ export const exerciseLibraryEn = {
 		notes: "Notes",
 		howTo: "How to",
 		ormOverTime: "1RM over time",
+		sessionTrend: "Estimated 1RM per session",
+		sessionTrendNote:
+			"Best set of each session (Epley), so progress shows before a new record.",
 		curveLogged: "Strength curve — logged",
 		curveLoggedNote: "Heaviest set at each rep count.",
 		curvePredicted: "Strength curve — predicted",
@@ -252,6 +255,9 @@ export const exerciseLibraryNl: typeof exerciseLibraryEn = {
 		notes: "Notities",
 		howTo: "Uitvoering",
 		ormOverTime: "1RM door de tijd",
+		sessionTrend: "Geschatte 1RM per training",
+		sessionTrendNote:
+			"Beste set van elke training (Epley), zodat vooruitgang zichtbaar is vóór een nieuw record.",
 		curveLogged: "Krachtcurve — vastgelegd",
 		curveLoggedNote: "Zwaarste set per aantal herhalingen.",
 		curvePredicted: "Krachtcurve — voorspeld",

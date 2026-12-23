@@ -1,4 +1,11 @@
-import { deviceUtcOffsetMinutes, fmt, isoDateAt, toKg } from "@foundry/core";
+import {
+	deviceUtcOffsetMinutes,
+	fmt,
+	isoDateAt,
+	plural,
+	toKg,
+	weightTrendSpan,
+} from "@foundry/core";
 import type { FunctionReturnType } from "convex/server";
 import { type Href, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -455,6 +462,18 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 		first === undefined || last === undefined || kilos.length < 2
 			? null
 			: Math.round((last - first) * 10) / 10;
+	// The span the weigh-ins really cover, not the 6-week window (APP-2068).
+	const spanOf = weightTrendSpan(
+		points[0]?.date ?? 0,
+		points[points.length - 1]?.date ?? 0,
+		deviceUtcOffsetMinutes,
+	);
+	const sameDay = spanOf.unit === "days" && spanOf.count === 0;
+	const span = plural(locale, spanOf.count, copy.weightSpan[spanOf.unit]);
+	const title =
+		kilos.length >= 2 && spanOf.unit === "weeks" && spanOf.count >= 6
+			? copy.weightTitle
+			: copy.weightLatestTitle;
 	const delta =
 		change === null
 			? fmt(copy.weightSince, {
@@ -464,20 +483,32 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 					}),
 				})
 			: change < 0
-				? fmt(copy.weightDown, { n: number(-change) })
+				? fmt(sameDay ? copy.weightDownSameDay : copy.weightDown, {
+						n: number(-change),
+						span,
+					})
 				: change > 0
-					? fmt(copy.weightUp, { n: number(change) })
-					: copy.weightSame;
+					? fmt(sameDay ? copy.weightUpSameDay : copy.weightUp, {
+							n: number(change),
+							span,
+						})
+					: sameDay
+						? copy.weightSameSameDay
+						: fmt(copy.weightSame, { span });
 	const summary =
 		first !== undefined && last !== undefined && kilos.length >= 2
-			? fmt(copy.weightSummary, { from: number(first), to: number(last) })
+			? fmt(sameDay ? copy.weightSummarySameDay : copy.weightSummary, {
+					span,
+					from: number(first),
+					to: number(last),
+				})
 			: undefined;
 	return (
 		<TapCard
-			title={kilos.length >= 2 ? copy.weightTitle : copy.weightLatestTitle}
+			title={title}
 			href="/progress/body"
 			label={[
-				kilos.length >= 2 ? copy.weightTitle : copy.weightLatestTitle,
+				title,
 				`${number(latest.weight)} ${latest.unit}`,
 				summary ?? delta,
 			].join(". ")}
