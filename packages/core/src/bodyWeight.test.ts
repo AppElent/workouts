@@ -68,7 +68,7 @@ describe("markUncountedWeights", () => {
 describe("weightTrendSpan", () => {
 	const start = day("2026-12-01T07:00:00Z");
 	const span = (end: string, offset = 0) =>
-		weightTrendSpan(start, day(end), offset);
+		weightTrendSpan(start, day(end), () => offset);
 
 	it("counts local calendar days under two weeks", () => {
 		expect(span("2026-12-04T06:00:00Z")).toEqual({ unit: "days", count: 3 });
@@ -85,5 +85,18 @@ describe("weightTrendSpan", () => {
 		expect(span("2027-01-09T07:00:00Z")).toEqual({ unit: "weeks", count: 5 });
 		expect(span("2027-01-11T07:00:00Z")).toEqual({ unit: "weeks", count: 5 });
 		expect(span("2027-01-12T07:00:00Z")).toEqual({ unit: "weeks", count: 6 });
+	});
+
+	it("uses each date's own offset across a DST change", () => {
+		// Amsterdam: Oct 24 00:30 CEST to Dec 4 00:30 CET 2026 is 41 days.
+		const amsterdam = (instant: number) =>
+			instant < day("2026-10-25T01:00:00Z") ? 120 : 60;
+		expect(
+			weightTrendSpan(
+				day("2026-10-23T22:30:00Z"),
+				day("2026-12-03T23:30:00Z"),
+				amsterdam,
+			),
+		).toEqual({ unit: "weeks", count: 5 });
 	});
 });

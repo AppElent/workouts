@@ -1,9 +1,5 @@
 import type { SetType } from "@foundry/core";
-import {
-	dailyBest,
-	dailyBestEstimates,
-	exerciseInsight,
-} from "./exercise-insight";
+import { dailyBest, exerciseInsight, sessionDays } from "./exercise-insight";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date(2026, 10, 18, 12).getTime();
@@ -29,15 +25,19 @@ const set = (
 	performanceVerified,
 });
 
-describe("dailyBestEstimates", () => {
-	it("keeps one point per day, the best session (APP-2068)", () => {
+describe("sessionDays", () => {
+	it("keeps every session and marks those sharing a day (APP-2068)", () => {
 		expect(
-			dailyBestEstimates([
+			sessionDays([
+				{ date: NOW, valueKg: 102 },
 				{ date: NOW - DAY, valueKg: 100 },
 				{ date: NOW - 2 * 60 * 60 * 1000, valueKg: 104 },
-				{ date: NOW, valueKg: 102 },
-			]).map((point) => point.kg),
-		).toEqual([100, 104]);
+			]).map((point) => [point.kg, point.sharedDay]),
+		).toEqual([
+			[100, false],
+			[104, true],
+			[102, true],
+		]);
 	});
 });
 

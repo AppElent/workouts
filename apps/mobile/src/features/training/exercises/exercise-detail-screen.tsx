@@ -67,9 +67,9 @@ import { spokenSet } from "../set-speech";
 import { useTrainExercise } from "../use-train-exercise";
 import {
 	dailyBest,
-	dailyBestEstimates,
 	dayOf,
 	exerciseInsight,
+	sessionDays,
 } from "./exercise-insight";
 import { MuscleIcon } from "./muscle-icon";
 
@@ -108,6 +108,29 @@ const shortDate = (time: number, locale: Locale, withYear = false) =>
  * Chart points labelled by day; the iOS chart keys a point by its label, so
  * a series across years gets the year in every label (APP-2068).
  */
+/**
+ * Session points labelled by day, with the time on a day that had more than
+ * one session, so every completed session keeps its own point (APP-2068).
+ */
+function sessionChartPoints(
+	sessions: readonly { date: number; kg: number; sharedDay: boolean }[],
+	locale: Locale,
+) {
+	const years = new Set(sessions.map((s) => new Date(s.date).getFullYear()));
+	return sessions.map((session) => {
+		const day = shortDate(session.date, locale, years.size > 1);
+		return {
+			value: Math.round(session.kg * 10) / 10,
+			label: session.sharedDay
+				? `${day} ${new Date(session.date).toLocaleTimeString(
+						dateLocale(locale),
+						{ hour: "2-digit", minute: "2-digit" },
+					)}`
+				: day,
+		};
+	});
+}
+
 function dayPoints(
 	days: readonly { date: number; kg: number }[],
 	locale: Locale,
@@ -470,8 +493,8 @@ function ProgressTab({
 	// so better multi-rep sets show without a new record (APP-2068).
 	const sessionPoints = useMemo(
 		() =>
-			dayPoints(
-				dailyBestEstimates(
+			sessionChartPoints(
+				sessionDays(
 					sessionEstimates(
 						// Completed sessions only, as the overview counts them.
 						(history ?? []).filter((set) => set.sessionStatus === "completed"),

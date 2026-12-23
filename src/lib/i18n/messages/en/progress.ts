@@ -30,9 +30,9 @@ export const progress = {
 		weightDown: "▼ {n} kg in {span}",
 		weightUp: "▲ {n} kg in {span}",
 		weightSame: "= same as {span} ago",
-		weightDownToday: "▼ {n} kg today",
-		weightUpToday: "▲ {n} kg today",
-		weightSameToday: "= same as earlier today",
+		weightDownSameDay: "▼ {n} kg within a day",
+		weightUpSameDay: "▲ {n} kg within a day",
+		weightSameSameDay: "= unchanged within a day",
 		weightSpan: {
 			days: { one: "1 day", other: "{count} days" },
 			weeks: { one: "1 week", other: "{count} weeks" },

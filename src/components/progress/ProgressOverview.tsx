@@ -323,9 +323,9 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 	const spanOf = weightTrendSpan(
 		weight.points[0]?.date ?? 0,
 		weight.points[weight.points.length - 1]?.date ?? 0,
-		deviceUtcOffsetMinutes(),
+		deviceUtcOffsetMinutes,
 	);
-	const today = spanOf.unit === "days" && spanOf.count === 0;
+	const sameDay = spanOf.unit === "days" && spanOf.count === 0;
 	const span = plural(locale, spanOf.count, copy.weightSpan[spanOf.unit]);
 	return (
 		<Link
@@ -344,17 +344,17 @@ function WeightCard({ weight }: { weight: Overview["bodyWeight"] }) {
 			<p className="text-xs text-text-muted">
 				{trend
 					? change < 0
-						? fmt(today ? copy.weightDownToday : copy.weightDown, {
+						? fmt(sameDay ? copy.weightDownSameDay : copy.weightDown, {
 								n: number(-change),
 								span,
 							})
 						: change > 0
-							? fmt(today ? copy.weightUpToday : copy.weightUp, {
+							? fmt(sameDay ? copy.weightUpSameDay : copy.weightUp, {
 									n: number(change),
 									span,
 								})
-							: today
-								? copy.weightSameToday
+							: sameDay
+								? copy.weightSameSameDay
 								: fmt(copy.weightSame, { span })
 					: fmt(copy.weightSince, {
 							date: formatShortDate(locale, weight.latest.date),

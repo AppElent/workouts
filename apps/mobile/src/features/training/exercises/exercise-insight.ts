@@ -55,20 +55,25 @@ export function dailyBest(records: readonly OneRepMax[]) {
 }
 
 /**
- * One point per day, the best session estimate: the phone's charts key a
- * point by its date label, so two sessions on one day would overlap (APP-2068).
+ * Every session estimate as its own point, marking those that share a local
+ * day with another session: the phone's charts key a point by its label, so
+ * those labels need the time to stay apart (APP-2068).
  */
-export function dailyBestEstimates(
+export function sessionDays(
 	points: readonly { date: number; valueKg: number }[],
 ) {
-	const byDay = new Map<number, number>();
+	const perDay = new Map<number, number>();
 	for (const point of points) {
 		const day = dayOf(point.date);
-		byDay.set(day, Math.max(byDay.get(day) ?? 0, point.valueKg));
+		perDay.set(day, (perDay.get(day) ?? 0) + 1);
 	}
-	return [...byDay.entries()]
-		.sort(([a], [b]) => a - b)
-		.map(([date, kg]) => ({ date, kg }));
+	return [...points]
+		.sort((a, b) => a.date - b.date)
+		.map((point) => ({
+			date: point.date,
+			kg: point.valueKg,
+			sharedDay: (perDay.get(dayOf(point.date)) ?? 0) > 1,
+		}));
 }
 
 /**
