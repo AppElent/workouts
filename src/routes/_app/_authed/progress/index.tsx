@@ -28,6 +28,10 @@ import { formatShortDate, formatWeekLabel } from "#/lib/i18n/format";
 type ProgressSearch = {
 	view?: "exercises" | "body";
 	exercise?: ExerciseId;
+	/** Set when the exercise was opened from All exercises (APP-2050). */
+	from?: "exercises";
+	/** The All exercises search, kept for the way back. */
+	q?: string;
 };
 
 export const Route = createFileRoute("/_app/_authed/progress/")({
@@ -40,6 +44,8 @@ export const Route = createFileRoute("/_app/_authed/progress/")({
 			typeof search.exercise === "string" && search.exercise
 				? (search.exercise as ExerciseId)
 				: undefined,
+		from: search.from === "exercises" ? "exercises" : undefined,
+		q: typeof search.q === "string" && search.q ? search.q : undefined,
 	}),
 	component: ProgressPage,
 });
@@ -47,10 +53,12 @@ export const Route = createFileRoute("/_app/_authed/progress/")({
 /**
  * Progress opens on the overview (APP-1222). `?view=exercises` is the
  * searchable list, `?exercise=` one exercise's charts, `?view=body` the
- * body metrics.
+ * body metrics. An exercise opened from the list (`&from=exercises`) leads
+ * back to the list with its search (APP-2050).
  */
 function ProgressPage() {
-	const { view, exercise } = Route.useSearch();
+	const { view, exercise, from, q } = Route.useSearch();
+	const backToList = Boolean(exercise) && from === "exercises";
 	const { messages } = useI18n();
 	const t = messages.progress;
 	const exercises = useExercises();
@@ -67,10 +75,11 @@ function ProgressPage() {
 			{exercise || view ? (
 				<Link
 					to="/progress"
+					search={backToList ? { view: "exercises", q } : {}}
 					className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-accent-ink"
 				>
 					<ChevronLeft size={16} aria-hidden="true" />
-					{t.overview.back}
+					{backToList ? t.exerciseList.title : t.overview.back}
 				</Link>
 			) : null}
 			<h1 className="text-2xl font-bold text-text mb-4">
@@ -79,7 +88,7 @@ function ProgressPage() {
 			{exercise ? (
 				<ExerciseCharts exerciseId={exercise} />
 			) : view === "exercises" ? (
-				<ProgressExerciseList />
+				<ProgressExerciseList initialQuery={q} />
 			) : view === "body" ? (
 				<BodyMetricsPanel />
 			) : (

@@ -12,14 +12,19 @@ import { formatShortDate } from "#/lib/i18n/format";
 /**
  * The searchable exercise list that replaced the picker (APP-1222): without a
  * query the exercises with a current 1RM, newest first; with one, every match.
- * A row opens the exercise's progress charts.
+ * A row opens the exercise's progress charts, which lead back here with the
+ * same search (APP-2050).
  */
-export function ProgressExerciseList() {
+export function ProgressExerciseList({
+	initialQuery = "",
+}: {
+	initialQuery?: string;
+}) {
 	const { locale, messages } = useI18n();
 	const copy = messages.progress.exerciseList;
 	const exercises = useExercises();
 	const current = useQuery(api.oneRepMaxes.listCurrentForUser, {});
-	const [search, setSearch] = useState("");
+	const [search, setSearch] = useState(initialQuery);
 	const query = search.trim().toLocaleLowerCase(locale);
 
 	const rows = useMemo(() => {
@@ -86,7 +91,11 @@ export function ProgressExerciseList() {
 							<li key={row.id}>
 								<Link
 									to="/progress"
-									search={{ exercise: row.id }}
+									search={{
+										exercise: row.id,
+										from: "exercises",
+										q: search.trim() || undefined,
+									}}
 									className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-surface-2"
 								>
 									<span className="min-w-0 flex-1">
