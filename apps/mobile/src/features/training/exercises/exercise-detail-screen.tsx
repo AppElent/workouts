@@ -65,7 +65,12 @@ import {
 } from "../../strength-session/strength-levels";
 import { spokenSet } from "../set-speech";
 import { useTrainExercise } from "../use-train-exercise";
-import { dailyBest, dayOf, exerciseInsight } from "./exercise-insight";
+import {
+	dailyBest,
+	dailyBestEstimates,
+	dayOf,
+	exerciseInsight,
+} from "./exercise-insight";
 import { MuscleIcon } from "./muscle-icon";
 
 type Tab = "Overview" | "History" | "Records";
@@ -92,11 +97,27 @@ function volumeChangeText(
 		value,
 	});
 }
-const shortDate = (time: number, locale: Locale) =>
+const shortDate = (time: number, locale: Locale, withYear = false) =>
 	new Date(time).toLocaleDateString(dateLocale(locale), {
 		day: "numeric",
 		month: "short",
+		...(withYear ? { year: "2-digit" as const } : {}),
 	});
+
+/**
+ * Chart points labelled by day; the iOS chart keys a point by its label, so
+ * a series across years gets the year in every label (APP-2068).
+ */
+function dayPoints(
+	days: readonly { date: number; kg: number }[],
+	locale: Locale,
+) {
+	const years = new Set(days.map((day) => new Date(day.date).getFullYear()));
+	return days.map((day) => ({
+		value: Math.round(day.kg * 10) / 10,
+		label: shortDate(day.date, locale, years.size > 1),
+	}));
+}
 
 export function ExerciseDetailScreen() {
 	const errorMessage = useWriteFailureMessage();
@@ -437,11 +458,7 @@ function ProgressTab({
 
 	// One point per day: two records on one day drew a vertical spike.
 	const ormPoints = useMemo(
-		() =>
-			dailyBest(ormHistory ?? []).map((point) => ({
-				value: Math.round(point.kg * 10) / 10,
-				label: shortDate(point.date, locale),
-			})),
+		() => dayPoints(dailyBest(ormHistory ?? []), locale),
 		[ormHistory, locale],
 	);
 
@@ -449,10 +466,10 @@ function ProgressTab({
 	// so better multi-rep sets show without a new record (APP-2068).
 	const sessionPoints = useMemo(
 		() =>
-			sessionEstimates(history ?? [], exercise).map((point) => ({
-				value: point.valueKg,
-				label: shortDate(point.date, locale),
-			})),
+			dayPoints(
+				dailyBestEstimates(sessionEstimates(history ?? [], exercise)),
+				locale,
+			),
 		[history, exercise, locale],
 	);
 

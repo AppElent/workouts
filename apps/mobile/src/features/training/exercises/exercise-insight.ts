@@ -55,6 +55,23 @@ export function dailyBest(records: readonly OneRepMax[]) {
 }
 
 /**
+ * One point per day, the best session estimate: the phone's charts key a
+ * point by its date label, so two sessions on one day would overlap (APP-2068).
+ */
+export function dailyBestEstimates(
+	points: readonly { date: number; valueKg: number }[],
+) {
+	const byDay = new Map<number, number>();
+	for (const point of points) {
+		const day = dayOf(point.date);
+		byDay.set(day, Math.max(byDay.get(day) ?? 0, point.valueKg));
+	}
+	return [...byDay.entries()]
+		.sort(([a], [b]) => a - b)
+		.map(([date, kg]) => ({ date, kg }));
+}
+
+/**
  * The 1RM trend: the best record per day, up to the day the current 1RM was
  * set, ending at the current value. A later estimate that the session rule
  * does not use never pulls the line past the headline.
