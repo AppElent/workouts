@@ -331,6 +331,28 @@ The Foundry watch app (design `designs/watch/watch_final.md`, API
   tap, and unpairs. Signing out on the phone unpairs its watch. A revoked key
   wipes the watch's key, copy and outbox.
 
+### Progress overview (APP-1222)
+
+Progress opens on an overview ([design](../../designs/app/progress-overview_final.md)),
+read from the one query `progress.overview`:
+
+- Working sets per primary muscle group this week, against the average of the
+  four complete weeks before. Warm-ups and sets outside completed sessions do
+  not count; weeks start on the local Monday.
+- Estimated 1RM sparklines for up to five loaded exercises with the most
+  confirmed working sets in the last 12 weeks: per session the best Epley
+  estimate over reference-eligible sets. Ties go to the more recent session.
+- The three newest set-derived One-rep Max records, one per exercise.
+- Counted weigh-ins of the last six weeks and the latest weigh-in ever.
+- On the phone, tiles to Body, Running and Cycling; the web shows Body only.
+
+An account with no strength set, no weigh-in and no Run or Ride sees one empty
+state with a start button. Otherwise a missing strength history shows one
+"no strength training yet" card and the rest stays. "All exercises" opens a
+searchable list: without a query the exercises with a current 1RM, with one
+every match. A row opens the exercise detail on the phone and the exercise's
+charts on the web (`/progress?exercise=`).
+
 ## States
 
 Navigation stays available while routines load or fail. Distinguish no routines

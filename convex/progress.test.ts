@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
@@ -87,4 +87,420 @@ it("counts no work volume for a Personal Exercise measured in seconds", async ()
 	expect(await alice.query(api.progress.weeklyVolume, { exerciseId })).toEqual([
 		{ week: "2026-W45", volume: 0 },
 	]);
+});
+
+describe("overview", () => {
+	/** Wednesday of 2026-W47; the four weeks before are W43–W46. */
+	const TODAY = "2026-11-18";
+	const at = (date: string, hour = 12) =>
+		Date.parse(`${date}T${String(hour).padStart(2, "0")}:00:00Z`);
+
+	async function account() {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		const make = (name: string, muscleGroups: string[]) =>
+			alice.mutation(api.exercises.create, {
+				name,
+				muscleGroups,
+				category: "compound",
+				equipment: "barbell",
+			});
+		const ids = {
+			press: await make("Press", ["chest", "triceps"]),
+			squat: await make("Squat", ["quads", "glutes"]),
+			row: await make("Row", ["lats"]),
+			curl: await make("Curl", ["biceps"]),
+			dip: await make("Dip", ["chest"]),
+			lunge: await make("Lunge", ["quads"]),
+		};
+		type Logged = {
+			exercise: keyof typeof ids;
+			weight?: number;
+			reps?: number;
+			setType?: "warmup" | "working";
+			verified?: boolean;
+		};
+		const session = (date: string, sets: Logged[], status = "completed") =>
+			t.run(async (ctx) => {
+				const sessionId = await ctx.db.insert("workoutSessions", {
+					userId: "alice",
+					date: at(date),
+					startTime: at(date),
+					status: status as "completed",
+				});
+				const setIds = [];
+				for (const [index, set] of sets.entries())
+					setIds.push(
+						await ctx.db.insert("sets", {
+							userId: "alice",
+							sessionId,
+							exerciseId: ids[set.exercise],
+							setNumber: index + 1,
+							reps: set.reps ?? 5,
+							weight: set.weight ?? 100,
+							unit: "kg",
+							setType: set.setType ?? "working",
+							performanceVerified: set.verified ?? true,
+							loggedAt: at(date),
+						}),
+					);
+				return setIds;
+			});
+		const overview = () =>
+			alice.query(api.progress.overview, {
+				today: TODAY,
+				utcOffsetMinutes: 60,
+			});
+		return { t, alice, ids, session, overview };
+	}
+
+	it("shows nothing for an empty account", async () => {
+		const { overview } = await account();
+		expect(await overview()).toEqual({
+			hasStrength: false,
+			hasEndurance: false,
+			muscleGroups: [],
+			topLifts: [],
+			records: [],
+			bodyWeight: { points: [], latest: null },
+		});
+	});
+
+	it("counts a completed session without sets as no strength history", async () => {
+		const { session, overview } = await account();
+		await session("2026-11-17", []);
+		expect((await overview()).hasStrength).toBe(false);
+	});
+
+	it("counts working sets per primary muscle group against the 4-week average", async () => {
+		const { session, overview } = await account();
+		await session("2026-11-17", [
+			{ exercise: "press" },
+			{ exercise: "press" },
+			{ exercise: "dip" },
+			{ exercise: "press", setType: "warmup" },
+			{ exercise: "row" },
+		]);
+		// W43–W46: 8 chest sets and 4 leg sets, an average of 2 and 1 a week.
+		await session("2026-10-20", [{ exercise: "press" }, { exercise: "press" }]);
+		await session("2026-11-03", [
+			...Array.from({ length: 6 }, () => ({ exercise: "press" as const })),
+			...Array.from({ length: 4 }, () => ({ exercise: "squat" as const })),
+		]);
+		// W42 is outside the average; a cancelled session never counts.
+		await session("2026-10-13", [{ exercise: "press" }, { exercise: "curl" }]);
+		await session("2026-11-16", [{ exercise: "press" }], "cancelled");
+
+		const { muscleGroups, hasStrength } = await overview();
+		expect(hasStrength).toBe(true);
+		expect(muscleGroups).toEqual([
+			{ group: "chest", sets: 3, average: 2 },
+			{ group: "back", sets: 1, average: 0 },
+			{ group: "legs", sets: 0, average: 1 },
+		]);
+	});
+
+	it("picks the five most-trained loaded lifts with their best estimate per session", async () => {
+		const { session, overview, ids } = await account();
+		await session("2026-11-02", [
+			{ exercise: "press", weight: 100, reps: 5 },
+			{ exercise: "press", weight: 90, reps: 10 },
+			{ exercise: "squat", weight: 140, reps: 1 },
+			{ exercise: "row" },
+			{ exercise: "curl" },
+			{ exercise: "dip" },
+			{ exercise: "lunge", verified: false },
+			{ exercise: "lunge", verified: false },
+			{ exercise: "lunge", verified: false },
+		]);
+		await session("2026-11-16", [
+			{ exercise: "press", weight: 105, reps: 5 },
+			{ exercise: "press", weight: 60, reps: 5, setType: "warmup" },
+			{ exercise: "squat", weight: 150, reps: 1 },
+			{ exercise: "row" },
+			{ exercise: "dip" },
+		]);
+
+		const { topLifts } = await overview();
+		// Unconfirmed sets never feed a lift; equal counts go to the most recent.
+		expect(topLifts.map((lift) => [lift.exerciseId, lift.sets])).toEqual([
+			[ids.press, 3],
+			...[ids.squat, ids.row, ids.dip].sort().map((id) => [id, 2]),
+			[ids.curl, 1],
+		]);
+		expect(topLifts[0]?.points).toEqual([
+			{ date: at("2026-11-02"), valueKg: 120 },
+			{ date: at("2026-11-16"), valueKg: 122.5 },
+		]);
+		expect(topLifts[1]?.points.map((point) => point.valueKg)).toEqual([
+			140, 150,
+		]);
+	});
+
+	it("lists the newest set-derived records with their set", async () => {
+		const { t, session, overview, ids } = await account();
+		const [press, squat, row, curl] = await session("2026-11-10", [
+			{ exercise: "press", weight: 100, reps: 5 },
+			{ exercise: "squat", weight: 150, reps: 1 },
+			{ exercise: "row", weight: 80, reps: 8 },
+			{ exercise: "curl", weight: 40, reps: 8 },
+		]);
+		await t.run(async (ctx) => {
+			const record = (
+				exerciseId: string,
+				sourceSetId: typeof press,
+				value: number,
+				date: string,
+				source: "actual" | "calculated",
+			) =>
+				ctx.db.insert("oneRepMaxes", {
+					userId: "alice",
+					exerciseId,
+					value,
+					unit: "kg",
+					date: at(date),
+					source,
+					sourceSetId,
+				});
+			await record(
+				ids.press,
+				press as typeof press,
+				116.7,
+				"2026-11-10",
+				"calculated",
+			);
+			await record(
+				ids.squat,
+				squat as typeof press,
+				150,
+				"2026-11-12",
+				"actual",
+			);
+			await record(
+				ids.row,
+				row as typeof press,
+				101.3,
+				"2026-11-01",
+				"calculated",
+			);
+			await record(
+				ids.curl,
+				curl as typeof press,
+				50.7,
+				"2026-11-05",
+				"calculated",
+			);
+			await ctx.db.insert("oneRepMaxes", {
+				userId: "alice",
+				exerciseId: ids.dip,
+				value: 200,
+				unit: "kg",
+				date: at("2026-11-17"),
+				source: "manual",
+			});
+		});
+
+		const { records } = await overview();
+		expect(records).toEqual([
+			{
+				exerciseId: ids.squat,
+				kind: "measured",
+				valueKg: 150,
+				weight: 150,
+				reps: 1,
+				unit: "kg",
+				date: at("2026-11-12"),
+			},
+			{
+				exerciseId: ids.press,
+				kind: "estimated",
+				valueKg: 116.7,
+				weight: 100,
+				reps: 5,
+				unit: "kg",
+				date: at("2026-11-10"),
+			},
+			expect.objectContaining({ exerciseId: ids.curl }),
+		]);
+	});
+
+	it("finds an older weigh-in behind newer measurements without a weight", async () => {
+		const { t, overview } = await account();
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-08-03", 8),
+				weight: 85,
+				unit: "kg",
+			});
+			for (let day = 1; day <= 30; day++)
+				await ctx.db.insert("bodyMetrics", {
+					userId: "alice",
+					date: at("2026-08-04", 8) + day * 60_000,
+					bodyFatPct: 18,
+					unit: "kg",
+				});
+		});
+		expect((await overview()).bodyWeight.latest).toEqual({
+			date: at("2026-08-03", 8),
+			weight: 85,
+			unit: "kg",
+		});
+	});
+
+	it("finds the latest weigh-in past ties, split days and many rows without a weight", async () => {
+		const { t, overview } = await account();
+		const fat = (date: number) => ({
+			userId: "alice",
+			date,
+			bodyFatPct: 18,
+			unit: "kg" as const,
+		});
+		// A manual weigh-in outranks a later Health one on the same local day,
+		// and a weigh-in sharing its time with newer rows is still found.
+		const morning = at("2026-08-03", 6);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: morning,
+				weight: 85,
+				unit: "kg",
+			});
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-08-03", 20),
+				weight: 90,
+				unit: "kg",
+				source: "appleHealth",
+			});
+			for (let row = 0; row < 120; row++)
+				await ctx.db.insert("bodyMetrics", fat(at("2026-08-03", 20)));
+			for (let row = 0; row < 600; row++)
+				await ctx.db.insert(
+					"bodyMetrics",
+					fat(at("2026-08-10") + row * 60_000),
+				);
+		});
+		expect((await overview()).bodyWeight.latest).toEqual({
+			date: morning,
+			weight: 85,
+			unit: "kg",
+		});
+	});
+
+	it("finds a weigh-in on a day crowded past the read cap", async () => {
+		const { t, overview } = await account();
+		const fat = (date: number) => ({
+			userId: "alice",
+			date,
+			bodyFatPct: 18,
+			unit: "kg" as const,
+		});
+		// A recent day with 999 rows besides its weigh-in, and an older
+		// weigh-in after 1,000 earlier rows on its day.
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-09-20", 9),
+				weight: 84,
+				unit: "kg",
+			});
+			for (let row = 0; row < 1000; row++)
+				await ctx.db.insert("bodyMetrics", fat(at("2026-09-20", 6) + row));
+		});
+		expect((await overview()).bodyWeight.latest?.weight).toBe(84);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: at("2026-11-17", 7),
+				weight: 82,
+				unit: "kg",
+			});
+			for (let row = 0; row < 999; row++)
+				await ctx.db.insert("bodyMetrics", fat(at("2026-11-17", 8) + row));
+		});
+		expect((await overview()).bodyWeight.latest?.weight).toBe(82);
+	});
+
+	it("keeps a recent record behind many older or manual records written later", async () => {
+		const { t, session, overview, ids } = await account();
+		const [press] = await session("2026-11-16", [
+			{ exercise: "press", weight: 100, reps: 5 },
+		]);
+		const [squat] = await session("2026-06-01", [
+			{ exercise: "squat", weight: 100, reps: 5 },
+		]);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("oneRepMaxes", {
+				userId: "alice",
+				exerciseId: ids.press,
+				value: 116.7,
+				unit: "kg",
+				date: at("2026-11-16"),
+				source: "calculated",
+				sourceSetId: press,
+			});
+			for (let row = 0; row < 250; row++)
+				await ctx.db.insert("oneRepMaxes", {
+					userId: "alice",
+					exerciseId: ids.press,
+					value: 90,
+					unit: "kg",
+					date: at("2026-01-01"),
+					source: "manual",
+				});
+			for (let row = 0; row < 1100; row++)
+				await ctx.db.insert("oneRepMaxes", {
+					userId: "alice",
+					exerciseId: ids.squat,
+					value: 100 + row / 100,
+					unit: "kg",
+					date: at("2026-06-01"),
+					source: "calculated",
+					sourceSetId: squat,
+				});
+		});
+		expect((await overview()).records[0]).toMatchObject({
+			exerciseId: ids.press,
+			valueKg: 116.7,
+		});
+	});
+
+	it("draws six weeks of counted weigh-ins and keeps an older latest weight", async () => {
+		const { t, overview } = await account();
+		const weigh = (date: string, weight: number, appleHealth = false) =>
+			t.run((ctx) =>
+				ctx.db.insert("bodyMetrics", {
+					userId: "alice",
+					date: at(date, 8),
+					weight,
+					unit: "kg",
+					...(appleHealth ? { source: "appleHealth" as const } : {}),
+				}),
+			);
+		await weigh("2026-09-01", 84);
+		expect((await overview()).bodyWeight).toEqual({
+			points: [],
+			latest: { date: at("2026-09-01", 8), weight: 84, unit: "kg" },
+		});
+
+		await weigh("2026-10-20", 82.4);
+		await weigh("2026-11-17", 81.1);
+		await weigh("2026-11-17", 80, true);
+		const { bodyWeight } = await overview();
+		expect(bodyWeight.points.map((point) => point.weight)).toEqual([
+			82.4, 81.1,
+		]);
+		expect(bodyWeight.latest?.weight).toBe(81.1);
+	});
+
+	it("rejects a malformed day", async () => {
+		const { alice } = await account();
+		await expect(
+			alice.query(api.progress.overview, {
+				today: "2026-02-30",
+				utcOffsetMinutes: 0,
+			}),
+		).rejects.toMatchObject({ data: { code: "invalid", field: "today" } });
+	});
 });
