@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const search: { view?: string; exercise?: string } = {};
+const search: { view?: string; exercise?: string; from?: string; q?: string } =
+	{};
 let overview: unknown;
 
 // Routes live in src/routes, where a test file would become a route, so the
@@ -19,18 +20,24 @@ vi.mock("@tanstack/react-router", () => ({
 		className,
 	}: {
 		to: string;
-		search?: Record<string, string>;
+		search?: Record<string, string | undefined>;
 		children: ReactNode;
 		className?: string;
 	}) => (
-		<a
-			href={`${to}${params ? `?${new URLSearchParams(params)}` : ""}`}
-			className={className}
-		>
+		<a href={hrefFor(to, params)} className={className}>
 			{children}
 		</a>
 	),
 }));
+function hrefFor(to: string, params?: Record<string, string | undefined>) {
+	const query = new URLSearchParams(
+		Object.entries(params ?? {}).filter(
+			(entry): entry is [string, string] => entry[1] !== undefined,
+		),
+	).toString();
+	return query ? `${to}?${query}` : to;
+}
+
 vi.mock("@convex/_generated/api", () => ({
 	api: {
 		progress: { overview: "overview", weeklyVolume: "weeklyVolume" },
@@ -86,6 +93,8 @@ function renderPage(locale: "en" | "nl" = "en") {
 beforeEach(() => {
 	delete search.view;
 	delete search.exercise;
+	delete search.from;
+	delete search.q;
 });
 
 it("shows one empty state with a start link for an empty account (APP-1222)", () => {
@@ -172,4 +181,39 @@ it("lists trained exercises and searches all of them (APP-1222)", () => {
 	});
 	expect(screen.getByText("Barbell Bench Press")).toBeTruthy();
 	expect(screen.queryByText("Barbell Back Squat")).toBeNull();
+});
+
+it("opens an exercise from the list and leads back to the list with its search (APP-2050)", () => {
+	search.view = "exercises";
+	search.q = "bench";
+	renderPage();
+	expect(
+		(screen.getByLabelText("Search an exercise") as HTMLInputElement).value,
+	).toBe("bench");
+	expect(
+		screen
+			.getByRole("link", { name: /Barbell Bench Press/ })
+			.getAttribute("href"),
+	).toBe(
+		"/progress?exercise=shipped%3Aexercise%3Abarbell-bench-press&from=exercises&q=bench",
+	);
+});
+
+it("shows All exercises as the way back from an exercise opened from the list (APP-2050)", () => {
+	search.exercise = "shipped:exercise:barbell-bench-press";
+	search.from = "exercises";
+	search.q = "bench";
+	renderPage();
+	expect(
+		screen.getByRole("link", { name: "All exercises" }).getAttribute("href"),
+	).toBe("/progress?view=exercises&q=bench");
+	expect(screen.queryByRole("link", { name: "Progress" })).toBeNull();
+});
+
+it("keeps Progress as the way back from an exercise opened on the overview (APP-2050)", () => {
+	search.exercise = "shipped:exercise:barbell-bench-press";
+	renderPage();
+	expect(
+		screen.getByRole("link", { name: "Progress" }).getAttribute("href"),
+	).toBe("/progress");
 });
