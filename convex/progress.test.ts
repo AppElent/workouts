@@ -382,7 +382,7 @@ describe("overview", () => {
 		});
 	});
 
-	it("keeps a recent record behind many older records written later", async () => {
+	it("keeps a recent record behind many older or manual records written later", async () => {
 		const { t, session, overview, ids } = await account();
 		const [press] = await session("2026-11-16", [
 			{ exercise: "press", weight: 100, reps: 5 },
@@ -400,6 +400,15 @@ describe("overview", () => {
 				source: "calculated",
 				sourceSetId: press,
 			});
+			for (let row = 0; row < 250; row++)
+				await ctx.db.insert("oneRepMaxes", {
+					userId: "alice",
+					exerciseId: ids.press,
+					value: 90,
+					unit: "kg",
+					date: at("2026-01-01"),
+					source: "manual",
+				});
 			for (let row = 0; row < 1100; row++)
 				await ctx.db.insert("oneRepMaxes", {
 					userId: "alice",

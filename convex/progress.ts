@@ -75,15 +75,15 @@ const TOP_LIFTS = 5;
 /**
  * Read budgets that keep the overview inside Convex's per-query limits: the
  * newest sessions and their sets are read first, so a very large account loses
- * only its oldest weeks.
+ * only its oldest weeks. Together they stay under 26,000 of the 32,000 documents
+ * a query may read.
  */
 const SESSION_BUDGET = 400;
-const SET_BUDGET = 8000;
-const RECORD_BUDGET = 1000;
+const SET_BUDGET = 16000;
+/** Reference rows read for the records, across every exercise. */
+const RECORD_BUDGET = 4000;
 /** Body-metric rows scanned, newest first, for the day of the latest weigh-in. */
 const WEIGH_IN_SCAN = 5000;
-/** Reference rows read per recently trained exercise. */
-const EXERCISE_RECORD_BUDGET = 200;
 const RECENT_RECORDS = 3;
 /** Days of weigh-ins the body-weight tile draws. */
 const WEIGHT_DAYS = 42;
@@ -297,30 +297,40 @@ async function recentRecords(
 	const byExercise = new Map<string, Doc<"oneRepMaxes">[]>();
 	const add = (record: Doc<"oneRepMaxes">) => {
 		if (!record.sourceSetId) return;
-		byExercise.set(record.exerciseId, [
-			...(byExercise.get(record.exerciseId) ?? []),
-			record,
-		]);
+		const rows = byExercise.get(record.exerciseId) ?? [];
+		rows.push(record);
+		byExercise.set(record.exerciseId, rows);
 	};
-	// The table has no date index, so a capped scan by insertion order could
+	// The table has no date index, so a scan by insertion order alone could
 	// drop a recent record behind many older rows written later. Read every
-	// recently trained exercise through its own index; the capped scan only
-	// fills in exercises not trained in the overview's weeks.
-	for (const exerciseId of trained)
-		for (const record of await ctx.db
+	// recently trained exercise (newest first) through its own index, keeping
+	// an exercise only when all its rows fit the budget; what is left of the
+	// budget fills in exercises not trained in the overview's weeks.
+	let reads = 0;
+	for (const exerciseId of trained) {
+		const rows: Doc<"oneRepMaxes">[] = [];
+		let complete = true;
+		for await (const record of ctx.db
 			.query("oneRepMaxes")
 			.withIndex("by_user_exercise", (q) =>
 				q.eq("userId", userId).eq("exerciseId", exerciseId),
-			)
+			)) {
+			if (++reads > RECORD_BUDGET) {
+				complete = false;
+				break;
+			}
+			rows.push(record);
+		}
+		if (!complete) break;
+		for (const record of rows) add(record);
+	}
+	if (reads < RECORD_BUDGET)
+		for (const record of await ctx.db
+			.query("oneRepMaxes")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
 			.order("desc")
-			.take(EXERCISE_RECORD_BUDGET))
-			add(record);
-	for (const record of await ctx.db
-		.query("oneRepMaxes")
-		.withIndex("by_user", (q) => q.eq("userId", userId))
-		.order("desc")
-		.take(RECORD_BUDGET))
-		if (!trained.has(record.exerciseId)) add(record);
+			.take(RECORD_BUDGET - reads))
+			if (!trained.has(record.exerciseId)) add(record);
 	const newest: {
 		record: Doc<"oneRepMaxes">;
 		kind: "measured" | "estimated";
