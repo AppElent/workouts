@@ -15,6 +15,7 @@ const set = (
 	unit: "kg" as const,
 	performanceVerified: true,
 	setType: "working" as const,
+	sessionStatus: "completed" as const,
 });
 
 describe("exerciseTrend", () => {
@@ -36,9 +37,23 @@ describe("exerciseTrend", () => {
 				barbell,
 			),
 		).toEqual([
-			{ date: 1, record: 110, source: "calculated" },
-			{ date: 1, session: 110 },
+			// A record and a session at one instant share a point.
+			{ date: 1, record: 110, source: "calculated", session: 110 },
 			{ date: 2, session: 116.7 },
 		]);
+	});
+
+	it("leaves out active and cancelled sessions, as the overview does (APP-2068)", () => {
+		expect(
+			exerciseTrend(
+				[],
+				[
+					set("a", 1, 100, 5),
+					{ ...set("b", 2, 105, 5), sessionStatus: "cancelled" as const },
+					{ ...set("c", 3, 110, 5), sessionStatus: "active" as const },
+				],
+				barbell,
+			),
+		).toEqual([{ date: 1, session: 116.7 }]);
 	});
 });

@@ -66,23 +66,24 @@ describe("markUncountedWeights", () => {
 });
 
 describe("weightTrendSpan", () => {
-	it("counts days under two weeks and whole weeks after", () => {
-		const start = day("2026-12-01T07:00:00Z");
-		expect(weightTrendSpan(start, day("2026-12-04T07:30:00Z"))).toEqual({
+	const start = day("2026-12-01T07:00:00Z");
+	const span = (end: string, offset = 0) =>
+		weightTrendSpan(start, day(end), offset);
+
+	it("counts local calendar days under two weeks", () => {
+		expect(span("2026-12-04T06:00:00Z")).toEqual({ unit: "days", count: 3 });
+		expect(span("2026-12-01T10:00:00Z")).toEqual({ unit: "days", count: 0 });
+		// 23:30 local on Dec 1 in UTC+1 is still the same day as 08:00.
+		expect(span("2026-12-01T22:30:00Z", 60)).toEqual({
 			unit: "days",
-			count: 3,
+			count: 0,
 		});
-		expect(weightTrendSpan(start, day("2026-12-01T19:00:00Z"))).toEqual({
-			unit: "days",
-			count: 1,
-		});
-		expect(weightTrendSpan(start, day("2026-12-15T07:00:00Z"))).toEqual({
-			unit: "weeks",
-			count: 2,
-		});
-		expect(weightTrendSpan(start, day("2027-01-11T07:00:00Z"))).toEqual({
-			unit: "weeks",
-			count: 6,
-		});
+	});
+
+	it("counts whole weeks rounded down after that", () => {
+		expect(span("2026-12-15T07:00:00Z")).toEqual({ unit: "weeks", count: 2 });
+		expect(span("2027-01-09T07:00:00Z")).toEqual({ unit: "weeks", count: 5 });
+		expect(span("2027-01-11T07:00:00Z")).toEqual({ unit: "weeks", count: 5 });
+		expect(span("2027-01-12T07:00:00Z")).toEqual({ unit: "weeks", count: 6 });
 	});
 });

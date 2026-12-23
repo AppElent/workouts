@@ -44,16 +44,22 @@ export function countsAsWeight(row: {
 const DAY_MS = 86_400_000;
 
 /**
- * The span a weight trend really covers, for its wording (APP-2068): days
- * under two weeks, else whole weeks. Two weigh-ins a few days apart read
- * "in 4 days", not the window's "in 6 weeks".
+ * The span a weight trend really covers, for its wording (APP-2068): local
+ * calendar days under two weeks, else whole weeks rounded down, so 41 days
+ * is 5 weeks and only 42 or more says "6 weeks". Two weigh-ins on one local
+ * day are 0 days, which the cards word as "today".
  */
 export function weightTrendSpan(
 	firstDate: number,
 	lastDate: number,
+	utcOffsetMinutes: number,
 ): { unit: "days" | "weeks"; count: number } {
-	const days = Math.max(1, Math.round((lastDate - firstDate) / DAY_MS));
+	const days = Math.round(
+		(Date.parse(isoDateAt(lastDate, utcOffsetMinutes)) -
+			Date.parse(isoDateAt(firstDate, utcOffsetMinutes))) /
+			DAY_MS,
+	);
 	return days < 14
-		? { unit: "days", count: days }
-		: { unit: "weeks", count: Math.round(days / 7) };
+		? { unit: "days", count: Math.max(0, days) }
+		: { unit: "weeks", count: Math.floor(days / 7) };
 }

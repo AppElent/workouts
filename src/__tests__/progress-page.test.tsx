@@ -250,4 +250,18 @@ it("describes the span the weigh-ins really cover (APP-2068)", () => {
 	overview = weighIns(82.4, 82.4);
 	renderPage("nl");
 	expect(screen.getByText("= gelijk aan 3 dagen geleden")).toBeTruthy();
+	cleanup();
+	overview = {
+		...weighIns(82.4, 82.1),
+		bodyWeight: {
+			latest: { date: at("2026-12-04"), weight: 82.1, unit: "kg" },
+			points: [
+				{ date: at("2026-12-04") - 3_600_000, weight: 82.4, unit: "kg" },
+				{ date: at("2026-12-04"), weight: 82.1, unit: "kg" },
+			],
+		},
+	};
+	renderPage();
+	expect(screen.getByText("▼ 0.3 kg today")).toBeTruthy();
+	expect(screen.queryByText("Weight · 6 weeks")).toBeNull();
 });

@@ -30,6 +30,9 @@ export const progress: typeof progressEn = {
 		weightDown: "▼ {n} kg in {span}",
 		weightUp: "▲ {n} kg in {span}",
 		weightSame: "= gelijk aan {span} geleden",
+		weightDownToday: "▼ {n} kg vandaag",
+		weightUpToday: "▲ {n} kg vandaag",
+		weightSameToday: "= gelijk aan eerder vandaag",
 		weightSpan: {
 			days: { one: "1 dag", other: "{count} dagen" },
 			weeks: { one: "1 week", other: "{count} weken" },

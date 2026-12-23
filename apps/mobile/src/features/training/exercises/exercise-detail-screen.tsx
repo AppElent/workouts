@@ -444,7 +444,11 @@ function ProgressTab({
 	currentOrm,
 }: {
 	exerciseId: ExerciseId | undefined;
-	history: Parameters<typeof sessionEstimates>[0] | undefined;
+	history:
+		| (Parameters<typeof sessionEstimates>[0][number] & {
+				sessionStatus?: string;
+		  })[]
+		| undefined;
 	exercise: Parameters<typeof sessionEstimates>[1];
 	repMaxes: readonly { reps: number; valueKg: number }[];
 	currentOrm: { value: number } | null;
@@ -467,7 +471,13 @@ function ProgressTab({
 	const sessionPoints = useMemo(
 		() =>
 			dayPoints(
-				dailyBestEstimates(sessionEstimates(history ?? [], exercise)),
+				dailyBestEstimates(
+					sessionEstimates(
+						// Completed sessions only, as the overview counts them.
+						(history ?? []).filter((set) => set.sessionStatus === "completed"),
+						exercise,
+					),
+				),
 				locale,
 			),
 		[history, exercise, locale],
