@@ -11,12 +11,7 @@ import {
 
 /** Why an AI call did not produce a result, as the screens explain it. */
 export type NutritionAiFailure =
-	| "offline"
-	| "limit"
-	| "unavailable"
-	| "tooLarge"
-	| "timeout"
-	| "failed";
+	"offline" | "limit" | "unavailable" | "tooLarge" | "timeout" | "failed";
 
 /** An answer later than this is treated as failed; the input stays. */
 export const AI_TIMEOUT_MS = 30_000;

@@ -47,8 +47,7 @@ export interface NutritionDay {
 }
 
 export type NutritionDayState =
-	| { status: "loading" }
-	| { status: "ready"; day: NutritionDay };
+	{ status: "loading" } | { status: "ready"; day: NutritionDay };
 
 type ServerDay = FunctionReturnType<typeof api.nutritionDiary.day>;
 type ServerGoals = FunctionReturnType<typeof api.nutritionGoals.forDate>;

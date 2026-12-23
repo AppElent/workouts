@@ -23,12 +23,7 @@ export type LogOutcome = "continue" | "close";
  * corrected shipped record is still listed — shown as "Catalogus".
  */
 export type FoodBrowserTab =
-	| "pool"
-	| "recent"
-	| "favorites"
-	| "combos"
-	| "recipes"
-	| "all";
+	"pool" | "recent" | "favorites" | "combos" | "recipes" | "all";
 export type FoodFilter = FoodBrowserTab;
 
 export function servingChoices(

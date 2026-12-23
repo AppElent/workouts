@@ -60,10 +60,7 @@ import {
 } from "./typed-recognition";
 
 export type AssistanceProblem =
-	| "noFood"
-	| "matchFailed"
-	| "notApplied"
-	| NutritionAiFailure;
+	"noFood" | "matchFailed" | "notApplied" | NutritionAiFailure;
 
 /** A follow-up that answers the AI's question: what was asked, then the answer. */
 export const ANSWER_MARK = " → ";

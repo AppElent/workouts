@@ -58,9 +58,7 @@ export function toHostedSessionDto(
 }
 
 type HostedTable =
-	| "hostedWorkouts"
-	| "hostedWorkoutParticipants"
-	| "hostedWorkoutSubmissions";
+	"hostedWorkouts" | "hostedWorkoutParticipants" | "hostedWorkoutSubmissions";
 
 /** For a session recorded after the fact; see `startSession`. */
 type Recorded = { startTime: number; endTime?: number };
