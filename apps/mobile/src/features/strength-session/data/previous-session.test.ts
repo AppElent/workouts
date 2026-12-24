@@ -148,6 +148,16 @@ describe("previousSetOf", () => {
 		]);
 	});
 
+	it("orders two sets logged with the same number by time, as the plan does (APP-884)", () => {
+		const twice = [
+			{ ...set(1, "working", 80), loggedAt: 2000 },
+			{ ...set(1, "working", 70), loggedAt: 1500 },
+		];
+		expect(previousSetsOf(twice, "bench").map((s) => s.weight)).toEqual([
+			70, 80,
+		]);
+	});
+
 	it("matches a working set by its place among working sets", () => {
 		expect(previousSetOf(last, "bench", 1)).toEqual({
 			kg: 90,

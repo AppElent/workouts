@@ -3,10 +3,10 @@ import { useMutation, useQueries, useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { Text } from "react-native";
-import * as ExerciseRoute from "../../../../app/(app)/exercise/[id]";
-import * as ExerciseSheetRoute from "../../../../app/(app)/exercise-sheet/[id]";
-import * as LibraryRoute from "../../../../app/(app)/exercises";
-import { renderApp } from "../../../test-support/render-app";
+import * as ExerciseRoute from "../../../../../app/(app)/exercise/[id]";
+import * as ExerciseSheetRoute from "../../../../../app/(app)/exercise-sheet/[id]";
+import * as LibraryRoute from "../../../../../app/(app)/exercises";
+import { renderApp } from "../../../../test-support/render-app";
 
 const squat = "shipped:exercise:barbell-back-squat";
 const rollout = "shipped:exercise:ab-wheel-rollout";

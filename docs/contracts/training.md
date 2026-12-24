@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 2.7.0
+version: 3.0.0
 status: current
 ---
 
@@ -154,9 +154,10 @@ references. Studies: [training](../../designs/app/training_final.html),
   its references snapshotted, and last time's working Sets of the exercise
   (every set but warm-ups, in set order) as its Planned Sets. Last time is the
   session its "Last time" compares with (the latest completed one with the same
-  name and no Routine), so plan and "Last time" agree; without one, or when it
-  holds no working Set of the exercise, the latest session that logged one
-  (APP-884). Without history it starts as an ad hoc exercise. A pound plan
+  name and no Routine among the 50 latest sessions), so plan and "Last time"
+  agree; without one, or when it holds no working Set of the exercise, the
+  session of the latest working Set among the exercise's 100 latest Sets
+  (APP-884). Sets with the same number go by time on both sides. Without history it starts as an ad hoc exercise. A pound plan
   shows and logs in pounds, as planned. A long session name shrinks a little
   in the header before it truncates. It then opens the session, so the
   session, set editor, percentages, Krachtprofiel and recap are the ones above.

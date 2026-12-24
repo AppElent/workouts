@@ -46,13 +46,17 @@ export function previousSetOf(
 }
 
 /** One exercise's sets in the previous session, in the order they were done. */
-export function previousSetsOf<T extends SetLike & { setNumber: number }>(
-	sets: readonly T[],
-	exerciseId: string,
-) {
+export function previousSetsOf<
+	T extends SetLike & { setNumber: number; loggedAt?: number },
+>(sets: readonly T[], exerciseId: string) {
+	// Ties (two devices logged the same number) go by time, as the server's
+	// plan from last time orders them (APP-884).
 	return sets
 		.filter((set) => set.exerciseId === exerciseId)
-		.sort((a, b) => a.setNumber - b.setNumber);
+		.sort(
+			(a, b) =>
+				a.setNumber - b.setNumber || (a.loggedAt ?? 0) - (b.loggedAt ?? 0),
+		);
 }
 
 /** Picks the comparison session: same routine first, else same name. */

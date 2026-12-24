@@ -698,6 +698,39 @@ describe("Train now: a session for one exercise", () => {
 		]);
 	});
 
+	it("falls back to the latest session when the same-name one logged only warm-ups", async () => {
+		const athlete = athleteOf();
+		const logOne = async (
+			name: string,
+			reps: number,
+			setType: "warmup" | "working",
+		) => {
+			const sessionId = await athlete.mutation(api.workoutSessions.create, {
+				name,
+			});
+			await logSet(athlete, {
+				sessionId,
+				exerciseId,
+				setNumber: 1,
+				reps,
+				weight: 40,
+				unit: "kg",
+				setType,
+			});
+			await athlete.mutation(api.workoutSessions.finish, { id: sessionId });
+		};
+		await logOne("Push day", 4, "working");
+		await logOne("Barbell Bench Press", 10, "warmup");
+
+		const id = await athlete.mutation(api.workoutSessions.create, {
+			exerciseId,
+		});
+		const session = await athlete.query(api.workoutSessions.getById, { id });
+		expect(session?.exercises?.[0]?.plannedSets).toEqual([
+			{ reps: 4, weight: 40, unit: "kg", percentOfOneRepMax: null },
+		]);
+	});
+
 	it("plans an exercise it adds to an active session from last time", async () => {
 		const athlete = athleteOf();
 		const earlier = await athlete.mutation(api.workoutSessions.create, {});
