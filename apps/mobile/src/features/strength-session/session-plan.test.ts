@@ -2828,6 +2828,46 @@ describe("pound plans (APP-884)", () => {
 		expect(rows.map((row) => row.done)).toEqual([true, false]);
 	});
 
+	it("logs what a restored load shows after a manual 1RM is cleared", () => {
+		const saved = facts({
+			measured: null,
+			savedManual: { value: 100, date: 1 },
+		});
+		let plan = seedPlan(
+			[
+				{
+					exerciseId: "squat",
+					plannedSets: [
+						{ reps: 5, weight: 175, unit: "lbs", percentOfOneRepMax: 80 },
+					],
+				},
+			],
+			[],
+			() => saved,
+		);
+		plan = setManual(plan, "squat", 110, saved).plan;
+		const repriced = firstOpen(plan);
+		plan = updateRow(
+			plan,
+			repriced.id,
+			applyPercent(repriced, 80, { value: 110 }, saved),
+		);
+		plan = clearManual(plan, "squat", saved).plan;
+		const row = firstOpen(plan);
+		expect(shownLoad(row)).toBe(175);
+		expect(payloadFor(row, 1).weight).toBeCloseTo(175, 3);
+	});
+
+	it("keeps a logged pound set's target in pounds when it is reopened", () => {
+		const plan = seedPlan(
+			[{ exerciseId: "squat", plannedSets: [] }],
+			[lbSet("logged-1", 1)],
+			lookup,
+		);
+		const logged = rowsOf(plan, "squat")[0] as PlanSet;
+		expect(logged.plan).toMatchObject({ reps: 5, unit: "lbs" });
+	});
+
 	it("still counts a unit switched here as a change", () => {
 		const plan = pounds(SQUAT_LB);
 		const row = firstOpen(plan);

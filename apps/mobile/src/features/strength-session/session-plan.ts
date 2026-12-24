@@ -488,7 +488,15 @@ function rowFromServer(set: ServerSet): PlanSet {
 		exerciseId: set.exerciseId,
 		kg,
 		...(hasPlannedTarget(set) && set.plannedReps !== undefined
-			? { plan: { kg, reps: set.plannedReps, percent: null } }
+			? {
+					plan: {
+						kg,
+						reps: set.plannedReps,
+						percent: null,
+						// Its target was in the unit it was logged in (APP-884).
+						...(set.unit === "lbs" ? { unit: "lbs" as const } : {}),
+					},
+				}
 			: {}),
 		...(set.unit === "lbs" ? { typedLbs: set.weight } : {}),
 		reps: set.reps,
@@ -1658,6 +1666,9 @@ export function clearManual(
 					? {
 							...row,
 							kg: row.basePlanKg,
+							// The restored load, not a pound value typed for the repriced one.
+							typedLbs: undefined,
+							lbStep: undefined,
 							basePlanKg: undefined,
 							...(row.plan
 								? { plan: { ...row.plan, kg: row.basePlanKg } }
