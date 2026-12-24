@@ -16,6 +16,7 @@ import {
 	type LoadUnit,
 	type MeasuredExercise,
 	type NextLoadSuggestion,
+	POUND_LOAD_STEP,
 	recapBest,
 	remainingPlan,
 	roundLoad,
@@ -125,6 +126,11 @@ export interface SessionPlan {
 	removed: string[];
 	lastFilled: string[];
 	restDefault: number;
+	/**
+	 * The server's Planned Sets this plan last took in, per exercise, as
+	 * `plannedKey` gives them. Absent means none, also in plans saved before it.
+	 */
+	planned?: Record<string, string>;
 }
 
 export interface ExerciseFacts {
@@ -168,13 +174,12 @@ function newRowId() {
 const near = (a: number, b: number) => Math.abs(a - b) < EPSILON;
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-const LB_STEP = 5;
 /** Lbs always step by 5 lb; kg by the exercise's own step. */
 export function loadStep(unit: LoadUnit, stepKg: number) {
-	return unit === "lbs" ? LB_STEP : stepKg;
+	return unit === "lbs" ? POUND_LOAD_STEP : stepKg;
 }
 const nearestLbStep = (kg: number) =>
-	Math.round(convertLoad(kg, "kg", "lbs") / LB_STEP) * LB_STEP;
+	Math.round(convertLoad(kg, "kg", "lbs") / POUND_LOAD_STEP) * POUND_LOAD_STEP;
 export function snapLoad(kg: number, stepKg: number, unit: LoadUnit = "kg") {
 	if (unit === "lbs") return convertLoad(nearestLbStep(kg), "lbs", "kg");
 	return roundLoad(kg, stepKg);
@@ -206,7 +211,7 @@ export function stepLoad(
 ): PlanSet {
 	const floor = facts.bodyweight ? 0 : facts.stepKg;
 	if (row.unit === "lbs") {
-		const pounds = nearestLbStep(row.kg) + LB_STEP * direction;
+		const pounds = nearestLbStep(row.kg) + POUND_LOAD_STEP * direction;
 		const kg = convertLoad(pounds, "lbs", "kg");
 		return kg < floor - EPSILON
 			? row
@@ -542,6 +547,30 @@ export function emptyPlan(restDefault = DEFAULT_REST_SECONDS): SessionPlan {
 		restDefault,
 	};
 }
+/** One exercise's server Planned Sets, to tell when another client replans it. */
+function plannedKey(plannedSets: ServerExercise["plannedSets"]) {
+	return JSON.stringify(
+		plannedSets.map(({ reps, weight, unit, percentOfOneRepMax }) => [
+			reps,
+			weight,
+			unit,
+			percentOfOneRepMax ?? null,
+		]),
+	);
+}
+const NO_PLAN = plannedKey([]);
+function withPlannedKey(
+	plan: SessionPlan,
+	exercise: ServerExercise,
+): SessionPlan {
+	const key = plannedKey(exercise.plannedSets);
+	if ((plan.planned?.[exercise.exerciseId] ?? NO_PLAN) === key) return plan;
+	const { [exercise.exerciseId]: _old, ...rest } = plan.planned ?? {};
+	return {
+		...plan,
+		planned: key === NO_PLAN ? rest : { ...rest, [exercise.exerciseId]: key },
+	};
+}
 function seedExercise(
 	plan: SessionPlan,
 	exercise: ServerExercise,
@@ -552,7 +581,7 @@ function seedExercise(
 		.filter((set) => set.exerciseId === exercise.exerciseId)
 		.sort((a, b) => a.setNumber - b.setNumber);
 	return {
-		...plan,
+		...withPlannedKey(plan, exercise),
 		order: [
 			...plan.order,
 			{ kind: "exercise", exerciseId: exercise.exerciseId },
@@ -680,6 +709,48 @@ function slotIntoGroup(
 		rounds: [...group.rounds.slice(0, at), extra, ...group.rounds.slice(at)],
 	});
 }
+/**
+ * Planned Sets another client gave an exercise already open here, such as an
+ * agent planning it after adding it. They take over its rows only while
+ * nothing is logged for it and no row has input from this device; otherwise
+ * the local plan stays and only the new targets are noted as seen.
+ */
+function replanExercise(
+	plan: SessionPlan,
+	exercise: ServerExercise,
+	serverSets: ServerSet[],
+	getFacts: PlanFacts,
+): SessionPlan {
+	const id = exercise.exerciseId;
+	const noted = withPlannedKey(plan, exercise);
+	if (noted === plan || exercise.plannedSets.length === 0) return noted;
+	const rows = plan.sets[id];
+	const untouched =
+		rows !== undefined &&
+		!groupOfExercise(plan, id) &&
+		!serverSets.some((set) => set.exerciseId === id) &&
+		rows.every(
+			(row) =>
+				!row.done &&
+				!row.setId &&
+				!row.edited &&
+				!isUnsaved(row) &&
+				!offStart(row),
+		);
+	if (!untouched) return noted;
+	const facts = getFacts(id);
+	return {
+		...noted,
+		sets: {
+			...noted.sets,
+			[id]: exercise.plannedSets.map((planned) =>
+				plannedRow(noted, id, planned, facts),
+			),
+		},
+		// Targets without a load take last time's again.
+		lastFilled: noted.lastFilled.filter((other) => other !== id),
+	};
+}
 /** Server state wins for logged sets. Open sets and the session's shape stay local. */
 export function reconcilePlan(
 	plan: SessionPlan,
@@ -771,6 +842,12 @@ export function reconcilePlan(
 		next = seedExercise(next, exercise, serverSets, getFacts(id));
 		for (const set of serverSets)
 			if (set.exerciseId === id) linked.add(set._id);
+	}
+	for (const exercise of exercises) {
+		const replanned = replanExercise(next, exercise, serverSets, getFacts);
+		if (replanned === next) continue;
+		changed = true;
+		next = replanned;
 	}
 	for (const set of serverSets) {
 		if (linked.has(set._id)) continue;
