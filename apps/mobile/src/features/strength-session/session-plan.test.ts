@@ -2691,6 +2691,22 @@ describe("planned sets that arrive for an open exercise", () => {
 				),
 			).toHaveLength(2);
 	});
+	it("leave the plan alone once a planned set was deleted here", () => {
+		const plan = seedPlan(
+			planned([target(5, 100), target(5, 100)]),
+			[],
+			lookup,
+		);
+		const [first, second] = rowsOf(plan, "squat") as [PlanSet, PlanSet];
+		const one = removeRow(plan, first.id);
+		const none = removeRow(one, second.id);
+		expect(
+			shown(reconcilePlan(one, planned([target(3, 110)]), [], lookup)),
+		).toEqual([[5, 100, false]]);
+		expect(
+			shown(reconcilePlan(none, planned([target(3, 110)]), [], lookup)),
+		).toEqual([]);
+	});
 	it("keep the device's plan when the server plan is unchanged", () => {
 		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
 		expect(reconcilePlan(plan, planned([target(5, 100)]), [], lookup)).toBe(

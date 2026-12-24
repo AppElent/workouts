@@ -737,8 +737,12 @@ function replanExercise(
 	const noted = withPlannedKey(plan, exercise);
 	if (noted === plan || exercise.plannedSets.length === 0) return noted;
 	const rows = plan.sets[id];
+	// Fewer planned rows than the targets last taken in means a set was deleted here.
+	const before = (JSON.parse(plan.planned?.[id] ?? NO_PLAN) as unknown[])
+		.length;
 	const untouched =
 		rows !== undefined &&
+		rows.filter((row) => row.plan !== undefined).length === before &&
 		!groupOfExercise(plan, id) &&
 		!serverSets.some((set) => set.exerciseId === id) &&
 		rows.every(
