@@ -2667,6 +2667,30 @@ describe("planned sets that arrive for an open exercise", () => {
 		const next = reconcilePlan(chosen, planned([target(3, 110)]), [], lookup);
 		expect(shown(next)).toEqual([[5, 100, false]]);
 	});
+	it("take over an exercise added on this device", () => {
+		const added = addExerciseToPlan(emptyPlan(), "squat", SQUAT).plan;
+		const next = reconcilePlan(added, planned([target(5, 100)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 100, false]]);
+	});
+	it("keep what was typed into the set an exercise was added with", () => {
+		const added = addExerciseToPlan(emptyPlan(), "squat", SQUAT).plan;
+		const row = rowsOf(added, "squat")[0] as PlanSet;
+		const typed = updateRow(added, row.id, { ...row, kg: 60, reps: 5 });
+		const next = reconcilePlan(typed, planned([target(5, 100)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 60, false]]);
+	});
+	it("leave the plan alone once a set was added here", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const warm = addWarmup(plan, "squat", SQUAT).plan;
+		const repeated = repeatRow(plan, firstOpen(plan).id).plan;
+		for (const local of [warm, repeated])
+			expect(
+				rowsOf(
+					reconcilePlan(local, planned([target(3, 110)]), [], lookup),
+					"squat",
+				),
+			).toHaveLength(2);
+	});
 	it("keep the device's plan when the server plan is unchanged", () => {
 		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
 		expect(reconcilePlan(plan, planned([target(5, 100)]), [], lookup)).toBe(

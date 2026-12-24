@@ -82,6 +82,8 @@ export interface PlanSet {
 	loggedPercent?: number | null;
 	plan?: PlanTarget;
 	free?: boolean;
+	/** The empty set an exercise added on this device starts with, as it started. */
+	starter?: { kg: number; reps: number };
 	blank?: boolean;
 	carried?: boolean;
 	pricedKg?: number;
@@ -712,9 +714,19 @@ function slotIntoGroup(
 /**
  * Planned Sets another client gave an exercise already open here, such as an
  * agent planning it after adding it. They take over its rows only while
- * nothing is logged for it and no row has input from this device; otherwise
+ * nothing is logged for it and its rows are still the plan, or the empty
+ * set it was added with, without input from this device; otherwise
  * the local plan stays and only the new targets are noted as seen.
  */
+/** The empty set an exercise was added with, still without input. */
+const asStarted = (row: PlanSet) =>
+	row.starter !== undefined &&
+	near(row.kg, row.starter.kg) &&
+	row.reps === row.starter.reps &&
+	row.unit === "kg" &&
+	row.kind === "working" &&
+	row.rpe === null &&
+	noteOf(row) === "";
 function replanExercise(
 	plan: SessionPlan,
 	exercise: ServerExercise,
@@ -731,6 +743,8 @@ function replanExercise(
 		!serverSets.some((set) => set.exerciseId === id) &&
 		rows.every(
 			(row) =>
+				// A set added here, such as a warm-up or a repeat, is input too.
+				(row.plan !== undefined || asStarted(row)) &&
 				!row.done &&
 				!row.setId &&
 				!row.edited &&
@@ -1323,7 +1337,11 @@ export function addExerciseToPlan(
 			refused: true,
 			note: { code: "alreadyInSession" },
 		};
-	const first = setBlank(exerciseId, facts);
+	const blank = setBlank(exerciseId, facts);
+	const first: PlanSet = {
+		...blank,
+		starter: { kg: blank.kg, reps: blank.reps },
+	};
 	return {
 		plan: {
 			...plan,
