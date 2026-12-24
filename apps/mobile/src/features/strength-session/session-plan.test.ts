@@ -2562,3 +2562,162 @@ describe("next-load suggestions (APP-1223)", () => {
 		expect(acceptSuggestions(after, "squat", hit(95), SQUAT)).toBe(after);
 	});
 });
+
+describe("planned sets that arrive for an open exercise", () => {
+	const target = (reps: number, weight: number) => ({
+		reps,
+		weight,
+		unit: "kg" as const,
+	});
+	const planned = (plannedSets: ReturnType<typeof target>[]) => [
+		{ exerciseId: "squat", plannedSets },
+	];
+	const shown = (plan: SessionPlan) =>
+		rowsOf(plan, "squat").map((row) => [row.reps, row.kg, row.done]);
+	it("take over an exercise added without a plan", () => {
+		const plan = seedPlan(planned([]), [], lookup);
+		const next = reconcilePlan(
+			plan,
+			planned([target(5, 100), target(5, 100)]),
+			[],
+			lookup,
+		);
+		expect(shown(next)).toEqual([
+			[5, 100, false],
+			[5, 100, false],
+		]);
+		expect(
+			reconcilePlan(
+				next,
+				planned([target(5, 100), target(5, 100)]),
+				[],
+				lookup,
+			),
+		).toBe(next);
+	});
+	it("replace an earlier plan the device left untouched", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const next = reconcilePlan(
+			plan,
+			planned([target(3, 110), target(3, 110)]),
+			[],
+			lookup,
+		);
+		expect(shown(next)).toEqual([
+			[3, 110, false],
+			[3, 110, false],
+		]);
+	});
+	it("leave the plan alone once a set is logged", () => {
+		const plan = seedPlan(
+			planned([target(5, 100), target(5, 100)]),
+			[],
+			lookup,
+		);
+		const logged = log(plan, firstOpen(plan), "a");
+		const server = [
+			{
+				_id: "a",
+				exerciseId: "squat",
+				setNumber: 1,
+				reps: 5,
+				weight: 100,
+				unit: "kg" as const,
+				setType: "working" as const,
+			},
+		];
+		const next = reconcilePlan(
+			logged,
+			planned([target(3, 110)]),
+			server,
+			lookup,
+			new Set(["a"]),
+		);
+		expect(shown(next)).toEqual([
+			[5, 100, true],
+			[5, 100, false],
+		]);
+	});
+	it("leave the plan alone once a row has input from this device", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const row = firstOpen(plan);
+		const edited = updateRow(plan, row.id, { ...row, reps: 8, edited: true });
+		const next = reconcilePlan(edited, planned([target(3, 110)]), [], lookup);
+		expect(shown(next)).toEqual([[8, 100, false]]);
+		// The new targets count as seen, so a later edit is never overwritten.
+		expect(reconcilePlan(next, planned([target(3, 110)]), [], lookup)).toBe(
+			next,
+		);
+	});
+	it("leave the plan alone once a suggestion was accepted here", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const row = firstOpen(plan);
+		const accepted = updateRow(
+			plan,
+			row.id,
+			acceptSuggestion(row, { kg: 102.5, reps: 5, load: 0, count: 1 }),
+		);
+		const next = reconcilePlan(accepted, planned([target(3, 110)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 102.5, false]]);
+	});
+	it("leave the plan alone once a percentage was chosen here", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const row = firstOpen(plan);
+		const chosen = updateRow(plan, row.id, { ...row, percentChosen: true });
+		const next = reconcilePlan(chosen, planned([target(3, 110)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 100, false]]);
+	});
+	it("take over an exercise added on this device", () => {
+		const added = addExerciseToPlan(emptyPlan(), "squat", SQUAT).plan;
+		const next = reconcilePlan(added, planned([target(5, 100)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 100, false]]);
+	});
+	it("keep what was typed into the set an exercise was added with", () => {
+		const added = addExerciseToPlan(emptyPlan(), "squat", SQUAT).plan;
+		const row = rowsOf(added, "squat")[0] as PlanSet;
+		const typed = updateRow(added, row.id, { ...row, kg: 60, reps: 5 });
+		const next = reconcilePlan(typed, planned([target(5, 100)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 60, false]]);
+	});
+	it("leave the plan alone once a set was added here", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const warm = addWarmup(plan, "squat", SQUAT).plan;
+		const repeated = repeatRow(plan, firstOpen(plan).id).plan;
+		for (const local of [warm, repeated])
+			expect(
+				rowsOf(
+					reconcilePlan(local, planned([target(3, 110)]), [], lookup),
+					"squat",
+				),
+			).toHaveLength(2);
+	});
+	it("leave the plan alone once a planned set was deleted here", () => {
+		const plan = seedPlan(
+			planned([target(5, 100), target(5, 100)]),
+			[],
+			lookup,
+		);
+		const [first, second] = rowsOf(plan, "squat") as [PlanSet, PlanSet];
+		const one = removeRow(plan, first.id);
+		const none = removeRow(one, second.id);
+		expect(
+			shown(reconcilePlan(one, planned([target(3, 110)]), [], lookup)),
+		).toEqual([[5, 100, false]]);
+		expect(
+			shown(reconcilePlan(none, planned([target(3, 110)]), [], lookup)),
+		).toEqual([]);
+	});
+	it("keep the device's plan when the server plan is unchanged", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		expect(reconcilePlan(plan, planned([target(5, 100)]), [], lookup)).toBe(
+			plan,
+		);
+	});
+	it("leave an exercise removed on this device out", () => {
+		const plan = seedPlan(planned([]), [], lookup);
+		const removed = { ...plan, order: [], sets: {}, removed: ["squat"] };
+		const next = reconcilePlan(removed, planned([target(5, 100)]), [], lookup);
+		expect(next.order).toEqual([]);
+		expect(next.sets.squat).toBeUndefined();
+	});
+});

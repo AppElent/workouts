@@ -182,8 +182,9 @@ the app; there is no separate data.
   exercise and nothing is logged for it, its references are snapshotted again
   first, so a 1RM saved after the exercise was added counts. No 1RM refuses the
   percentage. Both apps show
-  the targets as they show a Routine's; an app that already shows the exercise
-  keeps its own plan.
+  the targets as they show a Routine's. A phone that already shows the exercise
+  takes new targets in while nothing is logged for it and none of its rows has
+  input from that phone; otherwise it keeps its own plan.
 - **Logged afterwards:** a session's start (`date` and `startTime`), each Set's
   `loggedAt`, and the finish time can be given. Activities, history, volume,
   and references then see the given times. Times more than five minutes in the
