@@ -522,8 +522,10 @@ function plannedRow(
 		id: newRowId(),
 		exerciseId,
 		kg,
+		// A pound plan reads and logs in pounds, as typed (APP-884).
+		...(planned.unit === "lbs" ? { typedLbs: planned.weight } : {}),
 		reps: planned.reps,
-		unit: "kg",
+		unit: planned.unit,
 		percent,
 		kind: "working",
 		rpe: null,

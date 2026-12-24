@@ -149,6 +149,25 @@ function log(plan: SessionPlan, row: PlanSet, serverId = `s-${row.id}`) {
 }
 
 describe("seed", () => {
+	it("keeps a pound plan in pounds, so it shows and logs as planned (APP-884)", () => {
+		const plan = seedPlan(
+			[
+				{
+					exerciseId: "squat",
+					plannedSets: [
+						{ reps: 5, weight: 135, unit: "lbs", percentOfOneRepMax: null },
+					],
+				},
+			],
+			[],
+			lookup,
+		);
+		const row = rowsOf(plan, "squat")[0] as PlanSet;
+		expect(row).toMatchObject({ unit: "lbs", typedLbs: 135, done: false });
+		expect(row.kg).toBeCloseTo(61.23, 2);
+		expect(shownLoad(row)).toBe(135);
+		expect(payloadFor(row, 1)).toMatchObject({ weight: 135, unit: "lbs" });
+	});
 	it("keeps every planned working set when a warm-up was logged elsewhere", () => {
 		const server = (
 			setNumber: number,

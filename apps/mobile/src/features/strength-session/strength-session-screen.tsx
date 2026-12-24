@@ -102,7 +102,13 @@ function SessionTitle({
 			accessibilityRole="header"
 			accessible
 		>
-			<AppText variant="navTitle" numberOfLines={wrap ? undefined : 1}>
+			{/* A long name, like a Train now session's exercise, shrinks a little before it truncates (APP-884). */}
+			<AppText
+				variant="navTitle"
+				numberOfLines={wrap ? undefined : 1}
+				adjustsFontSizeToFit={!wrap}
+				minimumFontScale={0.75}
+			>
 				{name}
 			</AppText>
 			<AppText

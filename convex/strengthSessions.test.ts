@@ -668,6 +668,114 @@ describe("Train now: a session for one exercise", () => {
 		]);
 	});
 
+	it("plans from the session Last time compares with, not a later one of another name", async () => {
+		const athlete = athleteOf();
+		const logOne = async (name: string, reps: number) => {
+			const sessionId = await athlete.mutation(api.workoutSessions.create, {
+				name,
+			});
+			await logSet(athlete, {
+				sessionId,
+				exerciseId,
+				setNumber: 1,
+				reps,
+				weight: 60,
+				unit: "kg",
+				setType: "working",
+			});
+			await athlete.mutation(api.workoutSessions.finish, { id: sessionId });
+		};
+		// Last Train now of the exercise, then a heavy single in a push day.
+		await logOne("Barbell Bench Press", 5);
+		await logOne("Push day", 1);
+
+		const id = await athlete.mutation(api.workoutSessions.create, {
+			exerciseId,
+		});
+		const session = await athlete.query(api.workoutSessions.getById, { id });
+		expect(session?.exercises?.[0]?.plannedSets).toEqual([
+			{ reps: 5, weight: 60, unit: "kg", percentOfOneRepMax: null },
+		]);
+	});
+
+	it("plans an exercise it adds to an active session from last time", async () => {
+		const athlete = athleteOf();
+		const earlier = await athlete.mutation(api.workoutSessions.create, {});
+		await logSet(athlete, {
+			sessionId: earlier,
+			exerciseId,
+			setNumber: 1,
+			reps: 6,
+			weight: 70,
+			unit: "kg",
+			setType: "working",
+		});
+		await athlete.mutation(api.workoutSessions.finish, { id: earlier });
+		const squat = "shipped:exercise:barbell-back-squat";
+
+		const sessionId = await athlete.mutation(api.workoutSessions.create, {});
+		await athlete.mutation(api.workoutSessions.addExercise, {
+			sessionId,
+			exerciseId: squat,
+		});
+		await athlete.mutation(api.workoutSessions.addExercise, {
+			sessionId,
+			exerciseId,
+			planFromLastTime: true,
+		});
+		// Already in the session: its plan stays as it is.
+		await athlete.mutation(api.workoutSessions.planExercise, {
+			sessionId,
+			exerciseId,
+			unit: "kg",
+			plannedSets: [{ reps: 3, weight: 80 }],
+		});
+		await athlete.mutation(api.workoutSessions.addExercise, {
+			sessionId,
+			exerciseId,
+			planFromLastTime: true,
+		});
+		const session = await athlete.query(api.workoutSessions.getById, {
+			id: sessionId,
+		});
+		expect(session?.exercises).toEqual([
+			expect.objectContaining({ exerciseId: squat, plannedSets: [] }),
+			expect.objectContaining({
+				exerciseId,
+				plannedSets: [
+					expect.objectContaining({ reps: 3, weight: 80, unit: "kg" }),
+				],
+			}),
+		]);
+	});
+
+	it("plans the added exercise from last time before anything replans it", async () => {
+		const athlete = athleteOf();
+		const earlier = await athlete.mutation(api.workoutSessions.create, {});
+		await logSet(athlete, {
+			sessionId: earlier,
+			exerciseId,
+			setNumber: 1,
+			reps: 6,
+			weight: 70,
+			unit: "kg",
+			setType: "working",
+		});
+		await athlete.mutation(api.workoutSessions.finish, { id: earlier });
+		const sessionId = await athlete.mutation(api.workoutSessions.create, {});
+		await athlete.mutation(api.workoutSessions.addExercise, {
+			sessionId,
+			exerciseId,
+			planFromLastTime: true,
+		});
+		const session = await athlete.query(api.workoutSessions.getById, {
+			id: sessionId,
+		});
+		expect(session?.exercises?.[0]?.plannedSets).toEqual([
+			{ reps: 6, weight: 70, unit: "kg", percentOfOneRepMax: null },
+		]);
+	});
+
 	it("refuses while another session is active, and an unknown exercise", async () => {
 		const athlete = athleteOf();
 		await expect(

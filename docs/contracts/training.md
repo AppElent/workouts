@@ -152,12 +152,19 @@ references. Studies: [training](../../designs/app/training_final.html),
 - With no active session it starts a Strength Session for that exercise in one
   write (`workoutSessions.create` with `exerciseId`): named after the exercise,
   its references snapshotted, and last time's working Sets of the exercise
-  (every set but warm-ups, from the latest session that logged one, in set
-  order) as its Planned Sets. Without
-  history it starts as an ad hoc exercise. It then opens the session, so the
+  (every set but warm-ups, in set order) as its Planned Sets. Last time is the
+  session its "Last time" compares with (the latest completed one with the same
+  name and no Routine), so plan and "Last time" agree; without one, or when it
+  holds no working Set of the exercise, the latest session that logged one
+  (APP-884). Without history it starts as an ad hoc exercise. A pound plan
+  shows and logs in pounds, as planned. A long session name shrinks a little
+  in the header before it truncates. It then opens the session, so the
   session, set editor, percentages, Krachtprofiel and recap are the ones above.
-- With a session active it offers to add the exercise there and opens it; an
-  exercise already in that session opens it without asking. Cancel writes
+- With a session active it offers to add the exercise there, planned from the
+  latest session that logged a working Set of it (`addExercise` with
+  `planFromLastTime`), and opens it; an exercise already in that session opens
+  it without asking and keeps its plan. The library row shows a spinner while
+  Train now writes. Cancel writes
   nothing. Offline it still opens an active session that holds the exercise;
   adding or starting refuses, as does an unresolved active session.
 
