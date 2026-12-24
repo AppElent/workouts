@@ -324,10 +324,35 @@ export async function planSessionExercise(
 	};
 }
 
+/** How many recent sessions the phone's "Last time" looks through (`pickPrevious`). */
+const PREVIOUS_LOOKBACK = 50;
+
+/** One session's working Sets (anything but warm-ups) of an exercise, as Planned Sets, in set order. */
+async function workingSetsAsPlan(
+	ctx: QueryCtx | MutationCtx,
+	sessionId: Id<"workoutSessions">,
+	exerciseId: string,
+) {
+	const sessionSets = await ctx.db
+		.query("sets")
+		.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+		.collect();
+	return sessionSets
+		.filter((set) => set.exerciseId === exerciseId && set.setType !== "warmup")
+		.sort((a, b) => a.setNumber - b.setNumber || a.loggedAt - b.loggedAt)
+		.slice(0, SET_LIMITS.plannedSets.max)
+		.map(({ reps, weight, unit }) => ({
+			reps,
+			weight,
+			unit,
+			percentOfOneRepMax: null,
+		}));
+}
+
 /**
  * The working Sets (anything but warm-ups) of the most recent session that
- * logged one for this exercise, as
- * Planned Sets, in set order. Empty when the exercise has none yet.
+ * logged one for this exercise, as Planned Sets, in set order. Empty when the
+ * exercise has none yet.
  */
 export async function lastWorkingSetsAsPlan(
 	ctx: QueryCtx | MutationCtx,
@@ -344,25 +369,46 @@ export async function lastWorkingSetsAsPlan(
 	// Every non-warm-up set is a working set, as the phone counts them.
 	const latest = recent.find((set) => set.setType !== "warmup");
 	if (!latest) return [];
-	const sessionSets = await ctx.db
-		.query("sets")
-		.withIndex("by_session", (q) => q.eq("sessionId", latest.sessionId))
-		.collect();
-	return sessionSets
-		.filter((set) => set.exerciseId === exerciseId && set.setType !== "warmup")
-		.sort((a, b) => a.setNumber - b.setNumber || a.loggedAt - b.loggedAt)
-		.slice(0, SET_LIMITS.plannedSets.max)
-		.map(({ reps, weight, unit }) => ({
-			reps,
-			weight,
-			unit,
-			percentOfOneRepMax: null,
-		}));
+	return workingSetsAsPlan(ctx, latest.sessionId, exerciseId);
+}
+
+/**
+ * The plan for a session started for one exercise: the working Sets of the
+ * session its "Last time" compares with (the latest completed one with the same
+ * name and no Routine among the recent ones, as the phone's `pickPrevious`),
+ * so the plan and "Last time" agree (APP-884). Without one, or when it holds
+ * no working Set of the exercise, last time's working Sets of the exercise.
+ */
+async function exerciseSessionPlan(
+	ctx: MutationCtx,
+	userId: string,
+	session: Doc<"workoutSessions">,
+	exerciseId: string,
+) {
+	const recent = await ctx.db
+		.query("workoutSessions")
+		.withIndex("by_user_date", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(PREVIOUS_LOOKBACK);
+	const previous = recent.find(
+		(other) =>
+			other._id !== session._id &&
+			other.status === "completed" &&
+			!other.routineId &&
+			other.name === session.name,
+	);
+	const matched = previous
+		? await workingSetsAsPlan(ctx, previous._id, exerciseId)
+		: [];
+	return matched.length > 0
+		? matched
+		: lastWorkingSetsAsPlan(ctx, userId, exerciseId);
 }
 
 /**
  * Starts a session for one exercise: named after it unless a name is given,
- * with its references snapshotted and last time's working Sets as its plan.
+ * with its references snapshotted and last time's working Sets as its plan
+ * (see `exerciseSessionPlan`).
  */
 export async function startExerciseSession(
 	ctx: MutationCtx,
@@ -377,16 +423,47 @@ export async function startExerciseSession(
 		name: name ?? exercise.name,
 		prescriptions: [{ exerciseId, sets: 0, reps: 0, weight: 0, unit: "kg" }],
 	});
-	const plannedSets = await lastWorkingSetsAsPlan(ctx, userId, exerciseId);
-	if (plannedSets.length > 0) {
-		const session = await ctx.db.get(sessionId);
+	const session = await ctx.db.get(sessionId);
+	if (!session) return sessionId;
+	const plannedSets = await exerciseSessionPlan(
+		ctx,
+		userId,
+		session,
+		exerciseId,
+	);
+	if (plannedSets.length > 0)
 		await ctx.db.patch(sessionId, {
-			exercises: (session?.exercises ?? []).map((entry) =>
+			exercises: (session.exercises ?? []).map((entry) =>
 				entry.exerciseId === exerciseId ? { ...entry, plannedSets } : entry,
 			),
 		});
-	}
 	return sessionId;
+}
+
+/**
+ * Adds an exercise to an active session for Train now (APP-884): like
+ * `ensureSessionExercise`, and when the session did not hold it yet, planned
+ * from last time's working Sets, as a session started for it is.
+ */
+export async function addExerciseFromLastTime(
+	ctx: MutationCtx,
+	userId: string,
+	sessionId: Id<"workoutSessions">,
+	id: string,
+) {
+	const before = await requireActiveSession(ctx, userId, sessionId);
+	const exerciseId = await ensureSessionExercise(ctx, userId, sessionId, id);
+	if (before.exercises?.some((entry) => entry.exerciseId === exerciseId))
+		return exerciseId;
+	const plannedSets = await lastWorkingSetsAsPlan(ctx, userId, exerciseId);
+	if (plannedSets.length === 0) return exerciseId;
+	const session = await ctx.db.get(sessionId);
+	await ctx.db.patch(sessionId, {
+		exercises: (session?.exercises ?? []).map((entry) =>
+			entry.exerciseId === exerciseId ? { ...entry, plannedSets } : entry,
+		),
+	});
+	return exerciseId;
 }
 
 /**

@@ -57,6 +57,8 @@ interface PlanTarget {
 	byLoad?: true;
 	/** Set by an accepted suggestion, which changed the reps the session's Planned Set holds. */
 	accepted?: true;
+	/** The unit it was planned in; absent means kg, as plans were before (APP-884). */
+	unit?: "lbs";
 }
 export interface PlanSet {
 	id: string;
@@ -486,7 +488,15 @@ function rowFromServer(set: ServerSet): PlanSet {
 		exerciseId: set.exerciseId,
 		kg,
 		...(hasPlannedTarget(set) && set.plannedReps !== undefined
-			? { plan: { kg, reps: set.plannedReps, percent: null } }
+			? {
+					plan: {
+						kg,
+						reps: set.plannedReps,
+						percent: null,
+						// Its target was in the unit it was logged in (APP-884).
+						...(set.unit === "lbs" ? { unit: "lbs" as const } : {}),
+					},
+				}
 			: {}),
 		...(set.unit === "lbs" ? { typedLbs: set.weight } : {}),
 		reps: set.reps,
@@ -522,8 +532,12 @@ function plannedRow(
 		id: newRowId(),
 		exerciseId,
 		kg,
+		// A pound plan reads and logs in pounds, as typed (APP-884).
+		...(planned.unit === "lbs" && planned.weight > 0
+			? { typedLbs: planned.weight }
+			: {}),
 		reps: planned.reps,
-		unit: "kg",
+		unit: planned.unit,
 		percent,
 		kind: "working",
 		rpe: null,
@@ -533,6 +547,7 @@ function plannedRow(
 			reps: planned.reps,
 			percent,
 			...(byLoad ? { byLoad } : {}),
+			...(planned.unit === "lbs" ? { unit: "lbs" as const } : {}),
 		},
 		...(kg > 0 || facts.bodyweight ? {} : { blank: true }),
 	};
@@ -634,7 +649,8 @@ function offStart(row: PlanSet) {
 		row.rpe !== null ||
 		Boolean(
 			row.plan &&
-				(row.kind !== "working" || (!row.carried && row.unit !== "kg")),
+				(row.kind !== "working" ||
+					(!row.carried && row.unit !== (row.plan.unit ?? "kg"))),
 		)
 	);
 }
@@ -946,6 +962,9 @@ export function fillFromLast(
 		return {
 			...row,
 			kg: last.kg,
+			// The load is last time's now, not a pound value typed for the old one.
+			typedLbs: undefined,
+			lbStep: undefined,
 			reps,
 			blank: undefined,
 			...(row.plan ? { plan: { ...row.plan, kg: last.kg, reps } } : {}),
@@ -1116,6 +1135,7 @@ export function acceptSuggestion(row: PlanSet, next: RowSuggestion): PlanSet {
 			percent: null,
 			byLoad: true,
 			accepted: true,
+			...(row.plan.unit ? { unit: row.plan.unit } : {}),
 		},
 	};
 }
@@ -1646,6 +1666,9 @@ export function clearManual(
 					? {
 							...row,
 							kg: row.basePlanKg,
+							// The restored load, not a pound value typed for the repriced one.
+							typedLbs: undefined,
+							lbStep: undefined,
 							basePlanKg: undefined,
 							...(row.plan
 								? { plan: { ...row.plan, kg: row.basePlanKg } }

@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useMemo, useState } from "react";
 import {
+	ActivityIndicator,
 	Platform,
 	Pressable,
 	SectionList,
@@ -241,14 +242,17 @@ export function ExerciseLibraryScreen() {
 					)
 				}
 				renderItem={({ item, index, section }) => {
+					// Train now from the row menu writes before it opens (APP-884).
+					const training = trainNow.pendingId === item._id;
+					const busy = deleting === item._id || training;
 					const row = (accessibility = {}) => (
 						<Pressable
 							{...accessibility}
 							onPress={() => open(item)}
 							accessibilityRole="button"
 							accessibilityLabel={`${item.name}, ${c.equipmentNames[item.equipment]}`}
-							accessibilityState={{ busy: deleting === item._id }}
-							disabled={deleting === item._id}
+							accessibilityState={{ busy }}
+							disabled={busy}
 							style={({ pressed }) => [
 								styles.row,
 								index === 0 && styles.first,
@@ -265,15 +269,22 @@ export function ExerciseLibraryScreen() {
 									{!item.isDefault ? ` · ${c.personal}` : ""}
 								</AppText>
 							</View>
-							<SymbolView
-								name={{
-									ios: "chevron.right",
-									android: "chevron_right",
-									web: "chevron_right",
-								}}
-								size={12}
-								tintColor={colors.textFaint}
-							/>
+							{training ? (
+								<ActivityIndicator
+									color={colors.textMuted}
+									testID="exercise-row-training"
+								/>
+							) : (
+								<SymbolView
+									name={{
+										ios: "chevron.right",
+										android: "chevron_right",
+										web: "chevron_right",
+									}}
+									size={12}
+									tintColor={colors.textFaint}
+								/>
+							)}
 						</Pressable>
 					);
 					return (

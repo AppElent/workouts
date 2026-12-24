@@ -15,7 +15,8 @@ type Active = FunctionReturnType<typeof api.workoutSessions.getActive>;
 /**
  * Train now: starts a Strength Session with one exercise, named after it and
  * planned from last time, and opens it. With a session already active it
- * offers to add the exercise there instead (APP-871).
+ * offers to add the exercise there instead, also planned from last time
+ * (APP-871, APP-884). `pendingId` names the exercise being written.
  */
 export function useTrainExercise() {
 	// Only the active session: an error reads as unknown, like the start hook.
@@ -35,7 +36,7 @@ export function useTrainExercise() {
 	const copy = t.training;
 	const library = t.exercises;
 	const locked = useRef(false);
-	const [pending, setPending] = useState(false);
+	const [pendingId, setPendingId] = useState<string | null>(null);
 
 	async function train(exercise: { _id: string; name: string }) {
 		if (locked.current) return;
@@ -63,10 +64,11 @@ export function useTrainExercise() {
 					if (!add) return;
 					try {
 						// Busy only while writing, not while the prompt is open.
-						setPending(true);
+						setPendingId(exercise._id);
 						await addExercise({
 							sessionId: active._id,
 							exerciseId: exercise._id,
+							planFromLastTime: true,
 						});
 					} catch (error) {
 						toast.error(errorMessage(error, library.trainNowAddError));
@@ -80,7 +82,7 @@ export function useTrainExercise() {
 				toast.error(copy.onlineRequired);
 				return;
 			}
-			setPending(true);
+			setPendingId(exercise._id);
 			const id = await create({
 				exerciseId: exercise._id,
 				name: exercise.name,
@@ -90,8 +92,8 @@ export function useTrainExercise() {
 			toast.error(errorMessage(error, copy.startError));
 		} finally {
 			locked.current = false;
-			setPending(false);
+			setPendingId(null);
 		}
 	}
-	return { train, pending };
+	return { train, pending: pendingId !== null, pendingId };
 }

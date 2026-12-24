@@ -96,6 +96,7 @@ it("adds the exercise to the active session after confirming", async () => {
 		expect(mutation("workoutSessions:addExercise")).toHaveBeenCalledWith({
 			sessionId: "active-1",
 			exerciseId: squat._id,
+			planFromLastTime: true,
 		}),
 	);
 	expect(await screen.findByText("Session screen")).toBeTruthy();

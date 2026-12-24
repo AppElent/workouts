@@ -149,6 +149,25 @@ function log(plan: SessionPlan, row: PlanSet, serverId = `s-${row.id}`) {
 }
 
 describe("seed", () => {
+	it("keeps a pound plan in pounds, so it shows and logs as planned (APP-884)", () => {
+		const plan = seedPlan(
+			[
+				{
+					exerciseId: "squat",
+					plannedSets: [
+						{ reps: 5, weight: 135, unit: "lbs", percentOfOneRepMax: null },
+					],
+				},
+			],
+			[],
+			lookup,
+		);
+		const row = rowsOf(plan, "squat")[0] as PlanSet;
+		expect(row).toMatchObject({ unit: "lbs", typedLbs: 135, done: false });
+		expect(row.kg).toBeCloseTo(61.23, 2);
+		expect(shownLoad(row)).toBe(135);
+		expect(payloadFor(row, 1)).toMatchObject({ weight: 135, unit: "lbs" });
+	});
 	it("keeps every planned working set when a warm-up was logged elsewhere", () => {
 		const server = (
 			setNumber: number,
@@ -2719,5 +2738,156 @@ describe("planned sets that arrive for an open exercise", () => {
 		const next = reconcilePlan(removed, planned([target(5, 100)]), [], lookup);
 		expect(next.order).toEqual([]);
 		expect(next.sets.squat).toBeUndefined();
+	});
+});
+
+describe("pound plans (APP-884)", () => {
+	const SQUAT_LB = 135;
+	const pounds = (weight: number, reps = 5) =>
+		seedPlan(
+			[
+				{
+					exerciseId: "squat",
+					plannedSets: [1, 2].map(() => ({
+						reps,
+						weight,
+						unit: "lbs" as const,
+						percentOfOneRepMax: null,
+					})),
+				},
+			],
+			[],
+			lookup,
+		);
+	const lbSet = (id: string, setNumber: number, weight = SQUAT_LB) => ({
+		_id: id,
+		exerciseId: "squat",
+		setNumber,
+		reps: 5,
+		weight,
+		unit: "lbs" as const,
+		plannedReps: 5,
+		setType: "working" as const,
+	});
+	const lbHit = suggestNextLoad({
+		last: {
+			sets: [1, 2].map(() => ({
+				weight: SQUAT_LB,
+				unit: "lbs" as const,
+				reps: 5,
+				setType: "working" as const,
+			})),
+			targetReps: [5, 5],
+		},
+		timed: false,
+		bodyweight: false,
+		stepKg: 2.5,
+	}) as NextLoadSuggestion;
+
+	it("logs what a load filled from last time shows, not a pound value typed for none", () => {
+		const facts = { ...SQUAT, last: { kg: 61.23, reps: 5 } };
+		const plan = fillFromLast(pounds(0), "squat", facts);
+		const row = firstOpen(plan);
+		expect(row.typedLbs).toBeUndefined();
+		const attempt = beginAttempt(plan, row.id, "op-1");
+		expect(attempt?.attempt?.payload).toMatchObject({ unit: "lbs" });
+		expect(attempt?.attempt?.payload.weight).toBeCloseTo(135, 0);
+	});
+
+	it("still offers a next-load suggestion on an untouched pound plan", () => {
+		const plan = pounds(SQUAT_LB);
+		expect(suggestionFor(plan, firstOpen(plan), lbHit, SQUAT)).not.toBeNull();
+	});
+
+	it("takes a new pound plan from another client while untouched", () => {
+		const plan = pounds(SQUAT_LB);
+		const next = reconcilePlan(
+			plan,
+			[
+				{
+					exerciseId: "squat",
+					plannedSets: [1, 2].map(() => ({
+						reps: 5,
+						weight: 155,
+						unit: "lbs" as const,
+						percentOfOneRepMax: null,
+					})),
+				},
+			],
+			[],
+			lookup,
+		);
+		expect(rowsOf(next, "squat").map(shownLoad)).toEqual([155, 155]);
+	});
+
+	it("fills the untouched pound row with a set logged elsewhere", () => {
+		const plan = pounds(SQUAT_LB);
+		const next = reconcilePlan(plan, [], [lbSet("remote-1", 1)], lookup);
+		const rows = rowsOf(next, "squat");
+		expect(rows).toHaveLength(2);
+		expect(rows.map((row) => row.done)).toEqual([true, false]);
+	});
+
+	it("logs what a restored load shows after a manual 1RM is cleared", () => {
+		const saved = facts({
+			measured: null,
+			savedManual: { value: 100, date: 1 },
+		});
+		let plan = seedPlan(
+			[
+				{
+					exerciseId: "squat",
+					plannedSets: [
+						{ reps: 5, weight: 175, unit: "lbs", percentOfOneRepMax: 80 },
+					],
+				},
+			],
+			[],
+			() => saved,
+		);
+		plan = setManual(plan, "squat", 110, saved).plan;
+		const repriced = firstOpen(plan);
+		plan = updateRow(
+			plan,
+			repriced.id,
+			applyPercent(repriced, 80, { value: 110 }, saved),
+		);
+		plan = clearManual(plan, "squat", saved).plan;
+		const row = firstOpen(plan);
+		expect(shownLoad(row)).toBe(175);
+		expect(payloadFor(row, 1).weight).toBeCloseTo(175, 3);
+	});
+
+	it("keeps a logged pound set's target in pounds when it is reopened", () => {
+		const plan = seedPlan(
+			[{ exerciseId: "squat", plannedSets: [] }],
+			[lbSet("logged-1", 1)],
+			lookup,
+		);
+		const logged = rowsOf(plan, "squat")[0] as PlanSet;
+		expect(logged.plan).toMatchObject({ reps: 5, unit: "lbs" });
+	});
+
+	it("still counts a unit switched here as a change", () => {
+		const plan = pounds(SQUAT_LB);
+		const row = firstOpen(plan);
+		const switched = updateRow(plan, row.id, switchUnit(row, "kg", SQUAT));
+		expect(
+			suggestionFor(switched, firstOpen(switched), lbHit, SQUAT),
+		).toBeNull();
+		const kgPlan = plannedPlan();
+		const kgRow = firstOpen(kgPlan);
+		const toPounds = updateRow(
+			kgPlan,
+			kgRow.id,
+			switchUnit(kgRow, "lbs", SQUAT),
+		);
+		const filled = reconcilePlan(
+			toPounds,
+			[],
+			[{ ...lbSet("remote-2", 1), unit: "kg" as const, weight: 95 }],
+			lookup,
+		);
+		expect(findRow(filled, kgRow.id)?.done).toBe(false);
 	});
 });

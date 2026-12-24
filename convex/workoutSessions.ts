@@ -25,6 +25,7 @@ import {
 } from "./lib/sessionHistory";
 import { recalcStrengthReferences } from "./lib/strengthReferences";
 import {
+	addExerciseFromLastTime,
 	ensureSessionExercise,
 	finishSession,
 	getActiveSession,
@@ -180,10 +181,22 @@ export const create = mutation({
 });
 
 export const addExercise = mutation({
-	args: { sessionId: v.id("workoutSessions"), exerciseId: exerciseReference },
+	args: {
+		sessionId: v.id("workoutSessions"),
+		exerciseId: exerciseReference,
+		/**
+		 * Train now (APP-884): an exercise new to the session is planned from
+		 * last time's working Sets, as a session started for it is.
+		 */
+		planFromLastTime: v.optional(v.boolean()),
+	},
 	returns: exerciseReference,
-	handler: async (ctx, { sessionId, exerciseId }) =>
-		ensureSessionExercise(ctx, await requireUserId(ctx), sessionId, exerciseId),
+	handler: async (ctx, { sessionId, exerciseId, planFromLastTime }) => {
+		const userId = await requireUserId(ctx);
+		return planFromLastTime
+			? addExerciseFromLastTime(ctx, userId, sessionId, exerciseId)
+			: ensureSessionExercise(ctx, userId, sessionId, exerciseId);
+	},
 });
 
 /**
