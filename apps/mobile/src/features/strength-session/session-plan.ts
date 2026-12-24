@@ -734,6 +734,9 @@ function replanExercise(
 				!row.done &&
 				!row.setId &&
 				!row.edited &&
+				// A suggestion accepted or a percentage chosen here is input too.
+				!row.plan?.accepted &&
+				!row.percentChosen &&
 				!isUnsaved(row) &&
 				!offStart(row),
 		);

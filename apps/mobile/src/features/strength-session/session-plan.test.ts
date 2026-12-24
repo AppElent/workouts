@@ -2649,6 +2649,24 @@ describe("planned sets that arrive for an open exercise", () => {
 			next,
 		);
 	});
+	it("leave the plan alone once a suggestion was accepted here", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const row = firstOpen(plan);
+		const accepted = updateRow(
+			plan,
+			row.id,
+			acceptSuggestion(row, { kg: 102.5, reps: 5, load: 0, count: 1 }),
+		);
+		const next = reconcilePlan(accepted, planned([target(3, 110)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 102.5, false]]);
+	});
+	it("leave the plan alone once a percentage was chosen here", () => {
+		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
+		const row = firstOpen(plan);
+		const chosen = updateRow(plan, row.id, { ...row, percentChosen: true });
+		const next = reconcilePlan(chosen, planned([target(3, 110)]), [], lookup);
+		expect(shown(next)).toEqual([[5, 100, false]]);
+	});
 	it("keep the device's plan when the server plan is unchanged", () => {
 		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
 		expect(reconcilePlan(plan, planned([target(5, 100)]), [], lookup)).toBe(
