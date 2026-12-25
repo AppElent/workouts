@@ -50,6 +50,13 @@ Unfinished input for a Set within one Exercise and Strength Session. It becomes 
 A reusable sequence of Exercises with suggested Planned Sets, repetitions, and loads for starting a Strength Session.
 _Avoid_: Program, template
 
+**Rotation**:
+The person's Routines in the order they train them, with the next one marked. Finishing a Strength Session of the next Routine moves it on.
+_Avoid_: Schedule, program, plan
+
+**Next up**:
+The Routine the Rotation says comes next, shown with its suggested top set, Start and Skip.
+
 **WOD**:
 A reusable workout prescription with a scoring format and one or more movements.
 _Avoid_: WOD result, score

@@ -19,6 +19,8 @@ jest.mock("../activity/use-activity-pages", () => ({
 jest.mock("../../../data/session-data", () => ({
 	useActiveSession: jest.fn(),
 }));
+// Next up has its own tests (rotation/next-up-card.test.tsx).
+jest.mock("../rotation/next-up-card", () => ({ NextUpCard: () => null }));
 
 const render = (ui: ReactElement) =>
 	renderThemed(ui, { wrapper: LocaleProvider });

@@ -37,6 +37,12 @@ const sources = {
 		read: (db: Db, u: string) =>
 			db.query("routines").withIndex("by_user", (q) => q.eq("userId", u)),
 	},
+	trainingRotations: {
+		read: (db: Db, u: string) =>
+			db
+				.query("trainingRotations")
+				.withIndex("by_user", (q) => q.eq("userId", u)),
+	},
 	sets: {
 		read: (db: Db, u: string) =>
 			db.query("sets").withIndex("by_user", (q) => q.eq("userId", u)),

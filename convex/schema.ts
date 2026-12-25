@@ -440,6 +440,17 @@ export default defineSchema({
 		loadSuggestions: v.optional(v.boolean()),
 	}).index("by_user", ["userId"]),
 
+	/**
+	 * The account's routine rotation (APP-1224, ADR 0020): routines in the
+	 * order they are trained, repeats allowed, and the position of the next
+	 * one. One row per account; no row means no rotation.
+	 */
+	trainingRotations: defineTable({
+		userId: v.string(),
+		routineIds: v.array(v.id("routines")),
+		nextIndex: v.number(),
+	}).index("by_user", ["userId"]),
+
 	wods: defineTable({
 		// Absent on the benchmark catalog (`isDefault`), which the seed owns.
 		userId: v.optional(v.string()),

@@ -7,6 +7,7 @@ import { routineDocument } from "./lib/documents";
 import { appError } from "./lib/errors";
 import { requireExercise, resolveExercise } from "./lib/exerciseCatalog";
 import { withCreateReceipt } from "./lib/operationReceipt";
+import { pruneRotation } from "./lib/rotation";
 import {
 	type Prescription,
 	startSession as startStrengthSession,
@@ -156,8 +157,10 @@ export const remove = mutation({
 	args: { id: v.id("routines") },
 	returns: v.null(),
 	handler: async (ctx, { id }) => {
-		await requireOwned(ctx, await requireUserId(ctx), id);
+		const userId = await requireUserId(ctx);
+		await requireOwned(ctx, userId, id);
 		await ctx.db.delete(id);
+		await pruneRotation(ctx, userId, id);
 	},
 });
 
