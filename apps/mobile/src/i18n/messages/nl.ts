@@ -5,6 +5,7 @@ import { appleHealthNl } from "./apple-health";
 import { appleWatchNl } from "./apple-watch";
 import { authErrorsNl } from "./auth-errors";
 import { bodyMetricsNl } from "./body-metrics";
+import { checkInNl } from "./check-in";
 import { commonNl } from "./common";
 import type { en } from "./en";
 import { enduranceNl } from "./endurance";
@@ -42,6 +43,7 @@ export const nl = {
 	workoutSummary: workoutSummaryNl,
 	progress: progressNl,
 	bodyMetrics: bodyMetricsNl,
+	checkIn: checkInNl,
 	hosted: hostedNl,
 	workoutTools: workoutToolsNl,
 	signIn: signInNl,

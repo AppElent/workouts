@@ -1,0 +1,244 @@
+/// <reference types="vite/client" />
+import { shiftIsoDate } from "@foundry/core";
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import schema from "./schema";
+
+const modules = import.meta.glob("./**/*.*s");
+
+// Friday; next Monday is 2027-01-04.
+const today = "2027-01-01";
+const offset = 60;
+
+function entry(date: string, energy: number) {
+	const clientEntryId = `${date}-entry`;
+	return {
+		operationId: clientEntryId,
+		expectedSubject: "alice",
+		operation: {
+			kind: "create" as const,
+			entry: {
+				date,
+				meal: "lunch" as const,
+				name: { en: "Test food", nl: "Testvoeding" },
+				serving: { en: "Gram (g) × 100", nl: "Gram (g) × 100" },
+				quantity: 100,
+				amount: 100,
+				baseUnit: "g" as const,
+				clientEntryId,
+				nutrients: {
+					energy: { kind: "value" as const, amount: energy },
+					protein: { kind: "value" as const, amount: 100 },
+					carbs: { kind: "value" as const, amount: 0 },
+					fat: { kind: "value" as const, amount: 0 },
+					saturatedFat: { kind: "value" as const, amount: 0 },
+					fibre: { kind: "value" as const, amount: 0 },
+					sugars: { kind: "value" as const, amount: 0 },
+					salt: { kind: "value" as const, amount: 0 },
+				},
+				provenance: { source: "oneOff" as const },
+			},
+		},
+	};
+}
+
+/** Noon local time on a date, as the phone stores it. */
+function noon(date: string) {
+	return Date.parse(`${date}T12:00:00Z`) - offset * 60_000;
+}
+
+async function seed(
+	t: ReturnType<typeof convexTest>,
+	{ days, weighIns }: { days: number; weighIns: number },
+) {
+	const alice = t.withIdentity({ subject: "alice" });
+	for (let index = 1; index <= days; index++)
+		await alice.mutation(
+			api.nutritionDiary.applyOperation,
+			entry(shiftIsoDate(today, -index), 2400),
+		);
+	for (let index = 0; index < weighIns; index++)
+		await alice.mutation(api.bodyMetrics.add, {
+			date: noon(shiftIsoDate(today, -(2 + index * 2))),
+			weight: 80,
+			unit: "kg",
+		});
+	return alice;
+}
+
+describe("energyBalance", () => {
+	it("requires authentication", async () => {
+		const t = convexTest(schema, modules);
+		await expect(
+			t.query(api.energyBalance.checkIn, { today, utcOffsetMinutes: offset }),
+		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
+		await expect(
+			t.mutation(api.energyBalance.setDayCounted, {
+				date: today,
+				counted: false,
+			}),
+		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
+	});
+
+	it("says what is missing with too little data", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 6, weighIns: 2 });
+		const result = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		expect(result).toMatchObject({
+			estimate: {
+				status: "notEnoughData",
+				completeDays: 6,
+				weighInDays: 2,
+				missing: { completeDays: 4, weighIns: 2 },
+			},
+			weighedInToday: false,
+			effectiveFrom: "2027-01-04",
+			currentTarget: null,
+			applied: false,
+		});
+	});
+
+	it("an unmarked day stops counting and can count again", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 10, weighIns: 4 });
+		const read = () =>
+			alice.query(api.energyBalance.checkIn, {
+				today,
+				utcOffsetMinutes: offset,
+			});
+		expect((await read()).estimate).toMatchObject({
+			status: "ready",
+			completeDays: 10,
+			expenditure: 2400,
+		});
+		const date = shiftIsoDate(today, -3);
+		await alice.mutation(api.energyBalance.setDayCounted, {
+			date,
+			counted: false,
+		});
+		// Twice is the same as once.
+		await alice.mutation(api.energyBalance.setDayCounted, {
+			date,
+			counted: false,
+		});
+		expect((await read()).estimate).toMatchObject({
+			status: "notEnoughData",
+			completeDays: 9,
+		});
+		const week = await alice.query(api.nutritionReview.week, {
+			startDate: "2026-12-28",
+		});
+		expect(week.days.find((day) => day.date === date)?.excluded).toBe(true);
+		await alice.mutation(api.energyBalance.setDayCounted, {
+			date,
+			counted: true,
+		});
+		expect((await read()).estimate).toMatchObject({ completeDays: 10 });
+		// Bob's view is his own.
+		const bob = t.withIdentity({ subject: "bob" });
+		expect(
+			(
+				await bob.query(api.energyBalance.checkIn, {
+					today,
+					utcOffsetMinutes: offset,
+				})
+			).estimate,
+		).toMatchObject({ completeDays: 0, weighInDays: 0 });
+	});
+
+	it("Accept writes a goal version from next Monday and keeps this week's goals", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 14, weighIns: 6 });
+		await alice.mutation(api.nutritionGoals.replace, {
+			effectiveFrom: "2026-12-01",
+			goals: [
+				{ nutrient: "energy", direction: "max", target: 2000 },
+				{ nutrient: "protein", direction: "min", target: 120 },
+			],
+		});
+		await alice.mutation(api.energyBalance.setGoalRate, { goalRate: -0.25 });
+		const before = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		expect(before).toMatchObject({
+			goalRate: -0.25,
+			currentTarget: 2000,
+			applied: false,
+			estimate: { status: "ready", proposedTarget: 2130 },
+		});
+		await expect(
+			alice.mutation(api.energyBalance.accept, {
+				today,
+				utcOffsetMinutes: offset,
+				proposedTarget: 2500,
+			}),
+		).rejects.toMatchObject({ data: { code: "operationConflict" } });
+		expect(
+			await alice.mutation(api.energyBalance.accept, {
+				today,
+				utcOffsetMinutes: offset,
+				proposedTarget: 2130,
+			}),
+		).toEqual({ effectiveFrom: "2027-01-04", target: 2130 });
+		expect(
+			await alice.query(api.nutritionGoals.forDate, { date: "2027-01-04" }),
+		).toMatchObject({
+			effectiveFrom: "2027-01-04",
+			goals: [
+				{ nutrient: "protein", direction: "min", target: 120 },
+				{ nutrient: "energy", direction: "max", target: 2130 },
+			],
+		});
+		expect(
+			await alice.query(api.nutritionGoals.forDate, { date: today }),
+		).toMatchObject({
+			effectiveFrom: "2026-12-01",
+			goals: [
+				{ nutrient: "energy", direction: "max", target: 2000 },
+				{ nutrient: "protein", direction: "min", target: 120 },
+			],
+		});
+		expect(
+			await alice.query(api.energyBalance.checkIn, {
+				today,
+				utcOffsetMinutes: offset,
+			}),
+		).toMatchObject({ applied: true, currentTarget: 2130 });
+	});
+
+	it("Accept refuses without enough data, and a goal rate must be offered", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 3, weighIns: 1 });
+		await expect(
+			alice.mutation(api.energyBalance.accept, {
+				today,
+				utcOffsetMinutes: offset,
+				proposedTarget: 2400,
+			}),
+		).rejects.toMatchObject({ data: { code: "invalid" } });
+		await expect(
+			alice.mutation(api.energyBalance.setGoalRate, { goalRate: -3 }),
+		).rejects.toMatchObject({ data: { code: "invalid" } });
+	});
+
+	it("knows when today's weigh-in is logged", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		await alice.mutation(api.bodyMetrics.add, {
+			date: noon(today),
+			weight: 80,
+			unit: "kg",
+		});
+		expect(
+			await alice.query(api.energyBalance.checkIn, {
+				today,
+				utcOffsetMinutes: offset,
+			}),
+		).toMatchObject({ weighedInToday: true });
+	});
+});

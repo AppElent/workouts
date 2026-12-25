@@ -88,7 +88,10 @@ export default defineSchema({
 
 	nutritionGoalPreferences: defineTable({
 		userId: v.string(),
-		displayOrder: v.array(nutrientKey),
+		// Absent until the person reorders the goals (a goal rate alone leaves it out).
+		displayOrder: v.optional(v.array(nutrientKey)),
+		// Weekly weight change the check-in aims for, in kg; absent means maintain (ADR 0020).
+		goalRate: v.optional(v.number()),
 	}).index("by_user", ["userId"]),
 
 	nutritionLibraryRecords: defineTable({
@@ -216,6 +219,13 @@ export default defineSchema({
 		result: v.string(),
 		createdAt: v.number(),
 	}).index("by_user_and_operation", ["userId", "operationId"]),
+
+	// A logged past day counts as complete for the expenditure estimate unless
+	// it has a row here: the person unmarked it (ADR 0020). Missing row = complete.
+	nutritionDayExclusions: defineTable({
+		userId: v.string(),
+		date: v.string(),
+	}).index("by_user_date", ["userId", "date"]),
 
 	nutritionDiaryDayVersions: defineTable({
 		userId: v.string(),

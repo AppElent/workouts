@@ -29,9 +29,9 @@ export const goalEditorEn = {
 	restore: "Restore ‘{name}’",
 	restoreHint: "Resets the {count} edited values",
 	staticFooter:
-		"Static values (EU 1169/2011, EFSA). Doesn't use Activity or body data; not personal advice.",
+		"Static values (EU 1169/2011, EFSA); not personal advice. The weekly check-in can propose a calorie goal from your intake and weight, never from Activities.",
 	customFooter:
-		"Choose a preset to fill all goals at once. Doesn't use Activity or body data; not personal advice.",
+		"Choose a preset to fill all goals at once; not personal advice. The weekly check-in can propose a calorie goal from your intake and weight, never from Activities.",
 	presetApplied: "{name} applied",
 	undo: "Undo",
 	goals: "Goals",
@@ -51,7 +51,7 @@ export const goalEditorEn = {
 	removedAll: "All goals removed",
 	chooseStart: "Choose a starting point",
 	chooseStartBody:
-		"Fixed values; you can adjust every goal afterwards. Doesn't use body data.",
+		"Fixed values; you can adjust every goal afterwards. The weekly check-in can propose a calorie goal later.",
 	setYourself: "Set it yourself",
 	chooseStartFooter:
 		"No choice means no goals; the diary then shows totals only.",
@@ -129,9 +129,9 @@ export const goalEditorNl: typeof goalEditorEn = {
 	restore: "Herstel ‘{name}’",
 	restoreHint: "Zet de {count} aangepaste waarden terug",
 	staticFooter:
-		"Statische waarden (EU 1169/2011, EFSA). Gebruikt geen Activiteit- of lichaamsgegevens; geen persoonlijk advies.",
+		"Statische waarden (EU 1169/2011, EFSA); geen persoonlijk advies. De wekelijkse check-in kan een calorie-doel voorstellen op basis van wat je eet en weegt, nooit op basis van Activiteiten.",
 	customFooter:
-		"Kies een preset om alle doelen in één keer te vullen. Gebruikt geen Activiteit- of lichaamsgegevens; geen persoonlijk advies.",
+		"Kies een preset om alle doelen in één keer te vullen; geen persoonlijk advies. De wekelijkse check-in kan een calorie-doel voorstellen op basis van wat je eet en weegt, nooit op basis van Activiteiten.",
 	presetApplied: "{name} toegepast",
 	undo: "Ongedaan maken",
 	goals: "Doelen",
@@ -151,7 +151,7 @@ export const goalEditorNl: typeof goalEditorEn = {
 	removedAll: "Alle doelen verwijderd",
 	chooseStart: "Kies een startpunt",
 	chooseStartBody:
-		"Vaste waarden; je kunt elk doel daarna aanpassen. Gebruikt geen lichaamsgegevens.",
+		"Vaste waarden; je kunt elk doel daarna aanpassen. De wekelijkse check-in kan later een calorie-doel voorstellen.",
 	setYourself: "Zelf instellen",
 	chooseStartFooter:
 		"Geen keuze = geen doelen; het dagboek toont dan alleen totalen.",

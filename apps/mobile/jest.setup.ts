@@ -662,7 +662,10 @@ jest.mock("convex/react", () => {
 				? emptyDiary
 				: getFunctionName(reference) === "nutritionGoals:forDate"
 					? emptyGoalHistory
-					: emptyQueryResult,
+					: // The weekly check-in stays loading unless a test answers it.
+						getFunctionName(reference) === "energyBalance:checkIn"
+						? undefined
+						: emptyQueryResult,
 		),
 		// The training marker's non-throwing query form (see
 		// `src/features/nutrition/diary/use-trained-dates.ts`). Defaults to "no completed Activity

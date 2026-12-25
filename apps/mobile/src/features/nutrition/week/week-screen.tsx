@@ -4,10 +4,12 @@ import {
 	weekAverage,
 	weekStartMonday,
 } from "@foundry/core";
+import { useMutation } from "convex/react";
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
+import { api } from "../../../convex/api";
 import { useNutritionDrafts } from "../../../data/nutrition-drafts";
 import { fmt, plural, useI18n } from "../../../i18n";
 import { metrics, radius, spacing, useTokens } from "../../../theme";
@@ -16,6 +18,8 @@ import { GlassSurface } from "../../../ui/glass-surface";
 import { InsetList, InsetRow } from "../../../ui/inset-list";
 import { SkeletonBlock, SkeletonGroup } from "../../../ui/skeleton";
 import { AppText } from "../../../ui/text";
+import { useScreenWrite } from "../../../ui/use-screen-write";
+import { CheckInCard } from "../check-in/check-in-card";
 import { requestDiaryDate } from "../diary/use-diary-date-request";
 import {
 	formatNutrientAmount,
@@ -48,6 +52,8 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 	const offlineCopy = t.nutrition.assistance;
 	const colors = useTokens();
 	const review = useWeekReview(startDate);
+	const write = useScreenWrite();
+	const setDayCounted = useMutation(api.energyBalance.setDayCounted);
 	const { today, week, days } = review;
 	const drafts = useNutritionDrafts({
 		startDate: week,
@@ -137,6 +143,7 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 					onSelect={review.setWeek}
 					trailing={picker}
 				/>
+				{week === weekStartMonday(today) ? <CheckInCard place="week" /> : null}
 				{days === undefined ? (
 					review.stalledOffline ? (
 						<Card inset>
@@ -177,6 +184,13 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 						week={week}
 						noteCount={(date) => drafts.listForDate(date).length}
 						onOpenDay={openDay}
+						onSetCounted={(date, counted) =>
+							write.run(
+								t.checkIn.countError,
+								() => setDayCounted({ date, counted }),
+								{ key: date },
+							)
+						}
 					/>
 				)}
 			</ScrollView>
@@ -190,12 +204,14 @@ function WeekContent({
 	week,
 	noteCount,
 	onOpenDay,
+	onSetCounted,
 }: {
 	days: NonNullable<ReturnType<typeof useWeekReview>["days"]>;
 	today: IsoDate;
 	week: IsoDate;
 	noteCount: (date: IsoDate) => number;
 	onOpenDay: (date: IsoDate) => void;
+	onSetCounted: (date: IsoDate, counted: boolean) => void;
 }) {
 	const { t, locale } = useI18n();
 	const copy = t.nutrition.week;
@@ -465,9 +481,12 @@ function WeekContent({
 						const notes = noteCount(day.date);
 						const items = plural(locale, day.entryCount, copy.items);
 						const noteLabel =
-							notes === 0
+							(notes === 0
 								? ""
-								: ` · ${plural(locale, notes, t.nutrition.drafts.count)}`;
+								: ` · ${plural(locale, notes, t.nutrition.drafts.count)}`) +
+							(day.excluded ? ` · ${copy.notCounted}` : "");
+						// Only a logged past day can count toward the estimate.
+						const countable = day.date < today && day.entryCount > 0;
 						const statuses = WEEK_NUTRIENTS.map((nutrient) =>
 							weekDayStatus(day, nutrient, today),
 						);
@@ -542,6 +561,20 @@ function WeekContent({
 												params: { date: day.date },
 											}),
 									},
+									...(countable || day.excluded
+										? [
+												{
+													key: "count",
+													label: day.excluded ? copy.count : copy.dontCount,
+													systemImage: day.excluded
+														? ("checkmark.circle" as const)
+														: ("minus.circle" as const),
+													swipe: false,
+													onPress: () =>
+														onSetCounted(day.date, day.excluded === true),
+												},
+											]
+										: []),
 								]}
 							/>
 						);

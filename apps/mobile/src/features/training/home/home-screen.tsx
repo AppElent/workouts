@@ -8,7 +8,7 @@ import {
 	shiftIsoDate,
 } from "@foundry/core";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useActiveSession } from "../../../data/session-data";
 import { isoDateToLocalDate } from "../../../dates/calendar-day";
 import { useToday } from "../../../dates/use-today";
@@ -24,6 +24,9 @@ import {
 	SkeletonList,
 } from "../../../ui/skeleton";
 import { AppText } from "../../../ui/text";
+import { CheckInCard } from "../../nutrition/check-in/check-in-card";
+import { useCheckIn } from "../../nutrition/check-in/use-check-in";
+import { WeighInField } from "../../nutrition/check-in/weigh-in-field";
 import { ActivityRow } from "../activity/activity-row";
 import { activityWeek } from "../activity/activity-week";
 import { useActivityPages } from "../activity/use-activity-pages";
@@ -31,10 +34,10 @@ import { formatKilometers } from "../endurance/endurance-format";
 
 /**
  * Home (APP-1225): cards in a fixed order, each only when it applies: the
- * active session (or the one Start action when there is none), this week, and
- * recent activities. Next up (APP-1224) and the check-in (APP-1221) take the
- * second and third places once they exist. A new account sees one Start action
- * and "Pick a routine", not zero tiles.
+ * active session (or the one Start action when there is none), the weekly
+ * check-in once it has a proposal (APP-1221), this week, and recent
+ * activities. Next up (APP-1224) takes the second place once it exists. A new
+ * account sees one Start action and "Pick a routine", not zero tiles.
  */
 export function HomeScreen() {
 	const colors = useTokens();
@@ -72,6 +75,7 @@ export function HomeScreen() {
 			) : (
 				<StartCard />
 			)}
+			<CheckInCard place="home" />
 			{fresh ? null : <WeekCard today={today} />}
 			<View style={{ gap: 12 }}>
 				<Eyebrow>{copy.recent}</Eyebrow>
@@ -142,9 +146,13 @@ function StartCard() {
 	);
 }
 
-/** This week against last week: activities, time and distance, one delta. */
+/**
+ * This week against last week: activities, time and distance, one delta. Below
+ * it, today's weigh-in field while that weigh-in is missing (APP-1221).
+ */
 function WeekCard({ today }: { today: IsoDate }) {
 	const router = useRouter();
+	const { checkIn } = useCheckIn();
 	const colors = useTokens();
 	const { locale, t } = useI18n();
 	const copy = t.activity;
@@ -175,46 +183,64 @@ function WeekCard({ today }: { today: IsoDate }) {
 				t.common.duration,
 			);
 	return (
-		<Pressable
-			testID="home-week"
-			accessibilityRole="button"
-			accessibilityLabel={[
-				copy.thisWeek,
-				totals.count === 0
-					? `${copy.weekNothingTitle} ${copy.weekNothingBody}`
-					: values.join(", "),
-				delta,
-			]
-				.filter(Boolean)
-				.join(". ")}
-			onPress={() => router.push("/activity-history")}
-			style={({ pressed }) => ({
-				gap: spacing.sm,
-				padding: spacing.md,
+		<View
+			style={{
 				borderRadius: radius.cardLg,
 				borderCurve: "continuous",
 				backgroundColor: colors.surface,
-				opacity: pressed ? 0.7 : 1,
-			})}
+				overflow: "hidden",
+			}}
 		>
-			<View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-				<Eyebrow>{copy.thisWeek}</Eyebrow>
-				<AppText variant="caption">›</AppText>
-			</View>
-			{totals.count === 0 ? (
-				<View style={{ gap: 2 }}>
-					<AppText variant="body">{copy.weekNothingTitle}</AppText>
-					<AppText variant="caption">{copy.weekNothingBody}</AppText>
+			<Pressable
+				testID="home-week"
+				accessibilityRole="button"
+				accessibilityLabel={[
+					copy.thisWeek,
+					totals.count === 0
+						? `${copy.weekNothingTitle} ${copy.weekNothingBody}`
+						: values.join(", "),
+					delta,
+				]
+					.filter(Boolean)
+					.join(". ")}
+				onPress={() => router.push("/activity-history")}
+				style={({ pressed }) => ({
+					gap: spacing.sm,
+					padding: spacing.md,
+					opacity: pressed ? 0.7 : 1,
+				})}
+			>
+				<View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+					<Eyebrow>{copy.thisWeek}</Eyebrow>
+					<AppText variant="caption">›</AppText>
 				</View>
-			) : (
-				<AppText variant="heading">{values.join(" · ")}</AppText>
-			)}
-			{delta ? (
-				<AppText variant="caption" style={{ color: colors.text }}>
-					{delta}
-				</AppText>
+				{totals.count === 0 ? (
+					<View style={{ gap: 2 }}>
+						<AppText variant="body">{copy.weekNothingTitle}</AppText>
+						<AppText variant="caption">{copy.weekNothingBody}</AppText>
+					</View>
+				) : (
+					<AppText variant="heading">{values.join(" · ")}</AppText>
+				)}
+				{delta ? (
+					<AppText variant="caption" style={{ color: colors.text }}>
+						{delta}
+					</AppText>
+				) : null}
+			</Pressable>
+			{checkIn && !checkIn.weighedInToday ? (
+				<View
+					style={{
+						marginHorizontal: spacing.md,
+						paddingVertical: spacing.md,
+						borderTopWidth: StyleSheet.hairlineWidth,
+						borderTopColor: colors.border,
+					}}
+				>
+					<WeighInField testID="home-weigh-in" />
+				</View>
 			) : null}
-		</Pressable>
+		</View>
 	);
 }
 

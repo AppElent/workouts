@@ -1,0 +1,195 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { useMutation, useQuery } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { renderScreen } from "../../../test-support/render-screen";
+import { CheckInCard } from "./check-in-card";
+import { missingText, rateKey, trendText } from "./check-in-format";
+import { WeighInField } from "./weigh-in-field";
+
+const ready = {
+	estimate: {
+		status: "ready" as const,
+		from: "2026-12-11",
+		to: "2026-12-31",
+		completeDays: 14,
+		weighInDays: 9,
+		averageIntake: 2100,
+		expenditure: 2540,
+		trendWeight: 81.24,
+		weeklyChangeKg: -0.4,
+		proposedTarget: 2270,
+		floored: false,
+		lowDays: ["2026-12-21"],
+	},
+	goalRate: -0.25,
+	weighedInToday: true,
+	effectiveFrom: "2027-01-04",
+	currentTarget: 2000,
+	applied: false,
+};
+
+const sparse = {
+	estimate: {
+		status: "notEnoughData" as const,
+		from: "2026-12-11",
+		to: "2026-12-31",
+		completeDays: 6,
+		weighInDays: 2,
+		missing: { completeDays: 4, weighIns: 2 },
+	},
+	goalRate: 0,
+	weighedInToday: false,
+	effectiveFrom: "2027-01-04",
+	currentTarget: null,
+	applied: false,
+};
+
+function answer(checkIn: unknown) {
+	jest
+		.mocked(useQuery)
+		.mockImplementation(((reference: never) =>
+			getFunctionName(reference) === "energyBalance:checkIn"
+				? checkIn
+				: []) as never);
+}
+
+/** Every mutation the card makes, by function name. */
+function mutations() {
+	const calls: Record<string, unknown[]> = {};
+	jest.mocked(useMutation).mockImplementation(((reference: never) => {
+		const name = getFunctionName(reference);
+		return jest.fn(async (args: unknown) => {
+			calls[name] = [...(calls[name] ?? []), args];
+			return name === "energyBalance:accept"
+				? { effectiveFrom: "2027-01-04", target: 2270 }
+				: null;
+		});
+	}) as never);
+	return calls;
+}
+
+describe("CheckInCard", () => {
+	it("shows the estimate and applies the proposal from next Monday", async () => {
+		answer(ready);
+		const calls = mutations();
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByText("2,540")).toBeTruthy();
+		expect(screen.getByText(/▼ 0\.4 kg a week/)).toBeTruthy();
+		expect(
+			screen.getByText("Based on 14 complete days and 9 weigh-ins."),
+		).toBeTruthy();
+		expect(screen.getByText(/1 low day/)).toBeTruthy();
+		expect(
+			screen.getByLabelText(/New calorie goal, 2,270 kcal, now 2,000/),
+		).toBeTruthy();
+		await fireEvent.press(screen.getByTestId("check-in-apply"));
+		await waitFor(() =>
+			expect(calls["energyBalance:accept"]).toEqual([
+				expect.objectContaining({ proposedTarget: 2270 }),
+			]),
+		);
+	});
+
+	it("saves a new goal rate and stops counting low days", async () => {
+		answer(ready);
+		const calls = mutations();
+		await renderScreen(<CheckInCard place="week" />);
+		await fireEvent.press(screen.getByLabelText("Lose half a kilo a week"));
+		await fireEvent.press(screen.getByText("Don't count them"));
+		await waitFor(() => {
+			expect(calls["energyBalance:setGoalRate"]).toEqual([{ goalRate: -0.5 }]);
+			expect(calls["energyBalance:setDayCounted"]).toEqual([
+				{ date: "2026-12-21", counted: false },
+			]);
+		});
+	});
+
+	it("once applied shows the new goal without a button", async () => {
+		answer({ ...ready, applied: true });
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.queryByTestId("check-in-apply")).toBeNull();
+		expect(screen.getByLabelText(/New goal from/)).toBeTruthy();
+	});
+
+	it("with too little data says what is missing and offers the weigh-in", async () => {
+		answer(sparse);
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByText("Not enough data yet")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"4 more complete days and 2 more weigh-ins needed to estimate your expenditure.",
+			),
+		).toBeTruthy();
+		expect(screen.getByLabelText("Complete days, 6 of 10")).toBeTruthy();
+		expect(screen.getByTestId("check-in-weigh-in")).toBeTruthy();
+	});
+
+	it("on Home shows only a proposal that is not applied yet", async () => {
+		answer(sparse);
+		await renderScreen(<CheckInCard place="home" />);
+		expect(screen.queryByTestId("check-in")).toBeNull();
+		answer({ ...ready, applied: true });
+		await renderScreen(<CheckInCard place="home" />);
+		expect(screen.queryByTestId("check-in")).toBeNull();
+		answer(ready);
+		await renderScreen(<CheckInCard place="home" />);
+		expect(screen.getByTestId("check-in")).toBeTruthy();
+	});
+});
+
+describe("WeighInField", () => {
+	it("saves one weight in kg with one tap", async () => {
+		const calls = mutations();
+		await renderScreen(<WeighInField testID="w" />);
+		await fireEvent.changeText(screen.getByTestId("w-input"), "81.4");
+		await fireEvent.press(screen.getByTestId("w-save"));
+		await waitFor(() =>
+			expect(calls["bodyMetrics:add"]).toEqual([{ weight: 81.4, unit: "kg" }]),
+		);
+	});
+
+	it("refuses an implausible weight", async () => {
+		const calls = mutations();
+		await renderScreen(<WeighInField testID="w" />);
+		await fireEvent.changeText(screen.getByTestId("w-input"), "8");
+		await fireEvent.press(screen.getByTestId("w-save"));
+		expect(
+			await screen.findByText("Enter a weight between 20 and 400 kg."),
+		).toBeTruthy();
+		expect(calls["bodyMetrics:add"]).toBeUndefined();
+	});
+});
+
+describe("check-in format", () => {
+	const copy = {
+		trendDown: "▼ {value} kg a week",
+		trendUp: "▲ {value} kg a week",
+		trendSame: "= steady",
+		moreDays: {
+			one: "1 more complete day",
+			other: "{count} more complete days",
+		},
+		moreWeighIns: { one: "1 more weigh-in", other: "{count} more weigh-ins" },
+		and: "{first} and {second}",
+	} as never;
+
+	it("words the trend neutrally", () => {
+		expect(trendText(-0.42, "nl-NL", copy)).toBe("▼ 0,4 kg a week");
+		expect(trendText(0.3, "en-GB", copy)).toBe("▲ 0.3 kg a week");
+		expect(trendText(0.02, "en-GB", copy)).toBe("= steady");
+	});
+
+	it("names only what is missing", () => {
+		expect(missingText({ completeDays: 0, weighIns: 1 }, "en", copy)).toBe(
+			"1 more weigh-in",
+		);
+		expect(missingText({ completeDays: 1, weighIns: 3 }, "en", copy)).toBe(
+			"1 more complete day and 3 more weigh-ins",
+		);
+	});
+
+	it("maps an unknown rate to maintain", () => {
+		expect(rateKey(-0.25)).toBe("lose025");
+		expect(rateKey(0.7)).toBe("maintain");
+	});
+});

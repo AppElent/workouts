@@ -27,6 +27,8 @@ export const week = query({
 				goals: v.array(nutritionGoal),
 				goalBasis: v.union(v.literal("effective"), v.literal("reference")),
 				effectiveFrom: v.union(v.string(), v.null()),
+				/** Unmarked: not counted as complete for the expenditure estimate. */
+				excluded: v.boolean(),
 			}),
 		),
 		averages: v.object({
@@ -48,6 +50,16 @@ export const week = query({
 		);
 		const endDate = dates[6];
 		const goalsOn = await readGoalHistory(ctx, userId, startDate, endDate);
+		const excluded = new Set(
+			(
+				await ctx.db
+					.query("nutritionDayExclusions")
+					.withIndex("by_user_date", (q) =>
+						q.eq("userId", userId).gte("date", startDate).lte("date", endDate),
+					)
+					.take(7)
+			).map((row) => row.date),
+		);
 		const days = [];
 		for (const date of dates) {
 			const entries = await ctx.db
@@ -66,6 +78,7 @@ export const week = query({
 				goals: goals.basis === "effective" ? goals.goals : [],
 				goalBasis: goals.basis,
 				effectiveFrom: goals.effectiveFrom,
+				excluded: excluded.has(date),
 			});
 		}
 		const throughDate = today ?? endDate;
