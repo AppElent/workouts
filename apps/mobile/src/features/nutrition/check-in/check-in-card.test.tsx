@@ -146,10 +146,18 @@ describe("CheckInCard", () => {
 	});
 
 	it("once applied shows the new goal without a button", async () => {
-		answer({ ...ready, applied: true });
+		// Logging after Accept moved the proposal; the saved goal is what shows.
+		answer({
+			...ready,
+			applied: true,
+			currentTarget: 2130,
+			estimate: { ...ready.estimate, proposedTarget: 2090 },
+		});
 		await renderScreen(<CheckInCard place="week" />);
 		expect(screen.queryByTestId("check-in-apply")).toBeNull();
 		expect(screen.getByLabelText(/New goal from/)).toBeTruthy();
+		expect(screen.getByText("2,130")).toBeTruthy();
+		expect(screen.queryByText("2,090")).toBeNull();
 	});
 
 	it("with too little data says what is missing and offers the weigh-in", async () => {

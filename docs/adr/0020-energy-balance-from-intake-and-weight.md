@@ -33,8 +33,9 @@ and proposes a calorie goal.
   in ADR 0019), a least-squares line through them; expenditure = average intake
   on complete days − slope × 7,700 kcal/kg. Weights in pounds are converted.
 - **Goal rate.** `nutritionGoalPreferences.goalRate`: −0.5, −0.25, 0 or
-  +0.25 kg a week; absent is 0. `displayOrder` became optional so a goal rate
-  alone can be saved. The proposal is expenditure + rate × 7,700 / 7, rounded
+  +0.25 kg a week; absent is 0. A goal rate saved before any reordering
+  creates the preferences row with an empty `displayOrder`, which means the
+  default order. The proposal is expenditure + rate × 7,700 / 7, rounded
   to 10 kcal and never below 1,200 kcal.
 - **Accept only.** Goals change only through `energyBalance.accept`, which
   recomputes the estimate on the server, refuses a proposal that no longer
@@ -55,9 +56,11 @@ and proposes a calorie goal.
 
 ## Way back
 
-Revert the app and function code, but keep the schema additions: the
+Revert the app and function code, but keep the schema additions (the
 `nutritionDayExclusions` table and the optional `goalRate` and
-`checkInAppliedFrom` fields on `nutritionGoalPreferences`. Rows written while
+`checkInAppliedFrom` fields on `nutritionGoalPreferences`) and the table's
+entry in `convex/lib/personalData.ts`, which every table needs and which keeps
+export and deletion covering it. Rows written while
 the check-in was live carry them, so the previous schema would refuse to
 deploy. Older code ignores them. To remove them too, first clear the two
 fields and empty the table with a migration, then deploy the old schema.

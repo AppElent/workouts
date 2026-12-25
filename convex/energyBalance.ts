@@ -70,16 +70,16 @@ async function readEstimate(
 					.gte("date", dayStart(from, utcOffsetMinutes))
 					.lt("date", dayStart(shiftIsoDate(today, 1), utcOffsetMinutes)),
 			)
-			// A few metrics a day at most; more is a bad import, said out loud
-			// rather than dropping today's weight.
-			.take(MAX_BODY_METRICS + 1),
+			// A few metrics a day at most; past the cap (a bad import) keep the
+			// newest, so today's weight still counts and Home stays usable.
+			.order("desc")
+			.take(MAX_BODY_METRICS),
 		ctx.db
 			.query("nutritionGoalPreferences")
 			.withIndex("by_user", (q) => q.eq("userId", userId))
 			.unique(),
 	]);
-	if (metrics.length > MAX_BODY_METRICS)
-		throw appError("tooLarge", "bodyMetrics");
+	metrics.reverse();
 	const excluded = new Set(exclusions.map((row) => row.date));
 	const days = [];
 	for (const date of dates) {
@@ -87,14 +87,15 @@ async function readEstimate(
 			.query("nutritionDiaryEntries")
 			.withIndex("by_user_date", (q) => q.eq("userId", userId).eq("date", date))
 			.take(MAX_ENTRIES_PER_DAY + 1);
-		if (entries.length > MAX_ENTRIES_PER_DAY)
-			throw appError("tooLarge", "entries");
-		const energy = totalNutrients(entries).energy;
+		// A day past the cap is not known in full, so it does not count; the
+		// check-in still answers instead of failing Home.
+		const overflow = entries.length > MAX_ENTRIES_PER_DAY;
+		const energy = totalNutrients(entries.slice(0, MAX_ENTRIES_PER_DAY)).energy;
 		days.push({
 			date,
 			entryCount: entries.length,
 			energy: energy.amount,
-			energyIncomplete: energy.incomplete,
+			energyIncomplete: energy.incomplete || overflow,
 			excluded: excluded.has(date),
 		});
 	}

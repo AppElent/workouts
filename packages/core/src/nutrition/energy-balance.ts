@@ -23,8 +23,11 @@ export const MIN_PROPOSED_ENERGY = 1200;
  * mix-up, not real change: the estimate refuses it instead of proposing.
  */
 export const MAX_STEADY_WEEKLY_CHANGE_KG = 1.5;
-/** Above this the proposal is no calorie goal anyone should accept. */
-export const MAX_PROPOSED_ENERGY = 6000;
+/**
+ * Above this the expenditure itself is implausible. It does not depend on the
+ * goal rate, so changing the rate never hides the rate control.
+ */
+export const MAX_PLAUSIBLE_EXPENDITURE = 6000;
 /** A complete day under this share of the average intake is flagged. */
 const LOW_DAY_SHARE = 0.5;
 
@@ -203,7 +206,7 @@ export function estimateEnergyBalance({
 	const weeklyChangeKg = Math.round(slopePerDay * 7 * 100) / 100;
 	if (
 		Math.abs(slopePerDay * 7) > MAX_STEADY_WEEKLY_CHANGE_KG ||
-		raw > MAX_PROPOSED_ENERGY
+		expenditure > MAX_PLAUSIBLE_EXPENDITURE
 	)
 		return { ...counts, status: "unsteady", weeklyChangeKg };
 	const floored = raw < MIN_PROPOSED_ENERGY;

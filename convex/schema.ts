@@ -88,7 +88,7 @@ export default defineSchema({
 
 	nutritionGoalPreferences: defineTable({
 		userId: v.string(),
-		// Absent until the person reorders the goals (a goal rate alone leaves it out).
+		// Empty means the default order: rows a goal rate or Accept creates start so.
 		displayOrder: v.array(nutrientKey),
 		// Weekly weight change the check-in aims for, in kg; absent means maintain (ADR 0020).
 		goalRate: v.optional(v.number()),

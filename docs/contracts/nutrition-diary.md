@@ -96,7 +96,7 @@ explained, and no Personal Food is created. See
   low days with "Don't count them", the Goal Rate, the proposed calorie goal and
   "Apply from <next Monday>"; with too little data, how many complete days and
   weigh-ins are missing and the weigh-in field; with a weight trend over
-  1.5 kg a week or a proposal over 6000 kcal, no proposal and a prompt to check
+  1.5 kg a week or an expenditure over 6000 kcal, no proposal and a prompt to check
   recent weights and days. Home shows the same card only when a proposal is
   ready and that Monday's check-in is not yet applied; applied stays applied
   when later logging moves the estimate. Goals change only on Apply, from next

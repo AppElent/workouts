@@ -199,6 +199,18 @@ describe("estimateEnergyBalance", () => {
 		expect(result.status).toBe("unsteady");
 	});
 
+	it("the goal rate alone never makes the estimate unsteady", () => {
+		// Near the plausibility limit, gaining pushes the proposal past it; the
+		// rate control must stay, so the person can change it back.
+		const result = estimateEnergyBalance({
+			today,
+			days: loggedDays(5800),
+			weighIns: weighIns(0),
+			weeklyRateKg: 0.25,
+		});
+		expect(result).toMatchObject({ status: "ready", proposedTarget: 6080 });
+	});
+
 	it("mixed sources: a hand-logged weight beats Apple Health on the same day", () => {
 		const health = weighIns(0, "appleHealth");
 		// Hand-logged on the same days, 1 kg lighter at the end: a loss.

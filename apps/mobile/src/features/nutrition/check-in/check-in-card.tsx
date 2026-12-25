@@ -280,7 +280,8 @@ function Ready({
 			{checkIn.applied ? (
 				<Proposal
 					label={`✓ ${fmt(copy.applied, { date: from })}`}
-					value={kcal(estimate.proposedTarget)}
+					// The saved goal: later logging moves the estimate, not the goal.
+					value={kcal(checkIn.currentTarget ?? estimate.proposedTarget)}
 				/>
 			) : (
 				<>
