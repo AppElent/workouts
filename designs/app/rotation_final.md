@@ -18,7 +18,7 @@ Issue: [APP-1224](https://linear.app/appelent/issue/APP-1224). Status: settled b
 1. **Home:** Next up is the second card, between Start activity and This week, only with a rotation and no active session. Overline "Next up · 2 of 3", the routine name, "Suggested top set", the set, a Start pill and a Skip text action.
 2. **Train:** the same card under Start activity. A Rotation row under the routines opens the editor ("3 routines ›").
 3. **Train without a rotation:** no card; the Rotation row reads "Train your routines in order" with "Set up ›". No routines: no row.
-4. **Rotation editor** (formSheet-style stack screen, Save in the toolbar): numbered rows in order, the next one marked "Next up" in the accent, "+ Add routine" as the last row (opens a menu of the person's routines), a help line, and "Clear rotation" (confirms). Each row's menu: Move up, Move down, Make next, Remove. Save is disabled until something changed or while saving; closing with changes asks to discard.
+4. **Rotation editor** (modal stack screen, Cancel in the toolbar, Save as the form's bottom action like the other editors): numbered rows in order, the next one marked "Next up", a help line, then an "Add routine" list of the person's routines (tap appends, up to 20), and "Clear rotation" (confirms) when a rotation exists. Each row's menu and swipe: Move up, Move down, Make next, Remove. Save is disabled until something changed or while saving; a failed save keeps the edits. Cancel closes without a discard prompt: the edits are a few taps to redo.
 
 ## Behaviour
 
@@ -35,7 +35,7 @@ Issue: [APP-1224](https://linear.app/appelent/issue/APP-1224). Status: settled b
 | --- | --- | --- |
 | Overline | Next up · {position} of {total} | Volgende · {position} van {total} |
 | Top set label | Suggested top set | Voorstel zwaarste set |
-| Start / Skip | Start / Skip | Start / Overslaan |
+| Start / Skip | Start / Skip (VoiceOver: "Start next up: {name}") | Start / Overslaan ("Volgende starten: {name}") |
 | Rotation row | Rotation; {count} routines ›; Train your routines in order; Set up › | Rotatie; {count} routines ›; Train je routines op volgorde; Instellen › |
 | Editor | Rotation; Order; Add routine; Next up; Move up; Move down; Make next; Remove; Clear rotation | Rotatie; Volgorde; Routine toevoegen; Volgende; Omhoog; Omlaag; Als volgende; Verwijderen; Rotatie wissen |
 | Help | Finishing a session of the next routine moves the rotation on. Other routines do not count. | Na een afgeronde sessie van de volgende routine schuift de rotatie door. Een andere routine telt niet mee. |

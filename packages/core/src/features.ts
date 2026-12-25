@@ -206,7 +206,9 @@ export const FEATURES = defineFeatures([
 		platforms: ["web", "mobile"],
 		routes: {
 			web: ["_app/_authed/routines/index"],
-			mobile: ["(app)/routine-editor"],
+			// The rotation editor (APP-1224) is mobile-only, like new training
+			// features (ADR 0017); finishing on the web still advances it.
+			mobile: ["(app)/routine-editor", "(app)/rotation-editor"],
 		},
 	},
 	{

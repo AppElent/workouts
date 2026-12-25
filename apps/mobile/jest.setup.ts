@@ -662,7 +662,10 @@ jest.mock("convex/react", () => {
 				? emptyDiary
 				: getFunctionName(reference) === "nutritionGoals:forDate"
 					? emptyGoalHistory
-					: emptyQueryResult,
+					: // No routine rotation (APP-1224) unless a test sets one.
+						getFunctionName(reference) === "rotation:get"
+						? null
+						: emptyQueryResult,
 		),
 		// The training marker's non-throwing query form (see
 		// `src/features/nutrition/diary/use-trained-dates.ts`). Defaults to "no completed Activity

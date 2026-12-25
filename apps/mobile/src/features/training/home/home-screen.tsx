@@ -28,12 +28,14 @@ import { ActivityRow } from "../activity/activity-row";
 import { activityWeek } from "../activity/activity-week";
 import { useActivityPages } from "../activity/use-activity-pages";
 import { formatKilometers } from "../endurance/endurance-format";
+import { NextUpCard } from "../rotation/next-up-card";
 
 /**
  * Home (APP-1225): cards in a fixed order, each only when it applies: the
  * active session (or the one Start action when there is none), this week, and
- * recent activities. Next up (APP-1224) and the check-in (APP-1221) take the
- * second and third places once they exist. A new account sees one Start action
+ * recent activities. Next up (APP-1224) takes the second place, with a
+ * rotation and no active session; the check-in (APP-1221) takes the third
+ * once it exists. A new account sees one Start action
  * and "Pick a routine", not zero tiles.
  */
 export function HomeScreen() {
@@ -72,6 +74,7 @@ export function HomeScreen() {
 			) : (
 				<StartCard />
 			)}
+			<NextUpCard />
 			{fresh ? null : <WeekCard today={today} />}
 			<View style={{ gap: 12 }}>
 				<Eyebrow>{copy.recent}</Eyebrow>

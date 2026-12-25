@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 3.0.0
+version: 3.1.0
 status: current
 ---
 
@@ -33,6 +33,29 @@ references. Studies: [training](../../designs/app/training_final.html),
   Train tab is selected. Starting another Strength
   Session offers to resume the active one. An unresolved active-session query is
   not evidence of none; keep the server race fallback.
+
+### Rotation and Next up (APP-1224)
+
+A Rotation is the person's routines in the order they train them
+([design](../../designs/app/rotation_final.md),
+[ADR 0020](../adr/0020-routine-rotation-row.md)). Phone only; the web, watch and
+MCP do not show it, but finishing there still advances it.
+
+- Train shows a Rotation row under the routines when there are routines: "{n}
+  routines ›", or "Train your routines in order · Set up ›" without one. It
+  opens the rotation editor: numbered rows (repeats allowed, up to 20), the next
+  one marked, row menu and swipe for Move up, Move down, Make next and Remove,
+  an Add list of the person's routines, and Clear rotation (confirms). Save sends
+  the whole list; a failed save keeps the edits.
+- Next up shows on Home (after the active-session or Start card) and on Train
+  (under Start activity) only with a rotation and while no session is active or
+  might be: "Next up · 2 of 3", the routine, its suggested top set (the first
+  exercise's heaviest next-load suggestion, else its planned load and reps),
+  Start, and Skip. Start begins a session from the routine; Skip needs a
+  connection and moves one on, wrapping.
+- Finishing a session of the next routine moves the rotation on, on any client.
+  Another routine, no routine, or cancelling does not. Deleting a routine removes
+  it from the rotation and keeps the next routine where it can.
 
 ### Start activity
 

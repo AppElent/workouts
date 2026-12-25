@@ -31,8 +31,9 @@ explanation. Mobile only, like the Nutrition Diary. Issue:
 - **Optional steps** (APP-1225) follow under "Optional", each skippable and each
   still reachable later. Today: **Import from Apple Health**, shown only where
   the phone has Apple Health, opens the Apple Health screen that Profile also
-  opens. A goal rate (APP-1221) and a starting rotation (APP-1224) join here
-  once their features exist, with the same rule.
+  opens. A goal rate (APP-1221) joins here once it exists, with the same rule.
+  A starting rotation does not: First Run shows only to an empty account, which
+  has no routines to rotate (APP-1224).
 - **Start with a workout instead** closes the sheet and opens Train.
 - **Skip**, or swiping the sheet down, leaves the app as it was. Nothing is
   blocked; goals stay one tap deep in [Profile](profile.md).
