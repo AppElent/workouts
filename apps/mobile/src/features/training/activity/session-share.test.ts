@@ -3,14 +3,17 @@ import { sharePng } from "./session-share";
 const mockWrite = jest.fn();
 const mockDelete = jest.fn();
 const mockShare = jest.fn();
+jest.mock("expo-crypto", () => ({ randomUUID: () => "temporary" }));
 jest.mock("expo-file-system", () => ({
 	Paths: { cache: "cache" },
+	Directory: class {
+		create = jest.fn();
+		delete = mockDelete;
+	},
 	File: class {
-		exists = true;
 		uri = "cache/session.png";
 		create = jest.fn();
 		write = mockWrite;
-		delete = mockDelete;
 	},
 }));
 jest.mock("expo-sharing", () => ({

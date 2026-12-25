@@ -1,27 +1,32 @@
 import type { SessionImage } from "@foundry/core";
-import { File, Paths } from "expo-file-system";
+import { randomUUID } from "expo-crypto";
+import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
 import { Image, ScrollView, View } from "react-native";
 import Svg, { Rect, Text } from "react-native-svg";
 import { useI18n } from "../../../i18n";
-import { spacing, useTokens } from "../../../theme";
+import { spacing, type, useTokens } from "../../../theme";
 import { GhostButton, PrimaryButton } from "../../../ui/button";
 import { Modal } from "../../../ui/modal";
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
 
 export async function sharePng(png: string) {
-	const file = new File(Paths.cache, "session.png");
+	// Do not reuse a URI that Android may already have granted to a recipient.
+	const directory = new Directory(Paths.cache, randomUUID());
+	directory.create();
+
 	try {
-		file.create({ overwrite: true });
+		const file = new File(directory, "session.png");
+		file.create();
 		file.write(png, { encoding: "base64" });
 		await Sharing.shareAsync(file.uri, {
 			mimeType: "image/png",
 			UTI: "public.png",
 		});
 	} finally {
-		if (file.exists) file.delete();
+		directory.delete();
 	}
 }
 
@@ -128,7 +133,7 @@ function Preview({
 							<Rect width={960} height={540} fill="#0a0b09" />
 							<Text
 								fill="#f2f4ef"
-								fontSize={56}
+								fontSize={type.metric.fontSize * 2}
 								fontWeight="600"
 								x={72}
 								y={122}
@@ -137,7 +142,10 @@ function Preview({
 							</Text>
 							<Text
 								fill="#c8f73c"
-								fontSize={Math.min(144, 1250 / image.minutes.length)}
+								fontSize={Math.min(
+									type.valueMedium.fontSize * 3,
+									1250 / image.minutes.length,
+								)}
 								fontWeight="bold"
 								x={64}
 								y={320}
@@ -146,7 +154,7 @@ function Preview({
 							</Text>
 							<Text
 								fill="#f2f4ef"
-								fontSize={56}
+								fontSize={type.metric.fontSize * 2}
 								fontWeight="600"
 								x={72}
 								y={454}
