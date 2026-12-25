@@ -126,6 +126,7 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 				</Stack.Toolbar>
 			) : null}
 			<ScrollView
+				automaticallyAdjustKeyboardInsets
 				style={{ flex: 1, backgroundColor: colors.bg }}
 				contentInsetAdjustmentBehavior="automatic"
 				// Save under the check-in's weigh-in takes the first tap with the keyboard open.
