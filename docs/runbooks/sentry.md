@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when changing Sentry coverage, project bindings, or source-map uploads.
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Foundry Sentry operations
@@ -21,7 +21,7 @@ owns Infisical/EAS/CI setup. Installed SDK versions live in package/lockfiles.
 | --- | --- |
 | Browser/Worker | Navigation/request traces; React/route failures; Convex call failures as function and error class only; Worker SSR 5xx fallback. Git SHA or SENTRY_RELEASE aligns web/Worker/maps. Sentry environment is the built Wrangler environment's `environment_name` (CI overrides with `VITE_SENTRY_ENVIRONMENT`), shared by both bundles. |
 | Mobile | Navigation/app-start/network traces, frame/stall measurements, Hermes/native profiling, Convex call failures as function and error class only, masked replay, shake-to-report. Sentry environment follows EAS Update channel, with development/production fallback. |
-| Convex | Production reports its own failed crons and scheduled jobs (`convex/jobFailures.ts`, see [Production](#production)); the free-plan log forwarder serves manual runs. |
+| Convex | The [production incident inbox](#production) forwards failed executions. Use the local reader only for dev or preview. |
 
 | Signal | Foundry sampling |
 | --- | --- |
@@ -82,46 +82,43 @@ overriding the DSN. Native dependency changes require a compatible new binary.
 For local or ad-hoc runs (dev or preview deployments), from the root, with CLI authentication or a private deployment-scoped key:
 
 ```sh
-pnpm sentry:convex --prod
 pnpm sentry:convex --deployment <verified-development-deployment>
 ```
 
-Select only one reader per deployment. `--prod` labels production; set
+Select only one reader per deployment. Set
 `SENTRY_ENVIRONMENT=preview` for previews. The reader restarts with backoff up
 to 60 s, replays 100 entries, and deduplicates stable event IDs. It exits
 non-zero after a Convex auth error or five failed starts in a row, so the
-supervisor sees the failure. The DSN comes from `SENTRY_CONVEX_DSN`, else the
+supervisor sees the failure. The DSN comes from `SENTRY_CONVEX_DSN`, then `SENTRY_DSN`, else the
 `sentryDsn` value `pnpm env:apply local` wrote. Long downtime/high volume can
 exceed history; delivery has no durable queue. It supplies neither backend
 performance/distributed traces nor authenticated-user attribution.
 
 ### Production
 
-Since 30 Nov 2026 the deployment reports its own failed crons and scheduled
-jobs (APP-1032); the incident inbox on Eric's Mac that forwarded production
-failures is off. `convex/jobFailures.ts` runs every cron's target through
-`jobFailures.runCron`, which makes each run a scheduled job. Its hourly
-`report` cron reads the jobs created since its last run from
-`_scheduled_functions` and watches each one that has not succeeded
-(`jobFailureWatch`, cursor in `jobFailureCursor`) until it succeeds or its
-failure reaches this app's Sentry project, so a job scheduled weeks ahead or a
-delivery Sentry refused is still reported. Tag `app=foundry-convex`, `func` = the
-function, `environment=production`, one Sentry issue per failing function. It
-sends the function name and a built-in error class (else `Error`): never the
-message or stack
-(Convex puts argument keys, IDs and values in it) or arguments; the full error
-stays in the Convex dashboard. The
-first run reads every retained job, so jobs queued before the change are
-watched too, but sends no failure older than itself. A failure
-of `runCron` or `report` itself shows only in the Convex dashboard's logs. The
-Maintainer's hourly incident check files new Sentry issues in Linear.
+The [incident inbox](https://github.com/AppElent/developer-home/tree/main/services/incident-inbox)
+on Eric's Mac reads Convex logs for `eric-jansen:workout-tracker:prod`
+(`fine-akita-444`). Its `SENTRY_DSN_FOUNDRY` routes failures to `appelent/foundry`.
+Register cron targets directly. Scheduled jobs and crons both emit completion
+records. The reader skips intermediate retries and deduplicates replayed
+executions by event ID. It has no durable queue. A long outage can exceed the
+100-entry replay window, and rejected sends are logged without retry.
 
-- Variable: `SENTRY_DSN` on `fine-akita-444` (production; the staging web's own `fearless-mouse-671` stays without it, so a staging failure is never sent as production), the same public value
-  as `VITE_SENTRY_DSN`. Without it `report` sends nothing. Set it alone with
-  `npx convex env set --prod SENTRY_DSN '<dsn>'`; `env.manifest.ts` routes
-  Infisical `sentry-dsn` there for `pnpm env:apply production --only convex`.
-- A new cron goes through `internal.jobFailures.runCron` with
-  `viaScheduler(target, args)`; `convex/jobFailures.test.ts` fails otherwise.
+To verify production delivery after rollout (APP-2219):
+
+1. Check `~/Library/Logs/incident-inbox.log` for `convex foundry: reading` and
+   the deployment above. Check later lines for reader exits or Sentry errors.
+2. In Convex logs, find a final failed scheduled execution and a final failed
+   cron execution. Record each function, timestamp and request ID. Use a
+   controlled replay in isolation if there is no active cron.
+3. In Foundry Sentry, filter events by `environment:production app:foundry-convex`
+   and each `request_id`. Match `func`, `caller` and time. Count one event per
+   execution, including a check for older reporter events at that time without
+   a request ID. Several executions may share an issue. A local replay with a
+   captured envelope checks forwarding only, not Sentry receipt.
+
+### Client reporting
+
 - Failures of queries, mutations and actions a client calls are reported by
   the client (APP-1053), also when the UI catches and only shows them (a
   form's error state): both apps' `instrumentConvexClient` runs the
@@ -131,8 +128,8 @@ Maintainer's hourly incident check files new Sentry issues in Linear.
   and `useQuery_experimental` read: a failed query result is reported once
   (the client remembers it by function and error text, which carries the
   result's request ID), and the reported error is the one rethrown on later
-  reads, so an error boundary does not send it again. The event has the same
-  shape as a scheduled job: type `ConvexCallFailed`, value
+  reads, so an error boundary does not send it again. The event has
+  type `ConvexCallFailed`, value
   `<function>: <error class> (message withheld)`, tags `func` and `func_type`
   (`query`, `mutation`, `action`), one Sentry issue per function, plus the
   client-side stack. It is sent under the client's own tag (`foundry-web`,
@@ -142,8 +139,7 @@ Maintainer's hourly incident check files new Sentry issues in Linear.
   connection dropped. The error counts as reported, so an error boundary or the
   unhandled-rejection handler does not send it again with its message.
 
-Do not run `pnpm sentry:convex` against production: Sentry would get each
-scheduled failure twice.
+Never start a second reader against production. It can duplicate events.
 
 If adopting managed Convex reporting, stop the corresponding reader to avoid
 duplicate ingestion. Verify plan support and per-deployment behavior using the
