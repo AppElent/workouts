@@ -46,10 +46,15 @@ export function useSocialSignIn() {
 			setError(null);
 			try {
 				if (provider === "apple" && Platform.OS === "ios") {
-					const { createdSessionId, setActive, signIn } =
+					const { createdSessionId, setActive, signIn, signUp } =
 						await startAppleAuthenticationFlow();
 					if (createdSessionId && setActive) {
 						await setActive({ session: createdSessionId });
+						return;
+					}
+					// Clerk resolves a cancelled Apple sheet with no session or progress.
+					if (!createdSessionId && !signIn?.status && !signUp?.status) {
+						setPending(null);
 						return;
 					}
 					if (needsSecondFactor(signIn?.status)) {
