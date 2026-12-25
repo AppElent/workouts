@@ -3,7 +3,9 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { api } from "../../../convex/api";
+import { useOnline } from "../../../convex/online";
 import { useQuery } from "../../../convex/query-cache";
+import { useActiveSession } from "../../../data/session-data";
 import { fmt, useI18n } from "../../../i18n";
 import { spacing } from "../../../theme";
 import { PrimaryButton } from "../../../ui/button";
@@ -13,8 +15,10 @@ import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
 import { useWriteFailureMessage } from "../../../ui/use-screen-write";
 import { useStartStrengthSession } from "../use-start-strength-session";
-import { useTrainingData } from "../use-training-data";
 import { formatTopSet } from "./rotation-format";
+
+/** A Skip within this long of the last one settling is a double tap. */
+const SKIP_REPEAT_MS = 800;
 
 /**
  * Next up (APP-1224, `designs/app/rotation_final.md`): the rotation's next
@@ -28,10 +32,15 @@ export function NextUpCard() {
 	const { locale, t } = useI18n();
 	const copy = t.rotation;
 	const rotation = useQuery(api.rotation.get, {});
-	const data = useTrainingData();
+	// The active session and connection only; Home must not load every routine.
+	const active = useActiveSession();
+	const online = useOnline();
+	const data = { active, online };
 	const { start, pending } = useStartStrengthSession(data);
 	const skipRotation = useMutation(api.rotation.skip);
 	const skipping = useRef(false);
+	/** When the last skip settled: a second tap right after it is the same intent. */
+	const settledAt = useRef(0);
 	const [busy, setBusy] = useState(false);
 	const next = rotation?.next;
 	if (!rotation || !next || data.active !== null) return null;
@@ -41,7 +50,12 @@ export function NextUpCard() {
 		if (id) router.push({ pathname: "/session", params: { id } });
 	}
 	async function skip() {
-		if (!rotation || skipping.current) return;
+		if (
+			!rotation ||
+			skipping.current ||
+			Date.now() - settledAt.current < SKIP_REPEAT_MS
+		)
+			return;
 		if (!data.online) {
 			toast.error(t.training.onlineRequired);
 			return;
@@ -53,6 +67,7 @@ export function NextUpCard() {
 		} catch (error) {
 			toast.error(errorMessage(error, copy.skipError));
 		} finally {
+			settledAt.current = Date.now();
 			skipping.current = false;
 			setBusy(false);
 		}

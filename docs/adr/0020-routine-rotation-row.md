@@ -35,7 +35,10 @@ hard to reverse.
   next routine, wrapping. An emptied rotation's row is deleted.
 - **Whole-list saves.** `rotation.save` replaces the list and the index, checks
   that every routine belongs to the account, and deletes the row for an empty
-  list.
+  list. It carries `base`, the rotation the editor started from, and refuses
+  the write (`operationConflict`, or `recordDeleted` once cleared) when that no
+  longer matches, so a stale editor never undoes a finish or recreates a
+  cleared rotation.
 - **Personal data.** The table is registered in `convex/lib/personalData.ts`:
   exported, removed with the account, and cleared with test data.
 - **Phone only.** The editor and Next up are on the phone ([ADR 0017](0017-mobile-leads-web-shares.md)).

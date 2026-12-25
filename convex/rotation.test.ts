@@ -63,7 +63,11 @@ async function threeDay(athlete: Athlete) {
 		await routine(athlete, "Pull"),
 		await routine(athlete, "Legs"),
 	];
-	await athlete.mutation(api.rotation.save, { routineIds: ids, nextIndex: 0 });
+	await athlete.mutation(api.rotation.save, {
+		routineIds: ids,
+		nextIndex: 0,
+		base: null,
+	});
 	return ids;
 }
 
@@ -74,7 +78,11 @@ describe("rotation", () => {
 			data: { code: "unauthenticated" },
 		});
 		await expect(
-			t.mutation(api.rotation.save, { routineIds: [], nextIndex: 0 }),
+			t.mutation(api.rotation.save, {
+				routineIds: [],
+				nextIndex: 0,
+				base: null,
+			}),
 		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
 		await expect(
 			t.mutation(api.rotation.skip, { fromIndex: 0 }),
@@ -117,6 +125,83 @@ describe("rotation", () => {
 		expect(next?.routineId).toBe(push);
 		expect(next?.topSet).toMatchObject({ reps: 8, suggested: true });
 		expect(next?.topSet?.weight).toBeGreaterThan(60);
+	});
+
+	it("suggests a top set only from positions the routine plans", async () => {
+		const { alice } = setup();
+		const single = await alice.mutation(api.routines.create, {
+			name: "Single",
+			exercises: [
+				{
+					exerciseId: bench,
+					defaultSets: 1,
+					defaultReps: 8,
+					defaultWeight: 60,
+				},
+			],
+		});
+		await alice.mutation(api.rotation.save, {
+			routineIds: [single],
+			nextIndex: 0,
+			base: null,
+		});
+		const sessionId = await alice.mutation(api.routines.startSession, {
+			routineId: single,
+		});
+		for (const [setNumber, weight] of [
+			[1, 60],
+			[2, 70],
+			[3, 80],
+		])
+			await alice.mutation(api.sets.add, {
+				operationId: crypto.randomUUID(),
+				sessionId,
+				exerciseId: bench,
+				setNumber,
+				reps: 8,
+				weight,
+				unit: "kg",
+				setType: "working",
+			});
+		await alice.mutation(api.workoutSessions.finish, { id: sessionId });
+		const top = (await alice.query(api.rotation.get, {}))?.next?.topSet;
+		expect(top?.suggested).toBe(true);
+		expect(top?.weight).toBeLessThan(70);
+	});
+
+	it("refuses a save from a stale editor, and never recreates a cleared rotation", async () => {
+		const { alice } = setup();
+		const [push, pull, legs] = await threeDay(alice);
+		const opened = { routineIds: [push, pull, legs], nextIndex: 0 };
+		await train(alice, push);
+		await expect(
+			alice.mutation(api.rotation.save, {
+				routineIds: [push, pull, legs],
+				nextIndex: 0,
+				base: opened,
+			}),
+		).rejects.toMatchObject({ data: { code: "operationConflict" } });
+		expect(await nextIndex(alice)).toBe(1);
+		await expect(
+			alice.mutation(api.rotation.save, {
+				routineIds: [push],
+				nextIndex: 0,
+				base: null,
+			}),
+		).rejects.toMatchObject({ data: { code: "operationConflict" } });
+		await alice.mutation(api.rotation.save, {
+			routineIds: [],
+			nextIndex: 0,
+			base: { ...opened, nextIndex: 1 },
+		});
+		await expect(
+			alice.mutation(api.rotation.save, {
+				routineIds: [push],
+				nextIndex: 0,
+				base: { ...opened, nextIndex: 1 },
+			}),
+		).rejects.toMatchObject({ data: { code: "recordDeleted" } });
+		expect(await alice.query(api.rotation.get, {})).toBeNull();
 	});
 
 	it("advances when the next routine finishes, on any client, and wraps", async () => {
@@ -168,10 +253,15 @@ describe("rotation", () => {
 		await alice.mutation(api.rotation.save, {
 			routineIds: [a, b, a],
 			nextIndex: 2,
+			base: null,
 		});
 		await train(alice, a);
 		expect(await nextIndex(alice)).toBe(0);
-		await alice.mutation(api.rotation.save, { routineIds: [], nextIndex: 0 });
+		await alice.mutation(api.rotation.save, {
+			routineIds: [],
+			nextIndex: 0,
+			base: { routineIds: [a, b, a], nextIndex: 0 },
+		});
 		expect(await alice.query(api.rotation.get, {})).toBeNull();
 	});
 
@@ -183,6 +273,7 @@ describe("rotation", () => {
 			alice.mutation(api.rotation.save, {
 				routineIds: [mine, theirs],
 				nextIndex: 0,
+				base: null,
 			}),
 		).rejects.toMatchObject({ data: { code: "notFound" } });
 		for (const index of [-1, 1, 0.5])
@@ -190,12 +281,14 @@ describe("rotation", () => {
 				alice.mutation(api.rotation.save, {
 					routineIds: [mine],
 					nextIndex: index,
+					base: null,
 				}),
 			).rejects.toMatchObject({ data: { code: "invalid" } });
 		await expect(
 			alice.mutation(api.rotation.save, {
 				routineIds: Array(MAX_ROTATION_LENGTH + 1).fill(mine),
 				nextIndex: 0,
+				base: null,
 			}),
 		).rejects.toMatchObject({ data: { code: "tooLarge" } });
 		expect(await bob.query(api.rotation.get, {})).toBeNull();
@@ -209,6 +302,7 @@ describe("rotation", () => {
 		await alice.mutation(api.rotation.save, {
 			routineIds: [a, b, a, c],
 			nextIndex: 3,
+			base: null,
 		});
 		await alice.mutation(api.routines.remove, { id: a });
 		expect(await alice.query(api.rotation.get, {})).toMatchObject({
@@ -226,6 +320,7 @@ describe("rotation", () => {
 		await alice.mutation(api.rotation.save, {
 			routineIds: [a, b, c],
 			nextIndex: 1,
+			base: null,
 		});
 		await alice.mutation(api.routines.remove, { id: b });
 		expect(await alice.query(api.rotation.get, {})).toMatchObject({

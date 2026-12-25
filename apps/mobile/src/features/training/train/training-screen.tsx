@@ -33,6 +33,11 @@ export function TrainingScreen() {
 	const data = useTrainingData();
 	const rotation = useQuery(api.rotation.get, {});
 	const rotationCopy = useI18n().t.rotation;
+	const rotationValue = rotation
+		? fmt(plural(locale, rotation.routineIds.length, rotationCopy.rowCount), {
+				count: rotation.routineIds.length,
+			})
+		: rotationCopy.setUp;
 	const { start, pending } = useStartStrengthSession(data);
 	const exercises = useExercises();
 	const removeRoutine = useMutation(api.routines.remove);
@@ -257,12 +262,12 @@ export function TrainingScreen() {
 						<InsetRow
 							title={rotationCopy.row}
 							secondary={rotation ? undefined : rotationCopy.rowEmpty}
-							value={
+							value={rotationValue}
+							// The value is not read by default; say the count or the action.
+							accessibilityLabel={
 								rotation
-									? fmt(rotationCopy.rowCount, {
-											count: rotation.routineIds.length,
-										})
-									: rotationCopy.setUp
+									? `${rotationCopy.row}, ${rotationValue}`
+									: `${rotationCopy.row}, ${rotationCopy.rowEmpty}, ${rotationValue}`
 							}
 							chevron
 							onPress={() => {

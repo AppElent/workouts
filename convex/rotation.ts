@@ -2,6 +2,7 @@ import {
 	getWeightStep,
 	isLoadedExercise,
 	isTimedExercise,
+	suggestedSetAt,
 	suggestNextLoad,
 } from "@foundry/core";
 import { v } from "convex/values";
@@ -29,8 +30,9 @@ const topSet = v.object({
 
 /**
  * The routine's top set for Next up (APP-1224): its first exercise, the main
- * lift. The heaviest set of that exercise's next-load suggestion (APP-1223),
- * the one the session will offer, or else the routine's planned load and reps.
+ * lift. The heaviest next-load suggestion (APP-1223) among the positions the
+ * routine plans, as the session will offer them, or else the routine's
+ * planned load and reps.
  */
 async function routineTopSet(
 	ctx: QueryCtx,
@@ -58,11 +60,29 @@ async function routineTopSet(
 		bodyweight,
 		stepKg: getWeightStep(exercise.equipment, exercise.weightIncrement),
 	});
-	const heaviest = suggestion?.sets.reduce<
-		{ weight: number; reps: number } | undefined
-	>((best, set) => (!best || set.weight > best.weight ? set : best), undefined);
+	// Only the positions the session will plan, and only sets it could log.
+	let heaviest: { weight: number; reps: number } | undefined;
+	if (suggestion)
+		for (let position = 0; position < first.defaultSets; position++) {
+			const set = suggestedSetAt(suggestion, position);
+			if (
+				!set ||
+				!Number.isFinite(set.weight) ||
+				set.weight < 0 ||
+				!Number.isInteger(set.reps) ||
+				set.reps < 1
+			)
+				continue;
+			if (!heaviest || set.weight > heaviest.weight) heaviest = set;
+		}
 	if (suggestion && heaviest)
-		return { ...base, ...heaviest, unit: suggestion.unit, suggested: true };
+		return {
+			...base,
+			weight: heaviest.weight,
+			reps: heaviest.reps,
+			unit: suggestion.unit,
+			suggested: true,
+		};
 	return {
 		...base,
 		weight: first.defaultWeight ?? 0,
@@ -113,18 +133,37 @@ export const get = query({
 	},
 });
 
+const rotationFields = {
+	routineIds: v.array(v.id("routines")),
+	nextIndex: v.number(),
+};
+
 /**
  * Replaces the rotation: the caller's routines in order (repeats allowed) and
- * the position of the next one. An empty list clears it.
+ * the position of the next one. An empty list clears it. `base` is the
+ * rotation the editor started from (null for none); when it no longer matches,
+ * because a finish, a skip or another device changed it, nothing is written,
+ * so a stale editor never undoes an advance or recreates a cleared rotation.
  */
 export const save = mutation({
-	args: { routineIds: v.array(v.id("routines")), nextIndex: v.number() },
+	args: {
+		...rotationFields,
+		base: v.union(v.null(), v.object(rotationFields)),
+	},
 	returns: v.null(),
-	handler: async (ctx, { routineIds, nextIndex }) => {
+	handler: async (ctx, { routineIds, nextIndex, base }) => {
 		const userId = await requireUserId(ctx);
 		if (routineIds.length > MAX_ROTATION_LENGTH)
 			throw appError("tooLarge", "routineIds");
 		const existing = await getRotation(ctx, userId);
+		if (base && !existing) throw appError("recordDeleted");
+		if (
+			existing &&
+			(!base ||
+				base.nextIndex !== existing.nextIndex ||
+				base.routineIds.join() !== existing.routineIds.join())
+		)
+			throw appError("operationConflict");
 		if (routineIds.length === 0) {
 			if (existing) await ctx.db.delete(existing._id);
 			return null;

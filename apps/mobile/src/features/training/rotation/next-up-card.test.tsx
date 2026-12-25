@@ -27,31 +27,18 @@ const rotation = {
 	},
 };
 
-// Stable values: the training data hook retains rows by identity.
 const none: never[] = [];
+/** The rotation, and the active session (null: none; undefined: unknown). */
 function mockData(value: unknown, ...rest: [active?: unknown]) {
 	const active = rest.length > 0 ? rest[0] : null;
 	jest
 		.mocked(useQuery)
 		.mockImplementation(((reference: never) =>
-			getFunctionName(reference) === "rotation:get" ? value : none) as never);
-	const results = new Map<string, Record<string, unknown>>();
-	jest.mocked(useQueries).mockImplementation((queries) => {
-		const keys = Object.keys(queries).join(",");
-		let result = results.get(keys);
-		if (!result) {
-			result = Object.fromEntries(
-				Object.entries(queries).map(([key, request]) => [
-					key,
-					getFunctionName(request.query) === "workoutSessions:getActive"
-						? active
-						: none,
-				]),
-			);
-			results.set(keys, result);
-		}
-		return result;
-	});
+			getFunctionName(reference) === "rotation:get"
+				? value
+				: getFunctionName(reference) === "workoutSessions:getActive"
+					? active
+					: none) as never);
 }
 function mockMutations() {
 	const start = jest.fn().mockResolvedValue("session-1");
@@ -127,4 +114,26 @@ it.each([
 	mockMutations();
 	await renderScreen(<NextUpCard />);
 	expect(screen.queryByTestId("next-up")).toBeNull();
+});
+
+it("skips once for a double tap, even when the first skip lands in between", async () => {
+	mockData(rotation);
+	const { skip } = mockMutations();
+	await renderScreen(<NextUpCard />);
+	// The subscription has moved on by the time the first skip settles.
+	mockData({
+		...rotation,
+		nextIndex: 2,
+		next: { ...rotation.next, name: "Legs" },
+	});
+	await fireEvent.press(screen.getByRole("button", { name: "Skip" }));
+	await fireEvent.press(screen.getByRole("button", { name: "Skip" }));
+	expect(skip).toHaveBeenCalledTimes(1);
+});
+
+it("does not load the routine library", async () => {
+	mockData(null);
+	mockMutations();
+	await renderScreen(<NextUpCard />);
+	expect(useQueries).not.toHaveBeenCalled();
 });

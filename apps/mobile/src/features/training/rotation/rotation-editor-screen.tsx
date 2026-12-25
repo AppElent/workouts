@@ -3,11 +3,18 @@
  * person's routines in the order they train them, repeats allowed, and which
  * one is next. `rotation.save` replaces the whole rotation, so the editor
  * holds the list and sends it back complete; an empty list clears it.
+ *
+ * Until the first edit the editor follows the live rotation, so a finish or a
+ * skip elsewhere shows up. The first edit takes a draft and remembers the
+ * rotation it started from; the server refuses the save when that has changed
+ * since, and the editor then drops the draft and follows the live one again.
  */
+import { parseConvexError } from "@foundry/core";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import { api, type Id } from "../../../convex/api";
+import { useOnline } from "../../../convex/online";
 import { useQuery } from "../../../convex/query-cache";
 import { useRoutines } from "../../../data/session-data";
 import { fmt, useI18n } from "../../../i18n";
@@ -28,7 +35,14 @@ type Routines = NonNullable<ReturnType<typeof useRoutines>>;
 /** Matches `MAX_ROTATION_LENGTH` in `convex/lib/rotation.ts`. */
 const MAX_ROTATION_LENGTH = 20;
 
-export function RotationEditorScreen({ onClose }: { onClose: () => void }) {
+export function RotationEditorScreen({
+	onClose,
+	onBusyChange,
+}: {
+	onClose: () => void;
+	/** The route holds the screen (no Cancel, swipe or back) while saving. */
+	onBusyChange?: (busy: boolean) => void;
+}) {
 	const copy = useI18n().t.rotation;
 	const rotation = useQuery(api.rotation.get, {});
 	const routines = useRoutines();
@@ -39,6 +53,7 @@ export function RotationEditorScreen({ onClose }: { onClose: () => void }) {
 			rotation={rotation}
 			routines={routines}
 			onClose={onClose}
+			onBusyChange={onBusyChange}
 		/>
 	);
 }
@@ -71,42 +86,86 @@ export function removeEntry(
 	return { ids: left, next: shifted < left.length ? shifted : 0 };
 }
 
+type Base = { routineIds: Id<"routines">[]; nextIndex: number } | null;
+type Draft = { ids: readonly Id<"routines">[]; next: number; base: Base };
+
 function RotationEditorForm({
 	rotation,
 	routines,
 	onClose,
+	onBusyChange,
 }: {
 	rotation: Rotation | null;
 	routines: Routines;
 	onClose: () => void;
+	onBusyChange?: (busy: boolean) => void;
 }) {
 	const errorMessage = useWriteFailureMessage();
 	const toast = useToast();
 	const confirm = useConfirm();
-	const copy = useI18n().t.rotation;
+	const online = useOnline();
+	const { t } = useI18n();
+	const copy = t.rotation;
 	const save = useMutation(api.rotation.save);
-	const [state, setState] = useState(() => ({
-		ids: rotation?.routineIds ?? [],
-		next: rotation?.nextIndex ?? 0,
-	}));
-	const [busy, setBusy] = useState(false);
+	const live: Base = rotation
+		? { routineIds: rotation.routineIds, nextIndex: rotation.nextIndex }
+		: null;
+	const [draft, setDraft] = useState<Draft | null>(null);
+	const writing = useRef(false);
+	const [busy, setBusyState] = useState(false);
+	const setBusy = (value: boolean) => {
+		writing.current = value;
+		setBusyState(value);
+		onBusyChange?.(value);
+	};
 	const names = new Map(routines.map((routine) => [routine._id, routine.name]));
-	const shown = state.ids;
+	const shown = draft?.ids ?? live?.routineIds ?? [];
+	const next = draft?.next ?? live?.nextIndex ?? 0;
 	const dirty =
-		state.next !== (rotation?.nextIndex ?? 0) ||
-		state.ids.join() !== (rotation?.routineIds ?? []).join();
+		draft !== null &&
+		(draft.next !== (draft.base?.nextIndex ?? 0) ||
+			draft.ids.join() !== (draft.base?.routineIds ?? []).join());
+	/** Edits the draft, taking one from the live rotation on the first edit. */
+	const edit = (
+		change: (
+			ids: readonly Id<"routines">[],
+			next: number,
+		) => {
+			ids: readonly Id<"routines">[];
+			next: number;
+		},
+	) => {
+		if (writing.current) return;
+		setDraft((current) => {
+			const from = current ?? {
+				ids: live?.routineIds ?? [],
+				next: live?.nextIndex ?? 0,
+				base: live,
+			};
+			return { ...from, ...change(from.ids, from.next) };
+		});
+	};
 
-	async function write(ids: readonly Id<"routines">[], next: number) {
-		if (busy) return;
+	async function write(ids: readonly Id<"routines">[], nextIndex: number) {
+		if (writing.current) return;
+		if (!online) {
+			toast.error(t.training.onlineRequired);
+			return;
+		}
 		setBusy(true);
 		try {
-			await save({ routineIds: [...ids], nextIndex: ids.length ? next : 0 });
+			await save({
+				routineIds: [...ids],
+				nextIndex: ids.length ? nextIndex : 0,
+				base: draft ? draft.base : live,
+			});
+			setBusy(false);
 			onClose();
 		} catch (error) {
-			// Keep the list as edited so the person can retry.
-			toast.error(errorMessage(error, copy.saveError));
-		} finally {
 			setBusy(false);
+			toast.error(errorMessage(error, copy.saveError));
+			// Changed or cleared elsewhere: follow the live rotation again.
+			if (isStale(error)) setDraft(null);
 		}
 	}
 	async function clear() {
@@ -127,7 +186,7 @@ function RotationEditorForm({
 			avoidKeyboard={false}
 			primaryAction={{
 				label: busy ? copy.saving : copy.save,
-				onPress: () => void write(shown, state.next),
+				onPress: () => void write(shown, next),
 				loading: busy,
 				disabled: busy || !dirty,
 			}}
@@ -141,7 +200,7 @@ function RotationEditorForm({
 						// list catches up it has no name here.
 						const name = names.get(id) ?? "…";
 						const move = (to: number) =>
-							setState((s) => moveEntry(s.ids, s.next, index, to));
+							edit((ids, at) => moveEntry(ids, at, index, to));
 						const actions: RowAction[] = [];
 						if (index > 0)
 							actions.push({
@@ -159,13 +218,13 @@ function RotationEditorForm({
 								swipe: false,
 								onPress: () => move(index + 1),
 							});
-						if (index !== state.next)
+						if (index !== next)
 							actions.push({
 								key: "next",
 								label: copy.makeNext,
 								systemImage: "flag",
 								swipe: false,
-								onPress: () => setState((s) => ({ ...s, next: index })),
+								onPress: () => edit((ids) => ({ ids, next: index })),
 							});
 						actions.push({
 							key: "remove",
@@ -173,7 +232,7 @@ function RotationEditorForm({
 							systemImage: "minus.circle",
 							destructive: true,
 							fullSwipe: false,
-							onPress: () => setState((s) => removeEntry(s.ids, s.next, index)),
+							onPress: () => edit((ids, at) => removeEntry(ids, at, index)),
 						});
 						return (
 							<InsetRow
@@ -181,8 +240,8 @@ function RotationEditorForm({
 								key={`${index}:${id}`}
 								id={`${index}:${id}`}
 								title={`${index + 1}. ${name}`}
-								secondary={index === state.next ? copy.next : undefined}
-								actions={actions}
+								secondary={index === next ? copy.next : undefined}
+								actions={busy ? undefined : actions}
 								trailing={
 									<SelectionMenu
 										trigger="ellipsis"
@@ -219,18 +278,23 @@ function RotationEditorForm({
 							title={routine.name}
 							value="+"
 							accessibilityLabel={fmt(copy.addFor, { name: routine.name })}
-							onPress={() =>
-								setState((s) =>
-									s.ids.length >= MAX_ROTATION_LENGTH
-										? s
-										: { ...s, ids: [...s.ids, routine._id] },
-								)
+							onPress={
+								busy
+									? undefined
+									: () =>
+											edit((ids, at) => ({
+												ids:
+													ids.length >= MAX_ROTATION_LENGTH
+														? ids
+														: [...ids, routine._id],
+												next: at,
+											}))
 							}
 						/>
 					))}
 				</InsetList>
 			)}
-			{rotation ? (
+			{live ? (
 				<View style={{ alignItems: "flex-start", paddingTop: spacing.sm }}>
 					<TextAction
 						label={copy.clear}
@@ -242,4 +306,9 @@ function RotationEditorForm({
 			) : null}
 		</FormScreen>
 	);
+}
+
+function isStale(error: unknown) {
+	const { code } = parseConvexError(error);
+	return code === "operationConflict" || code === "recordDeleted";
 }

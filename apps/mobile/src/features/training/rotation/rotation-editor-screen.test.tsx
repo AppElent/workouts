@@ -1,6 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useMutation, useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
+import { ConvexError } from "convex/values";
+import { useState } from "react";
 import type { Id } from "../../../convex/api";
 import { renderScreen } from "../../../test-support/render-screen";
 import {
@@ -8,6 +10,9 @@ import {
 	RotationEditorScreen,
 	removeEntry,
 } from "./rotation-editor-screen";
+
+const mockOnline = jest.fn(() => true);
+jest.mock("../../../convex/online", () => ({ useOnline: () => mockOnline() }));
 
 const ids = ["push", "pull", "legs"] as Id<"routines">[];
 // Stable results, as Convex returns them.
@@ -32,6 +37,7 @@ function mockRotation(value: unknown) {
 }
 
 beforeEach(() => {
+	mockOnline.mockReturnValue(true);
 	save.mockReset().mockResolvedValue(null);
 	jest.mocked(useMutation).mockImplementation(() => save as never);
 });
@@ -75,6 +81,7 @@ it("shows the order with the next routine marked, and saves an added routine", a
 	expect(save).toHaveBeenCalledWith({
 		routineIds: ["push", "pull", "legs", "push"],
 		nextIndex: 1,
+		base: { routineIds: ids, nextIndex: 1 },
 	});
 	await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
@@ -97,7 +104,11 @@ it("clears the rotation after confirming", async () => {
 	const buttons = screen.getAllByText("Clear rotation");
 	await fireEvent.press(buttons[buttons.length - 1]);
 	await waitFor(() =>
-		expect(save).toHaveBeenCalledWith({ routineIds: [], nextIndex: 0 }),
+		expect(save).toHaveBeenCalledWith({
+			routineIds: [],
+			nextIndex: 0,
+			base: { routineIds: ids, nextIndex: 1 },
+		}),
 	);
 	expect(onClose).toHaveBeenCalled();
 });
@@ -112,4 +123,65 @@ it("keeps the edits and stays open when saving fails", async () => {
 	await waitFor(() => expect(save).toHaveBeenCalled());
 	expect(onClose).not.toHaveBeenCalled();
 	expect(screen.getByText("4. Legs")).toBeTruthy();
+});
+
+it("follows the live rotation until the first edit", async () => {
+	mockRotation(rotation);
+	let refresh = () => {};
+	function Host() {
+		const [, setTick] = useState(0);
+		refresh = () => setTick((tick) => tick + 1);
+		return <RotationEditorScreen onClose={jest.fn()} />;
+	}
+	await renderScreen(<Host />);
+	expect(screen.getByLabelText("2. Pull A, Next up")).toBeTruthy();
+	// A finish on the watch moves the rotation on.
+	mockRotation({ ...rotation, nextIndex: 2 });
+	await act(async () => refresh());
+	expect(screen.getByLabelText("3. Legs, Next up")).toBeTruthy();
+	expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+it("needs a connection to save, and keeps the edits", async () => {
+	mockRotation(rotation);
+	mockOnline.mockReturnValue(false);
+	const onClose = jest.fn();
+	await renderScreen(<RotationEditorScreen onClose={onClose} />);
+	await fireEvent.press(screen.getByLabelText("Add Legs"));
+	await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+	expect(save).not.toHaveBeenCalled();
+	expect(onClose).not.toHaveBeenCalled();
+	expect(screen.getByText("4. Legs")).toBeTruthy();
+});
+
+it("locks the list while saving, and holds the route", async () => {
+	mockRotation(rotation);
+	let finish: (value: null) => void = () => {};
+	save.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+	const onClose = jest.fn();
+	const onBusyChange = jest.fn();
+	await renderScreen(
+		<RotationEditorScreen onClose={onClose} onBusyChange={onBusyChange} />,
+	);
+	await fireEvent.press(screen.getByLabelText("Add Legs"));
+	await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+	expect(onBusyChange).toHaveBeenLastCalledWith(true);
+	await fireEvent.press(screen.getByLabelText("Add Push A"));
+	expect(screen.queryByText("5. Push A")).toBeNull();
+	await act(async () => finish(null));
+	expect(onBusyChange).toHaveBeenLastCalledWith(false);
+	expect(onClose).toHaveBeenCalled();
+	expect(save).toHaveBeenCalledTimes(1);
+});
+
+it("drops a stale draft and follows the live rotation after a conflict", async () => {
+	mockRotation(rotation);
+	save.mockRejectedValue(new ConvexError({ code: "operationConflict" }));
+	const onClose = jest.fn();
+	await renderScreen(<RotationEditorScreen onClose={onClose} />);
+	await fireEvent.press(screen.getByLabelText("Add Legs"));
+	await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+	await waitFor(() => expect(screen.queryByText("4. Legs")).toBeNull());
+	expect(onClose).not.toHaveBeenCalled();
+	expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });

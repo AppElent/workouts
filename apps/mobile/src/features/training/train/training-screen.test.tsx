@@ -148,9 +148,14 @@ it("counts the rotation and shows its next routine", async () => {
 		.mockImplementation(((reference: never, args: never) =>
 			getFunctionName(reference) === "rotation:get"
 				? rotation
-				: base?.(reference, args)) as never);
+				: getFunctionName(reference) === "workoutSessions:getActive"
+					? null
+					: base?.(reference, args)) as never);
 	await renderApp("/train", { train: TrainRoute });
 	expect(await screen.findByText("3 routines")).toBeTruthy();
+	expect(
+		screen.getByRole("button", { name: "Rotation, 3 routines" }),
+	).toBeTruthy();
 	expect(screen.getByText("Next up · 3 of 3")).toBeTruthy();
 	expect(
 		screen.getByRole("button", { name: "Start next up: Routine 0" }),
