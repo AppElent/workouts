@@ -43,6 +43,28 @@ it("ignores console output, successful calls, retried conflicts and malformed re
 	}
 });
 
+it("skips a ConvexError a client received as an expected refusal", () => {
+	for (const error of [
+		'Uncaught ConvexError: {"code":"unauthenticated"}',
+		'ConvexError: {"code":"unauthenticated"}',
+	]) {
+		for (const caller of ["HttpApi", "Websocket", undefined]) {
+			expect(
+				executionErrorEvent({ ...failure, error, caller }, options),
+			).toBeNull();
+		}
+	}
+});
+
+it("forwards a ConvexError from a scheduled job or cron", () => {
+	const error = 'Uncaught ConvexError: {"code":"unauthenticated"}';
+	for (const caller of ["Scheduler", "Cron"]) {
+		const result = executionErrorEvent({ ...failure, error, caller }, options);
+		expect(result.error.message).toBe(error);
+		expect(result.tags.caller).toBe(caller);
+	}
+});
+
 it("uses a stable event ID for replayed history and distinct IDs for new executions", () => {
 	expect(executionErrorEvent(failure, options).eventId).toBe(
 		executionErrorEvent({ ...failure }, options).eventId,
