@@ -112,9 +112,10 @@ To verify production delivery after rollout (APP-2219):
    cron execution. Record each function, timestamp and request ID. Use a
    controlled replay in isolation if there is no active cron.
 3. In Foundry Sentry, filter events by `environment:production app:foundry-convex`
-   and each `request_id`. Match `func`, `caller` and time. Count one event per
-   execution, including a check for older reporter events at that time without
-   a request ID. Several executions may share an issue. A local replay with a
+   and each `request_id`. Match `func`, `caller` and time. Then remove the request ID
+   filter and check the same function and time for `logger:convex.scheduler`
+   duplicates from the retired reporter. Expect one event per execution.
+   Several executions may share an issue. A local replay with a
    captured envelope checks forwarding only, not Sentry receipt.
 
 ### Client reporting
