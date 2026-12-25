@@ -163,6 +163,11 @@ MCP do not show it, but finishing there still advances it.
   sessions (same Routine, otherwise same non-empty name without a Routine).
   An exercise missing there has no change row. Edit in the options menu
   changes the name. Delete still asks for confirmation.
+- Share on a completed session previews a local PNG with only a localized
+  heading, elapsed whole minutes and the verified non-warm-up Set count.
+  Hide it without an end time or verified work. Export only that preview
+  on explicit download (web) or system share (phone). Never capture the
+  screen, persist a server copy or change the session on dismissal.
 - Repeat creates a fresh Strength Session in the saved exercise order, including
   exercises without work. Skip deleted exercises and refuse to start if no
   exercise remains. Repeat and rename need a connection, but a known active

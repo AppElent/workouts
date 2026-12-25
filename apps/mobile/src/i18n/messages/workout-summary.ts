@@ -14,6 +14,16 @@ export const workoutSummaryEn = {
 	wodResults: "WOD results",
 	rx: "Rx",
 	scaled: "Scaled",
+	image: {
+		open: "Share",
+		preview: "Preview",
+		heading: "Strength session",
+		minutes: "{count} min",
+		sets: { one: "{count} working set", other: "{count} working sets" },
+		notice: "Recipients can keep a copy.",
+		action: "Share image",
+		error: "Could not share the image.",
+	},
 	repeat: "Repeat",
 	unverified:
 		"Repeat skips older sets that could be unconfirmed routine targets.",
@@ -51,6 +61,16 @@ export const workoutSummaryNl: typeof workoutSummaryEn = {
 	wodResults: "WOD-resultaten",
 	rx: "Rx",
 	scaled: "Scaled",
+	image: {
+		open: "Delen",
+		preview: "Voorbeeld",
+		heading: "Krachttraining",
+		minutes: "{count} min",
+		sets: { one: "{count} werkset", other: "{count} werksets" },
+		notice: "Ontvangers kunnen een kopie bewaren.",
+		action: "Afbeelding delen",
+		error: "Afbeelding delen lukt niet.",
+	},
 	repeat: "Herhalen",
 	unverified:
 		"Herhalen slaat oudere sets over die mogelijk alleen gepland waren.",

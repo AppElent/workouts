@@ -256,3 +256,22 @@ it.each([true, false])(
 		}
 	},
 );
+
+it("offers Share offline only for verified work", async () => {
+	mockOnline.mockReturnValue(false);
+	const logged = { ...set("a", 1, "PRIVATE-NOTE"), performanceVerified: true };
+	mockSets.mockReturnValue([
+		set("legacy", 2),
+		{ ...logged, setType: "warmup" },
+	]);
+	const view = await renderScreen(<SessionSummaryScreen />);
+	expect(screen.queryByText("Share")).toBeNull();
+	mockSets.mockReturnValue([logged]);
+	await view.unmount();
+	await renderScreen(<SessionSummaryScreen />);
+	await fireEvent.press(screen.getByText("Share"));
+	expect(screen.getByText("Recipients can keep a copy.")).toBeTruthy();
+	await fireEvent.press(screen.getByText("Cancel"));
+	expect(screen.queryByText("Share image")).toBeNull();
+	expect(mockRepeat).not.toHaveBeenCalled();
+});
