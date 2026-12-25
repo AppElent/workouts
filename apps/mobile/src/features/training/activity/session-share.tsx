@@ -50,16 +50,15 @@ function Preview({
 	}, [ready, close]);
 	function render() {
 		try {
-			svg.current?.toDataURL(
-				(data) => {
-					if (!data) {
-						close(true);
-						return;
-					}
-					setPng(data.replace(/\s/g, ""));
-				},
-				{ width: 960, height: 540 },
-			);
+			// Export at the mounted view's pixel size. On iOS an explicit size
+			// enlarges the bitmap but the SVG still draws within its layout bounds.
+			svg.current?.toDataURL((data) => {
+				if (!data) {
+					close(true);
+					return;
+				}
+				setPng(data.replace(/\s/g, ""));
+			});
 		} catch {
 			close(true);
 		}

@@ -10,5 +10,17 @@ IEND. Neither contains the private markers. The visible fields match the
 
 [English](1728en.png) · [Dutch](1728nl.png)
 
-Pending signed-in web and phone checks under APP-2202, including native PNG
-metadata, actual recipients, cancellation, failure, large text and both themes.
+## Signed-in development checks
+
+Shared dev, test account, 25 December. Web preview showed 40 min and one
+working set in English and Dutch. Cancel returned to the saved session.
+The Dutch download completed as session.png (34,976 bytes).
+
+On the iPhone 17 Pro simulator (iOS 27, light, English), requesting a fixed
+bitmap size left unused transparent space because the SVG drew into its view
+bounds. Exporting at the mounted size filled the [preview](app1728-preview.png).
+The [actual PNG](app1728-ios.png) from the share sheet was 1062 × 597.
+EXIF contained orientation, resolution, color space and pixel dimensions.
+There were no session names, exercises, loads, records, account data or dates.
+Cancelling the preview and then the system sheet on retry returned to the same
+saved summary. The session-images cache was empty after dismissal.
