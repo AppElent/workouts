@@ -12,6 +12,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireOwned } from "./auth";
 import { appError, checked } from "./errors";
 import { requireExercise, resolveExercise } from "./exerciseCatalog";
+import { advanceRotation } from "./rotation";
 import { snapshotStrengthReferences } from "./strengthReferences";
 
 /**
@@ -498,4 +499,5 @@ export async function finishSession(
 						validateRecordedTime("endTime", endTime, now, session.startTime),
 					),
 	});
+	await advanceRotation(ctx, userId, session.routineId);
 }
