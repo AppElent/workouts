@@ -50,6 +50,7 @@ export function HomeScreen() {
 		<ScrollView
 			testID="home-screen"
 			contentInsetAdjustmentBehavior="automatic"
+			automaticallyAdjustKeyboardInsets
 			style={{ flex: 1, backgroundColor: colors.bg }}
 			contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 32 }}
 		>
