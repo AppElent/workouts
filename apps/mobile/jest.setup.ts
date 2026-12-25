@@ -657,16 +657,20 @@ jest.mock("convex/react", () => {
 				]),
 			),
 		),
-		useQuery: jest.fn((reference) =>
-			getFunctionName(reference) === "nutritionDiary:day"
-				? emptyDiary
-				: getFunctionName(reference) === "nutritionGoals:forDate"
-					? emptyGoalHistory
-					: // No routine rotation (APP-1224) unless a test sets one.
-						getFunctionName(reference) === "rotation:get"
-						? null
-						: emptyQueryResult,
-		),
+		useQuery: jest.fn((reference) => {
+			switch (getFunctionName(reference)) {
+				case "nutritionDiary:day":
+					return emptyDiary;
+				case "nutritionGoals:forDate":
+					return emptyGoalHistory;
+				case "energyBalance:checkIn":
+					return undefined; // Loading until a test supplies a check-in.
+				case "rotation:get":
+					return null; // No routine rotation by default.
+				default:
+					return emptyQueryResult;
+			}
+		}),
 		// The training marker's non-throwing query form (see
 		// `src/features/nutrition/diary/use-trained-dates.ts`). Defaults to "no completed Activity
 		// found"; marker-specific tests override this per case.

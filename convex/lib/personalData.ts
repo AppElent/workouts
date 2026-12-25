@@ -126,6 +126,12 @@ const sources = {
 				.query("nutritionDiaryDayVersions")
 				.withIndex("by_user_date", (q) => q.eq("userId", u)),
 	},
+	nutritionDayExclusions: {
+		read: (db: Db, u: string) =>
+			db
+				.query("nutritionDayExclusions")
+				.withIndex("by_user_date", (q) => q.eq("userId", u)),
+	},
 	nutritionGoals: {
 		read: (db: Db, u: string) =>
 			db.query("nutritionGoals").withIndex("by_user", (q) => q.eq("userId", u)),

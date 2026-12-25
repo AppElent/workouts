@@ -1,8 +1,11 @@
 import type { ActivitySummary } from "@foundry/core";
 import { fireEvent, screen, within } from "@testing-library/react-native";
+import { useQuery } from "convex/react";
+import { getFunctionName } from "convex/server";
 import type { ReactElement } from "react";
 import { useActiveSession } from "../../../data/session-data";
 import { LocaleProvider } from "../../../i18n";
+import { renderScreen } from "../../../test-support/render-screen";
 import { renderThemed } from "../../../test-support/render-themed";
 import { activityWeek } from "../activity/activity-week";
 import { useActivityPages } from "../activity/use-activity-pages";
@@ -158,4 +161,42 @@ it("words the week delta neutrally and absolutely", () => {
 	expect(weekDelta(1800, 3600, copy, units)).toMatch(/^▼ .*30.* less$/);
 	// A short first session still counts as more, not the same.
 	expect(weekDelta(45, 0, copy, units)).toBe("▲ 45 s more");
+});
+
+it("offers today's weigh-in on the week card only while it is missing (APP-1221)", async () => {
+	pages([run]);
+	mockActive.mockReturnValue(null);
+	const checkIn = (weighedInToday: boolean) =>
+		jest.mocked(useQuery).mockImplementation(((reference: never) =>
+			getFunctionName(reference) === "energyBalance:checkIn"
+				? {
+						estimate: {
+							status: "notEnoughData",
+							from: "2026-12-11",
+							to: "2026-12-31",
+							completeDays: 2,
+							weighInDays: 1,
+							missing: { completeDays: 8, weighIns: 3 },
+						},
+						goalRate: 0,
+						weighedInToday,
+						effectiveFrom: "2027-01-04",
+						currentTarget: null,
+						applied: false,
+					}
+				: []) as never);
+	checkIn(false);
+	await renderScreen(<HomeScreen />);
+	expect(screen.getByTestId("home-weigh-in")).toBeTruthy();
+	// Not ready: Home leaves the check-in card out.
+	expect(screen.queryByTestId("check-in")).toBeNull();
+	checkIn(true);
+	await renderScreen(<HomeScreen />);
+	expect(screen.queryByTestId("home-weigh-in")).toBeNull();
+	// An account without Activities has no week card, but still weighs in.
+	pages([]);
+	checkIn(false);
+	await renderScreen(<HomeScreen />);
+	expect(screen.queryByTestId("home-week")).toBeNull();
+	expect(screen.getByTestId("home-weigh-in")).toBeTruthy();
 });

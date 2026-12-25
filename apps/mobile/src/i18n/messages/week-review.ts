@@ -42,6 +42,9 @@ export const weekReviewEn = {
 	perDay: "average per logged day",
 	openInDiary: "Open in diary",
 	dayGoals: "Goals for this day",
+	notCounted: "not counted",
+	dontCount: "Don't count in expenditure",
+	count: "Count in expenditure",
 	status: {
 		ok: "within goal",
 		below: "below goal",
@@ -128,6 +131,9 @@ export const weekReviewNl: typeof weekReviewEn = {
 	perDay: "gemiddeld per gelogde dag",
 	openInDiary: "Open in dagboek",
 	dayGoals: "Doelen van deze dag",
+	notCounted: "telt niet mee",
+	dontCount: "Niet meetellen in verbruik",
+	count: "Wel meetellen in verbruik",
 	status: {
 		ok: "binnen doel",
 		below: "onder doel",

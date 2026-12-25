@@ -71,3 +71,37 @@ export async function readGoalHistory(
 			referenceGoals: first?.referenceGoals,
 		});
 }
+
+/**
+ * Sets the goals in force from `effectiveFrom` until the next saved change.
+ * The caller validates `goals` and `effectiveFrom`.
+ */
+export async function writeGoalVersion(
+	ctx: MutationCtx,
+	userId: string,
+	goals: NutritionGoal[],
+	effectiveFrom: IsoDate,
+) {
+	const existing = await ctx.db
+		.query("nutritionGoalVersions")
+		.withIndex("by_user_effectiveFrom", (q) =>
+			q.eq("userId", userId).eq("effectiveFrom", effectiveFrom),
+		)
+		.first();
+	if (existing) {
+		await ctx.db.patch(existing._id, { goals });
+		return;
+	}
+	const first = await firstGoalVersion(ctx, userId);
+	// The earliest version carries the goals that applied before any version.
+	const referenceGoals =
+		first?.referenceGoals ?? (await readLegacyGoals(ctx, userId));
+	await ctx.db.insert("nutritionGoalVersions", {
+		userId,
+		effectiveFrom,
+		goals,
+		...(first && first.effectiveFrom <= effectiveFrom
+			? {}
+			: { referenceGoals }),
+	});
+}

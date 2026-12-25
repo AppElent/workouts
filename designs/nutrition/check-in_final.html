@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Check-in en weegmoment, final (APP-1221)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Runtime tokens: apps/mobile/src/theme/palette.ts */
+.dark{--bg:#0a0b09;--surface:#141613;--surface2:#1d201b;--surface3:#262a23;--accent:#c8f73c;--accentInk:#c8f73c;--accentFill:#c8f73c;--accentDim:rgba(200,247,60,.13);--onAccent:#0a0b09;--text:#f2f4ef;--muted:#9ba095;--faint:#919789;--border:rgba(255,255,255,.07);--borderStrong:rgba(255,255,255,.14);--warn:#fbbf24;--warnSoft:rgba(251,191,36,.12)}
+.light{--bg:#f4f5f0;--surface:#fff;--surface2:#e9ece3;--surface3:#dfe3d7;--accent:#466400;--accentInk:#466400;--accentFill:#c8f73c;--accentDim:rgba(70,100,0,.10);--onAccent:#0a0b09;--text:#1a2015;--muted:#535e49;--faint:#606b57;--border:rgba(26,32,21,.12);--borderStrong:rgba(26,32,21,.25);--warn:#865500;--warnSoft:rgba(134,85,0,.09)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:#2b2e29;color:#eee;padding:24px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:15px;margin:28px 0 10px;color:#cfd3ca}
+p.note{margin:0 0 6px;color:#aab0a3;max-width:900px}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:390px;background:var(--bg);color:var(--text);border-radius:28px;padding:18px 16px 22px;display:flex;flex-direction:column;gap:16px}
+.cap{font-size:12px;color:var(--muted)}
+.title{font-size:28px;font-weight:800;letter-spacing:-.4px}
+.card{background:var(--surface);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.head{display:flex;justify-content:space-between;align-items:baseline}
+.big{font-size:21px;font-weight:800}
+.unit{font-size:13px;color:var(--muted);font-weight:500}
+.line{font-size:14px;color:var(--text)}
+.muted{color:var(--muted);font-size:13px}
+.seg{display:flex;background:var(--surface2);border-radius:10px;padding:2px}
+.seg span{flex:1;text-align:center;font-size:13px;padding:6px 0;border-radius:8px;color:var(--text)}
+.seg span.on{background:var(--accentFill);color:var(--onAccent);font-weight:700}
+.prop{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px;background:var(--surface2);border-radius:12px}
+.pill{background:var(--accentFill);color:var(--onAccent);font-weight:700;border-radius:999px;text-align:center;padding:13px;font-size:16px}
+.ghost{color:var(--accentInk);font-weight:600;font-size:14px}
+.warnbox{background:var(--warnSoft);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--text);display:flex;gap:8px;align-items:flex-start}
+.warnbox b{color:var(--warn)}
+.bar{height:6px;border-radius:3px;background:var(--surface3);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accentFill)}
+.weigh{display:flex;gap:8px;align-items:center}
+.field{flex:1;display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:12px;padding:11px 12px;font-size:16px}
+.field .ph{color:var(--faint)}
+.save{background:var(--accentFill);color:var(--onAccent);font-weight:700;border-radius:999px;padding:11px 18px;font-size:15px}
+.save.off{opacity:.4}
+.list{background:var(--surface);border-radius:14px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--border)}
+.li:first-child{border-top:0}
+.d{width:34px;text-align:center}
+.d b{display:block;font-size:12px}
+.d span{font-size:18px;font-weight:700}
+.grow{flex:1}
+.menu{background:var(--surface2);border-radius:14px;overflow:hidden;width:260px;align-self:flex-end;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.menu div{padding:11px 14px;border-top:1px solid var(--border);font-size:15px}
+.menu div:first-child{border-top:0}
+.trend{height:54px}
+.chev{color:var(--muted)}
+.dash{border:1px dashed var(--borderStrong);border-radius:12px;padding:10px 12px}
+</style>
+</head>
+<body>
+<h1>Wekelijkse check-in en weegmoment in één tik · final (APP-1221)</h1>
+<p class="note">Voorbeelddata: vrijdag 1 januari 2027, week 53. Kaarten volgen <a style="color:#c8f73c" href="../app/cards-charts_final.md">cards-charts_final</a>: samenvattingskaart, neutrale delta's, lime alleen voor acties, de gekozen segmentwaarde en het voorstel waar de kaart over gaat. Companion: <a style="color:#c8f73c" href="check-in_final.md">check-in_final.md</a>.</p>
+
+<h2>1 · Check-in klaar (Home, na Volgende en vóór Deze week; ook boven de dagen in de weekreview van deze week)</h2>
+<div class="row">
+<script>
+const ready = `
+<div class="card">
+  <div class="head"><span class="eyebrow">Wekelijkse check-in</span><span class="cap">laatste 3 weken</span></div>
+  <div><div class="muted">Je verbruik</div><div class="big">2.540 <span class="unit">kcal per dag</span></div></div>
+  <div class="line">Gewicht (trend) <b>81,2 kg</b> · ▼ <b>0,4 kg</b> per week</div>
+  <div class="muted">Op basis van 14 complete dagen en 9 weegmomenten.</div>
+  <div class="warnbox"><span>⚠︎</span><span><b>2 lage dagen</b> (ma 21 dec, do 24 dec) lijken onvolledig gelogd. <span class="ghost">Niet meetellen</span></span></div>
+  <div class="muted">Doel per week</div>
+  <div class="seg"><span>−0,5 kg</span><span class="on">−0,25 kg</span><span>Gelijk</span><span>+0,25 kg</span></div>
+  <div class="prop"><span>Nieuw calorie-doel</span><span><b style="color:var(--accentInk);font-size:19px">2.270</b> <span class="unit">kcal · nu 2.000</span></span></div>
+  <div class="pill">Toepassen vanaf ma 4 jan</div>
+  <div class="cap" style="text-align:center">Je doelen veranderen pas als je op Toepassen tikt.</div>
+</div>`;
+document.write(`<div class="phone dark">${ready}</div><div class="phone light">${ready}</div>`);
+</script>
+</div>
+
+<h2>2 · Te weinig gegevens (alleen in de weekreview; Home toont de kaart pas als hij klaar is)</h2>
+<div class="row">
+<script>
+const sparse = `
+<div class="card">
+  <div class="head"><span class="eyebrow">Wekelijkse check-in</span><span class="cap">laatste 3 weken</span></div>
+  <div><div class="line"><b>Nog niet genoeg gegevens</b></div><div class="muted">Nog 4 complete dagen en 2 weegmomenten nodig om je verbruik te schatten.</div></div>
+  <div><div class="head"><span class="muted">Complete dagen</span><span class="cap">6 van 10</span></div><div class="bar"><i style="width:60%"></i></div></div>
+  <div><div class="head"><span class="muted">Weegmomenten</span><span class="cap">2 van 4</span></div><div class="bar"><i style="width:50%"></i></div></div>
+  <div class="weigh"><div class="field"><span class="ph">Gewicht vandaag</span><span class="unit">kg</span></div><div class="save off">Opslaan</div></div>
+</div>`;
+document.write(`<div class="phone dark">${sparse}</div><div class="phone light">${sparse}</div>`);
+</script>
+</div>
+
+<h2>3 · Toegepast (de kaart blijft deze week staan, zonder knop)</h2>
+<div class="row">
+<script>
+const done = `
+<div class="card">
+  <div class="head"><span class="eyebrow">Wekelijkse check-in</span><span class="cap">laatste 3 weken</span></div>
+  <div><div class="muted">Je verbruik</div><div class="big">2.540 <span class="unit">kcal per dag</span></div></div>
+  <div class="line">Gewicht (trend) <b>81,2 kg</b> · ▼ <b>0,4 kg</b> per week</div>
+  <div class="prop"><span>✓ Nieuw doel vanaf ma 4 jan</span><span><b>2.270</b> <span class="unit">kcal</span></span></div>
+</div>`;
+document.write(`<div class="phone dark">${done}</div><div class="phone light">${done}</div>`);
+</script>
+</div>
+
+<h2>4 · Weegmoment in één tik op Home: in de Deze week-kaart, alleen zolang het weegmoment van vandaag ontbreekt</h2>
+<div class="row">
+<script>
+const home = (value) => `
+<div class="cap">vrijdag 1 januari</div><div class="title">Klaar om te trainen</div>
+<div class="pill">Activiteit starten</div>
+<div class="card">
+  <div class="head"><span class="eyebrow">Deze week</span><span class="chev">›</span></div>
+  <div class="big" style="font-size:18px">3 activiteiten · 2:45 u · 12,4 km</div>
+  <div class="line">▲ 25 min meer dan vorige week</div>
+  <div style="height:1px;background:var(--border)"></div>
+  <div class="weigh"><div class="field">${value ? `<span>${value}</span>` : `<span class="ph">Gewicht vandaag</span>`}<span class="unit">kg</span></div><div class="save${value ? "" : " off"}">Opslaan</div></div>
+</div>`;
+document.write(`<div class="phone dark">${home("")}</div><div class="phone light">${home("81,4")}</div>`);
+</script>
+</div>
+
+<h2>5 · Complete dagen in de weekreview: een gelogde dag telt mee, tenzij je hem uitzet</h2>
+<div class="row">
+<script>
+const days = `
+<div class="head"><span style="font-size:19px;font-weight:700">Dagen</span><span class="cap">kcal</span></div>
+<div class="list">
+  <div class="li"><div class="d"><b>ma</b><span>21</span></div><div class="grow"><div>Maandag</div><div class="cap">2 items · telt niet mee</div></div><div><b>640</b> <span class="unit">kcal</span></div><span class="chev">›</span></div>
+  <div class="li"><div class="d"><b>di</b><span>22</span></div><div class="grow"><div>Dinsdag</div><div class="cap">9 items</div></div><div><b>2.180</b> <span class="unit">kcal</span></div><span class="chev">›</span></div>
+  <div class="li"><div class="d"><b>wo</b><span>23</span></div><div class="grow"><div>Woensdag</div><div class="cap">8 items</div></div><div><b>2.310</b> <span class="unit">kcal</span></div><span class="chev">›</span></div>
+</div>
+<div class="menu"><div>Openen in dagboek</div><div>Doelen van die dag</div><div>Niet meetellen in verbruik</div></div>`;
+document.write(`<div class="phone dark">${days}</div><div class="phone light">${days.replace("Niet meetellen in verbruik","Wel meetellen in verbruik")}</div>`);
+</script>
+</div>
+
+<h2>6 · English, XXXL-ish width check</h2>
+<div class="row">
+<script>
+const en = `
+<div class="card">
+  <div class="head"><span class="eyebrow">Weekly check-in</span><span class="cap">last 3 weeks</span></div>
+  <div><div class="muted">Your expenditure</div><div class="big">2,540 <span class="unit">kcal a day</span></div></div>
+  <div class="line">Weight trend <b>81.2 kg</b> · ▼ <b>0.4 kg</b> a week</div>
+  <div class="muted">Based on 14 complete days and 9 weigh-ins.</div>
+  <div class="warnbox"><span>⚠︎</span><span><b>2 low days</b> (Mon 21 Dec, Thu 24 Dec) look partly logged. <span class="ghost">Don't count them</span></span></div>
+  <div class="muted">Goal per week</div>
+  <div class="seg"><span>−0.5 kg</span><span class="on">−0.25 kg</span><span>Maintain</span><span>+0.25 kg</span></div>
+  <div class="prop"><span>New calorie goal</span><span><b style="color:var(--accentInk);font-size:19px">2,270</b> <span class="unit">kcal · now 2,000</span></span></div>
+  <div class="pill">Apply from Mon 4 Jan</div>
+  <div class="cap" style="text-align:center">Your goals only change when you tap Apply.</div>
+</div>`;
+document.write(`<div class="phone dark">${en}</div><div class="phone light">${sparse.replace("Nog niet genoeg gegevens","Not enough data yet").replace("Nog 4 complete dagen en 2 weegmomenten nodig om je verbruik te schatten.","4 more complete days and 2 more weigh-ins needed to estimate your expenditure.").replace("Complete dagen","Complete days").replace("6 van 10","6 of 10").replace("Weegmomenten","Weigh-ins").replace("2 van 4","2 of 4").replace("Gewicht vandaag","Weight today").replace("Opslaan","Save").replace("Wekelijkse check-in","Weekly check-in").replace("laatste 3 weken","last 3 weeks")}</div>`);
+</script>
+</div>
+</body>
+</html>

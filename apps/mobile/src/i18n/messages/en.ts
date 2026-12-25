@@ -5,6 +5,7 @@ import { appleHealthEn } from "./apple-health";
 import { appleWatchEn } from "./apple-watch";
 import { authErrorsEn } from "./auth-errors";
 import { bodyMetricsEn } from "./body-metrics";
+import { checkInEn } from "./check-in";
 import { commonEn } from "./common";
 import { enduranceEn } from "./endurance";
 import { enduranceProgressEn } from "./endurance-progress";
@@ -53,6 +54,7 @@ export const en = {
 	workoutSummary: workoutSummaryEn,
 	progress: progressEn,
 	bodyMetrics: bodyMetricsEn,
+	checkIn: checkInEn,
 	hosted: hostedEn,
 	workoutTools: workoutToolsEn,
 	signIn: signInEn,

@@ -87,6 +87,9 @@ beforeEach(() => {
 				},
 			};
 		}
+		// The weekly check-in has its own tests; here it stays loading.
+		if (getFunctionName(reference) === "energyBalance:checkIn")
+			return undefined;
 		return { entries: [loggedEntry], totals: {} };
 	});
 	jest

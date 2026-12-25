@@ -8,11 +8,7 @@ import { mutation, query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { assertIsoDate } from "./lib/diaryDays";
 import { appError, checked } from "./lib/errors";
-import {
-	firstGoalVersion,
-	readGoalHistory,
-	readLegacyGoals,
-} from "./lib/goalHistory";
+import { readGoalHistory, writeGoalVersion } from "./lib/goalHistory";
 import { nutrientKey, nutritionGoal } from "./lib/validators";
 
 const goals = v.array(nutritionGoal);
@@ -87,28 +83,7 @@ export const replace = mutation({
 		const userId = await requireUserId(ctx);
 		assertIsoDate(effectiveFrom, "effectiveFrom");
 		checked(validateNutritionGoals(goals));
-		const existing = await ctx.db
-			.query("nutritionGoalVersions")
-			.withIndex("by_user_effectiveFrom", (q) =>
-				q.eq("userId", userId).eq("effectiveFrom", effectiveFrom),
-			)
-			.first();
-		if (existing) {
-			await ctx.db.patch(existing._id, { goals });
-			return null;
-		}
-		const first = await firstGoalVersion(ctx, userId);
-		// The earliest version carries the goals that applied before any version.
-		const referenceGoals =
-			first?.referenceGoals ?? (await readLegacyGoals(ctx, userId));
-		await ctx.db.insert("nutritionGoalVersions", {
-			userId,
-			effectiveFrom,
-			goals,
-			...(first && first.effectiveFrom <= effectiveFrom
-				? {}
-				: { referenceGoals }),
-		});
+		await writeGoalVersion(ctx, userId, goals, effectiveFrom);
 		return null;
 	},
 });

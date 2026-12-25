@@ -10,6 +10,7 @@ status: current
 A person sees what they ate per day and Meal Slot against their Nutrition Goals,
 and resolves notes about intake later. Mobile only; the web app has no diary.
 Studies: [diary](../../designs/nutrition/diary_final.html),
+[check-in](../../designs/nutrition/check-in_final.md),
 [weekly overview](../../designs/nutrition/week_final.html),
 [goals](../../designs/nutrition/goals_final.html).
 
@@ -86,9 +87,24 @@ explained, and no Personal Food is created. See
 - **Goals over time.** Each day compares with the goal effective then. A goal
   change steps the band and adds one line naming it. Days before the first goal
   are neutral and excluded from "x of y days".
-- **Day rows.** Tap opens the day; long press offers open, that day's goals, and
-  copy. No swipe or selection mode. Each day shows its draft count; completing a
-  day with drafts asks for confirmation but is allowed.
+- **Day rows.** Tap opens the day; long press offers open, that day's goals,
+  and "Don't count in expenditure" / "Count in expenditure" on a logged past
+  day. No swipe or selection mode. Each day shows its draft count, and
+  "not counted" when the person unmarked it (Complete Days, ADR 0021).
+- **Weekly Check-in.** The current week shows the check-in card above the
+  period summary in every state: the expenditure estimate, the weight trend,
+  low days with "Don't count them", the Goal Rate, the proposed calorie goal and
+  "Apply from <next Monday>"; with too little data, how many complete days and
+  weigh-ins are missing and the weigh-in field; with a weight trend over
+  1.5 kg a week or an expenditure over 6000 kcal, no proposal and a prompt to check
+  recent weights and days. Home shows the same card only when a proposal is
+  ready and that Monday's check-in is not yet applied; applied stays applied
+  when later logging moves the estimate. Goals change only on Apply, from next
+  Monday, and Apply refuses a card whose day is no longer today. Study: [check-in](../../designs/nutrition/check-in_final.md).
+- **Weigh-in.** One number field and Save, in kg: on Home's "This week" card
+  (or its own card for an account without Activities) while today's weigh-in
+  is missing, and in the check-in while weigh-ins are
+  missing. It saves a Body entry.
 
 ### Goals editor
 
@@ -117,6 +133,8 @@ logging for today, else opening its first day.
 - Diary Entries are snapshots; editing a source Food does not change history.
 - Missing nutrient values are not zero.
 - A Logged Combo and its Diary Entries are never counted twice.
+- Activities never feed the expenditure estimate or a Nutrition Goal
+  ([ADR 0021](../adr/0021-energy-balance-from-intake-and-weight.md)).
 - Capture Drafts are not intake. Saved drafts are account-owned
   ([ADR 0014](../adr/0014-online-first-account-data.md)).
 

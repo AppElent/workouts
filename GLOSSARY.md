@@ -164,6 +164,17 @@ A Food Reference whose source cannot be found in the current Food Library. Exist
 An effective-dated minimum or maximum amount for a nutrient over a day. Historical dates retain the goals that applied to them.
 _Avoid_: Nutrient Target, Goal
 
+**Complete Day**:
+A logged past day the expenditure estimate counts. Every day with at least one Diary Entry is complete unless the person unmarks it; today never is.
+_Avoid_: Finished day, closed day
+
+**Weekly Check-in**:
+The card that estimates expenditure from intake and body weight over the last three weeks and proposes a calorie Nutrition Goal for the chosen Goal Rate. Goals change only when the person applies it, from next Monday. Never uses Activities (ADR 0021).
+_Avoid_: Adaptive TDEE, coach
+
+**Goal Rate**:
+The weekly body-weight change the Weekly Check-in aims for: lose 0.5 or 0.25 kg, maintain, or gain 0.25 kg.
+
 **Nutrient Value**:
 A nutrient's recorded state: a measured amount, a trace amount, or no available figure. No available figure is not the same as zero.
 

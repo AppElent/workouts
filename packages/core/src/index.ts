@@ -27,6 +27,7 @@ export {
 } from "./nutrition/attribution";
 export * from "./nutrition/combo";
 export * from "./nutrition/diary-correction";
+export * from "./nutrition/energy-balance";
 export * from "./nutrition/goals";
 export * from "./nutrition/library-protocol";
 export { mealSlotAt } from "./nutrition/meal-time";
