@@ -73,12 +73,26 @@ async function readEstimate(
 			// A few metrics a day at most; past the cap (a bad import) keep the
 			// newest, so today's weight still counts and Home stays usable.
 			.order("desc")
-			.take(MAX_BODY_METRICS),
+			.take(MAX_BODY_METRICS + 1),
 		ctx.db
 			.query("nutritionGoalPreferences")
 			.withIndex("by_user", (q) => q.eq("userId", userId))
 			.unique(),
 	]);
+	if (metrics.length > MAX_BODY_METRICS) {
+		// The cap cut a local day in two: drop that day whole, so a kept Apple
+		// Health weight never stands in for a dropped hand-logged one (ADR 0019).
+		metrics.length = MAX_BODY_METRICS;
+		const cutDay = isoDateAt(
+			metrics[metrics.length - 1].date,
+			utcOffsetMinutes,
+		);
+		while (
+			metrics.length > 0 &&
+			isoDateAt(metrics[metrics.length - 1].date, utcOffsetMinutes) === cutDay
+		)
+			metrics.pop();
+	}
 	metrics.reverse();
 	const excluded = new Set(exclusions.map((row) => row.date));
 	const days = [];

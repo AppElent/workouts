@@ -278,6 +278,47 @@ describe("energyBalance", () => {
 		).rejects.toMatchObject({ data: { code: "invalid" } });
 	});
 
+	it("past the metric cap drops the cut day whole, never only its hand-logged weight", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 14, weighIns: 6 });
+		const baseline = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		expect(baseline.estimate).toMatchObject({
+			status: "ready",
+			proposedTarget: 2400,
+		});
+		// The oldest weigh-in day also has a later Apple Health weight; then
+		// enough body-fat rows that the cap falls between the two.
+		const oldest = shiftIsoDate(today, -12);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				date: noon(oldest) + 3_600_000,
+				weight: 81,
+				unit: "kg",
+				source: "appleHealth",
+			});
+			for (let index = 0; index < 1994; index++)
+				await ctx.db.insert("bodyMetrics", {
+					userId: "alice",
+					date: noon(shiftIsoDate(today, -1)) + index,
+					bodyFatPct: 20,
+					unit: "kg",
+				});
+		});
+		const capped = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		expect(capped.estimate).toMatchObject({
+			status: "ready",
+			weighInDays: 5,
+			proposedTarget: 2400,
+		});
+	});
+
 	it("knows when today's weigh-in is logged", async () => {
 		const t = convexTest(schema, modules);
 		const alice = t.withIdentity({ subject: "alice" });
