@@ -47,16 +47,21 @@ MCP do not show it, but finishing there still advances it.
   one marked, row menu and swipe for Move up, Move down, Make next and Remove,
   an Add list of the person's routines, and Clear rotation (confirms). Save sends
   the whole list and needs a connection; while it runs the list and the sheet
-  are held, and a failed save keeps the edits. Until the first edit the editor
-  follows changes made elsewhere; a save over a rotation that changed since, or
-  was cleared, is refused and the editor shows the current one.
+  are held, and a failed save keeps the edits. Cancel, swipe and Back close a
+  clean editor at once and ask before discarding edits. Until the first edit,
+  and again once edits are undone, the editor follows changes made elsewhere; a
+  save over a rotation that changed since, or was cleared, is refused and the
+  editor shows the current one.
 - Next up shows on Home (after the active-session or Start card) and on Train
   (under Start activity) only with a rotation and while no session is active or
   might be: "Next up · 2 of 3", the routine, its suggested top set (the first
   exercise's heaviest next-load suggestion, else its planned load and reps),
-  Start, and Skip. The top set comes only from positions the routine plans.
+  Start, and Skip. The top set comes only from positions the routine plans and
+  from suggestions a session could plan (within the set limits, at least one
+  rep, above zero load for a loaded exercise).
   Start begins a session from the routine; Skip needs a connection and moves
-  one on, wrapping; a second tap right after counts once.
+  one on, wrapping; a second tap right after a skip counts once, and a retry
+  after a failed skip goes straight through.
 - Finishing a session of the next routine moves the rotation on, on any client.
   Another routine, no routine, or cancelling does not. Deleting a routine removes
   it from the rotation and keeps the next routine where it can.

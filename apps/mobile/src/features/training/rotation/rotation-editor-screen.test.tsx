@@ -9,6 +9,7 @@ import {
 	moveEntry,
 	RotationEditorScreen,
 	removeEntry,
+	sameAsBase,
 } from "./rotation-editor-screen";
 
 const mockOnline = jest.fn(() => true);
@@ -184,4 +185,50 @@ it("drops a stale draft and follows the live rotation after a conflict", async (
 	await waitFor(() => expect(screen.queryByText("4. Legs")).toBeNull());
 	expect(onClose).not.toHaveBeenCalled();
 	expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+it("reports unsaved edits to the route", async () => {
+	mockRotation(rotation);
+	const onDirtyChange = jest.fn();
+	await renderScreen(
+		<RotationEditorScreen onClose={jest.fn()} onDirtyChange={onDirtyChange} />,
+	);
+	expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+	await fireEvent.press(screen.getByLabelText("Add Legs"));
+	expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+});
+
+describe("sameAsBase", () => {
+	const base = { routineIds: ids, nextIndex: 1 };
+	it("is true once edits are undone, so the editor follows the live rotation", () => {
+		expect(sameAsBase({ ids: [...ids], next: 1, base })).toBe(true);
+		expect(sameAsBase({ ids: [], next: 0, base: null })).toBe(true);
+	});
+	it("is false for a changed order or next routine", () => {
+		expect(sameAsBase({ ids: [...ids].reverse(), next: 1, base })).toBe(false);
+		expect(sameAsBase({ ids, next: 2, base })).toBe(false);
+		expect(
+			sameAsBase({ ids: ["push"] as Id<"routines">[], next: 0, base: null }),
+		).toBe(false);
+	});
+});
+
+it("checks the connection when Clear is confirmed, not when it opened", async () => {
+	mockRotation(rotation);
+	let refresh = () => {};
+	function Host() {
+		const [, setTick] = useState(0);
+		refresh = () => setTick((tick) => tick + 1);
+		return <RotationEditorScreen onClose={jest.fn()} />;
+	}
+	await renderScreen(<Host />);
+	await fireEvent.press(screen.getByText("Clear rotation"));
+	mockOnline.mockReturnValue(false);
+	await act(async () => refresh());
+	const buttons = screen.getAllByText("Clear rotation");
+	await fireEvent.press(buttons[buttons.length - 1]);
+	await waitFor(() =>
+		expect(screen.getByText("Connect to start or save changes.")).toBeTruthy(),
+	);
+	expect(save).not.toHaveBeenCalled();
 });

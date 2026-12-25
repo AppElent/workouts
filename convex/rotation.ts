@@ -11,7 +11,12 @@ import { mutation, type QueryCtx, query } from "./_generated/server";
 import { getOwned, requireOwned, requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import { resolveExercise } from "./lib/exerciseCatalog";
-import { following, getRotation, MAX_ROTATION_LENGTH } from "./lib/rotation";
+import {
+	acceptsSuggestion,
+	following,
+	getRotation,
+	MAX_ROTATION_LENGTH,
+} from "./lib/rotation";
 import { loadUnit } from "./lib/validators";
 import { loadSuggestionHistory } from "./sets";
 
@@ -60,19 +65,12 @@ async function routineTopSet(
 		bodyweight,
 		stepKg: getWeightStep(exercise.equipment, exercise.weightIncrement),
 	});
-	// Only the positions the session will plan, and only sets it could log.
+	// Only the positions the session plans, and only sets it could plan.
 	let heaviest: { weight: number; reps: number } | undefined;
 	if (suggestion)
 		for (let position = 0; position < first.defaultSets; position++) {
 			const set = suggestedSetAt(suggestion, position);
-			if (
-				!set ||
-				!Number.isFinite(set.weight) ||
-				set.weight < 0 ||
-				!Number.isInteger(set.reps) ||
-				set.reps < 1
-			)
-				continue;
+			if (!set || !acceptsSuggestion(set, !bodyweight)) continue;
 			if (!heaviest || set.weight > heaviest.weight) heaviest = set;
 		}
 	if (suggestion && heaviest)

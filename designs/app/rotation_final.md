@@ -18,7 +18,7 @@ Issue: [APP-1224](https://linear.app/appelent/issue/APP-1224). Status: settled b
 1. **Home:** Next up is the second card, between Start activity and This week, only with a rotation and no active session. Overline "Next up · 2 of 3", the routine name, "Suggested top set", the set, a Start pill and a Skip text action.
 2. **Train:** the same card under Start activity. A Rotation row under the routines opens the editor ("3 routines ›").
 3. **Train without a rotation:** no card; the Rotation row reads "Train your routines in order" with "Set up ›". No routines: no row.
-4. **Rotation editor** (modal stack screen, Cancel in the toolbar, Save as the form's bottom action like the other editors): numbered rows in order, the next one marked "Next up", a help line, then an "Add routine" list of the person's routines (tap appends, up to 20), and "Clear rotation" (confirms) when a rotation exists. Each row's menu and swipe: Move up, Move down, Make next, Remove. Save is disabled until something changed or while saving; a failed save keeps the edits. Cancel closes without a discard prompt: the edits are a few taps to redo.
+4. **Rotation editor** (modal stack screen, Cancel in the toolbar, Save as the form's bottom action like the other editors): numbered rows in order, the next one marked "Next up", a help line, then an "Add routine" list of the person's routines (tap appends, up to 20), and "Clear rotation" (confirms) when a rotation exists. Each row's menu and swipe: Move up, Move down, Make next, Remove. Save is disabled until something changed or while saving; a failed save keeps the edits. Cancel, swipe and Back close a clean editor at once; with edits they ask "Discard changes?" (Discard changes / Keep editing), per the editors standard.
 
 ## Behaviour
 

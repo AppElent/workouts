@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { deletePersonalData, exportTables } from "./lib/personalData";
-import { MAX_ROTATION_LENGTH } from "./lib/rotation";
+import { acceptsSuggestion, MAX_ROTATION_LENGTH } from "./lib/rotation";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -168,6 +168,21 @@ describe("rotation", () => {
 		expect(top?.suggested).toBe(true);
 		expect(top?.weight).toBeLessThan(70);
 	});
+
+	it.each([
+		[{ weight: 60, reps: 8 }, true, true],
+		[{ weight: 0, reps: 8 }, true, false],
+		[{ weight: 0, reps: 8 }, false, true],
+		[{ weight: 60, reps: 0 }, true, false],
+		[{ weight: 0, reps: 1005 }, false, false],
+		[{ weight: 2500, reps: 5 }, true, false],
+		[{ weight: Number.NaN, reps: 5 }, true, false],
+	])(
+		"takes a suggestion %o (loaded %s) as the top set: %s",
+		(set, loaded, ok) => {
+			expect(acceptsSuggestion(set, loaded)).toBe(ok);
+		},
+	);
 
 	it("refuses a save from a stale editor, and never recreates a cleared rotation", async () => {
 		const { alice } = setup();

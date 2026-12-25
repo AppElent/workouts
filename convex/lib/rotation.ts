@@ -1,3 +1,4 @@
+import { SET_LIMITS } from "@foundry/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -62,4 +63,24 @@ export async function pruneRotation(
 		routineIds,
 		nextIndex: nextIndex < routineIds.length ? nextIndex : 0,
 	});
+}
+
+/**
+ * Whether a next-load suggestion is a set the session could plan: the limits
+ * `workoutSessions.repeat` applies, at least one rep, and a load above zero
+ * for a loaded exercise.
+ */
+export function acceptsSuggestion(
+	set: { weight: number; reps: number },
+	loaded: boolean,
+) {
+	return (
+		Number.isFinite(set.weight) &&
+		Number.isInteger(set.reps) &&
+		set.reps >= 1 &&
+		set.reps <= SET_LIMITS.plannedReps.max &&
+		set.weight >= SET_LIMITS.plannedWeight.min &&
+		set.weight <= SET_LIMITS.plannedWeight.max &&
+		(!loaded || set.weight > 0)
+	);
 }

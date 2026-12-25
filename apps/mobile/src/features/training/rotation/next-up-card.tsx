@@ -64,10 +64,11 @@ export function NextUpCard() {
 		setBusy(true);
 		try {
 			await skipRotation({ fromIndex: rotation.nextIndex });
+			// Only a skip that went through holds off the next tap.
+			settledAt.current = Date.now();
 		} catch (error) {
 			toast.error(errorMessage(error, copy.skipError));
 		} finally {
-			settledAt.current = Date.now();
 			skipping.current = false;
 			setBusy(false);
 		}

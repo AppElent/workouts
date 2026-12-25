@@ -11,7 +11,7 @@
  */
 import { parseConvexError } from "@foundry/core";
 import { useMutation } from "convex/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { useOnline } from "../../../convex/online";
@@ -38,10 +38,13 @@ const MAX_ROTATION_LENGTH = 20;
 export function RotationEditorScreen({
 	onClose,
 	onBusyChange,
+	onDirtyChange,
 }: {
 	onClose: () => void;
 	/** The route holds the screen (no Cancel, swipe or back) while saving. */
 	onBusyChange?: (busy: boolean) => void;
+	/** The route asks before a dismissal loses unsaved edits. */
+	onDirtyChange?: (dirty: boolean) => void;
 }) {
 	const copy = useI18n().t.rotation;
 	const rotation = useQuery(api.rotation.get, {});
@@ -54,6 +57,7 @@ export function RotationEditorScreen({
 			routines={routines}
 			onClose={onClose}
 			onBusyChange={onBusyChange}
+			onDirtyChange={onDirtyChange}
 		/>
 	);
 }
@@ -89,21 +93,36 @@ export function removeEntry(
 type Base = { routineIds: Id<"routines">[]; nextIndex: number } | null;
 type Draft = { ids: readonly Id<"routines">[]; next: number; base: Base };
 
+/** Whether a draft is back to the rotation it started from. */
+export function sameAsBase({ ids, next, base }: Draft) {
+	const baseIds = base?.routineIds ?? [];
+	return (
+		ids.length === baseIds.length &&
+		ids.every((id, index) => id === baseIds[index]) &&
+		(ids.length === 0 || next === (base?.nextIndex ?? 0))
+	);
+}
+
 function RotationEditorForm({
 	rotation,
 	routines,
 	onClose,
 	onBusyChange,
+	onDirtyChange,
 }: {
 	rotation: Rotation | null;
 	routines: Routines;
 	onClose: () => void;
 	onBusyChange?: (busy: boolean) => void;
+	onDirtyChange?: (dirty: boolean) => void;
 }) {
 	const errorMessage = useWriteFailureMessage();
 	const toast = useToast();
 	const confirm = useConfirm();
 	const online = useOnline();
+	// Read when the write starts, not when Clear opened its confirmation.
+	const onlineNow = useRef(online);
+	onlineNow.current = online;
 	const { t } = useI18n();
 	const copy = t.rotation;
 	const save = useMutation(api.rotation.save);
@@ -121,10 +140,11 @@ function RotationEditorForm({
 	const names = new Map(routines.map((routine) => [routine._id, routine.name]));
 	const shown = draft?.ids ?? live?.routineIds ?? [];
 	const next = draft?.next ?? live?.nextIndex ?? 0;
-	const dirty =
-		draft !== null &&
-		(draft.next !== (draft.base?.nextIndex ?? 0) ||
-			draft.ids.join() !== (draft.base?.routineIds ?? []).join());
+	// A draft exists only while it differs from the rotation it started from.
+	const dirty = draft !== null;
+	useEffect(() => {
+		onDirtyChange?.(dirty);
+	}, [dirty, onDirtyChange]);
 	/** Edits the draft, taking one from the live rotation on the first edit. */
 	const edit = (
 		change: (
@@ -142,13 +162,15 @@ function RotationEditorForm({
 				next: live?.nextIndex ?? 0,
 				base: live,
 			};
-			return { ...from, ...change(from.ids, from.next) };
+			const changed = { ...from, ...change(from.ids, from.next) };
+			// Back where it started: drop the draft and follow the live rotation.
+			return sameAsBase(changed) ? null : changed;
 		});
 	};
 
 	async function write(ids: readonly Id<"routines">[], nextIndex: number) {
 		if (writing.current) return;
-		if (!online) {
+		if (!onlineNow.current) {
 			toast.error(t.training.onlineRequired);
 			return;
 		}
