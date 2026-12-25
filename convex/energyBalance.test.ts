@@ -157,6 +157,41 @@ describe("energyBalance", () => {
 		).toMatchObject({ completeDays: 0, weighInDays: 0 });
 	});
 
+	it("keeps legacy nutrient goals when Accept creates the first goal version", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 14, weighIns: 6 });
+		const nutrients = [
+			{ nutrient: "protein", direction: "min", target: 120 },
+			{ nutrient: "fibre", direction: "min", target: 30 },
+		] as const;
+		const legacy = [
+			...nutrients,
+			{ nutrient: "energy", direction: "max", target: 2000 },
+		] as const;
+		await t.run(async (ctx) => {
+			for (const goal of legacy)
+				await ctx.db.insert("nutritionGoals", { userId: "alice", ...goal });
+		});
+		await alice.mutation(api.energyBalance.accept, {
+			today,
+			utcOffsetMinutes: offset,
+			proposedTarget: 2400,
+		});
+		const goalsOn = (date: string) =>
+			alice.query(api.nutritionGoals.forDate, { date });
+		expect(await goalsOn(today)).toMatchObject({
+			basis: "reference",
+			goals: legacy,
+		});
+		expect(await goalsOn("2027-01-04")).toMatchObject({
+			basis: "effective",
+			goals: [
+				...nutrients,
+				{ nutrient: "energy", direction: "max", target: 2400 },
+			],
+		});
+	});
+
 	it("Accept writes a goal version from next Monday and keeps this week's goals", async () => {
 		const t = convexTest(schema, modules);
 		const alice = await seed(t, { days: 14, weighIns: 6 });

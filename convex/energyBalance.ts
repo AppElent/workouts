@@ -309,7 +309,7 @@ export const accept = mutation({
 			effectiveFrom,
 		);
 		const resolved = goalsOn(effectiveFrom);
-		const kept = (resolved.basis === "effective" ? resolved.goals : []).filter(
+		const kept = resolved.goals.filter(
 			(goal) =>
 				goal.nutrient !== "energy" ||
 				// Keep a calorie minimum only while it stays under the new goal.
