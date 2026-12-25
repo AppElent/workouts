@@ -1,5 +1,5 @@
 import { Stack, useNavigation, usePreventRemove, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { RotationEditorScreen } from "../../src/features/training/rotation/rotation-editor-screen";
 import { useI18n } from "../../src/i18n";
@@ -14,8 +14,14 @@ export default function RotationEditorRoute() {
 	const copy = useI18n().t.rotation;
 	const [busy, setBusy] = useState(false);
 	const [dirty, setDirty] = useState(false);
-	// Set by a save that went through, or a Cancel the person confirmed.
+	// Set by a save that went through, or a discard the person confirmed.
 	const [leaving, setLeaving] = useState(false);
+	// The swipe or Back that asked to discard, replayed once the guard lifts:
+	// dispatching it from inside the guard would only be blocked again.
+	const discarded = useRef<Parameters<typeof navigation.dispatch>[0] | null>(
+		null,
+	);
+	const closed = useRef(false);
 	const askDiscard = () =>
 		confirm({
 			title: copy.discardTitle,
@@ -29,13 +35,20 @@ export default function RotationEditorRoute() {
 	usePreventRemove(busy || (dirty && !leaving), ({ data }) => {
 		if (busy) return;
 		void askDiscard().then((ok) => {
-			if (ok) navigation.dispatch(data.action);
+			if (!ok) return;
+			discarded.current = data.action;
+			setLeaving(true);
 		});
 	});
-	// Leave once the hold has lifted: a save clears `busy` and closes together.
+	// Leave once the guard has lifted: a save clears `busy` and closes together.
 	useEffect(() => {
-		if (leaving && !busy) router.back();
-	}, [leaving, busy, router]);
+		if (!leaving || busy || closed.current) return;
+		closed.current = true;
+		const action = discarded.current;
+		discarded.current = null;
+		if (action) navigation.dispatch(action);
+		else router.back();
+	}, [leaving, busy, router, navigation]);
 	const close = () => setLeaving(true);
 	const cancel = async () => {
 		if (!dirty || (await askDiscard())) close();
