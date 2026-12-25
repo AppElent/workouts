@@ -120,6 +120,7 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 				</Stack.Toolbar>
 			) : null}
 			<ScrollView
+				automaticallyAdjustKeyboardInsets
 				style={{ flex: 1, backgroundColor: colors.bg }}
 				contentInsetAdjustmentBehavior="automatic"
 				contentContainerStyle={{
