@@ -17,7 +17,7 @@ export type WeeklyReviewDay = {
 	readonly goals: readonly WeeklyGoal[];
 	readonly goalBasis?: "effective" | "reference";
 	readonly effectiveFrom?: string | null;
-	/** Unmarked: not counted toward the expenditure estimate (ADR 0020). */
+	/** Unmarked: not counted toward the expenditure estimate (ADR 0021). */
 	readonly excluded?: boolean;
 };
 

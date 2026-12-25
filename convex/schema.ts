@@ -90,7 +90,7 @@ export default defineSchema({
 		userId: v.string(),
 		// Empty means the default order: rows a goal rate or Accept creates start so.
 		displayOrder: v.array(nutrientKey),
-		// Weekly weight change the check-in aims for, in kg; absent means maintain (ADR 0020).
+		// Weekly weight change the check-in aims for, in kg; absent means maintain (ADR 0021).
 		goalRate: v.optional(v.number()),
 		/** The Monday of the last check-in the person accepted (APP-1221). */
 		checkInAppliedFrom: v.optional(v.string()),
@@ -223,7 +223,7 @@ export default defineSchema({
 	}).index("by_user_and_operation", ["userId", "operationId"]),
 
 	// A logged past day counts as complete for the expenditure estimate unless
-	// it has a row here: the person unmarked it (ADR 0020). Missing row = complete.
+	// it has a row here: the person unmarked it (ADR 0021). Missing row = complete.
 	nutritionDayExclusions: defineTable({
 		userId: v.string(),
 		date: v.string(),
@@ -450,6 +450,17 @@ export default defineSchema({
 		),
 		// Next-load suggestions (APP-1223). Absent means on; only `false` is stored.
 		loadSuggestions: v.optional(v.boolean()),
+	}).index("by_user", ["userId"]),
+
+	/**
+	 * The account's routine rotation (APP-1224, ADR 0020): routines in the
+	 * order they are trained, repeats allowed, and the position of the next
+	 * one. One row per account; no row means no rotation.
+	 */
+	trainingRotations: defineTable({
+		userId: v.string(),
+		routineIds: v.array(v.id("routines")),
+		nextIndex: v.number(),
 	}).index("by_user", ["userId"]),
 
 	wods: defineTable({

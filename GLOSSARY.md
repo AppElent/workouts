@@ -50,6 +50,13 @@ Unfinished input for a Set within one Exercise and Strength Session. It becomes 
 A reusable sequence of Exercises with suggested Planned Sets, repetitions, and loads for starting a Strength Session.
 _Avoid_: Program, template
 
+**Rotation**:
+The person's Routines in the order they train them, with the next one marked. Finishing a Strength Session of the next Routine moves it on.
+_Avoid_: Schedule, program, plan
+
+**Next up**:
+The Routine the Rotation says comes next, shown with its suggested top set, Start and Skip.
+
 **WOD**:
 A reusable workout prescription with a scoring format and one or more movements.
 _Avoid_: WOD result, score
@@ -162,7 +169,7 @@ A logged past day the expenditure estimate counts. Every day with at least one D
 _Avoid_: Finished day, closed day
 
 **Weekly Check-in**:
-The card that estimates expenditure from intake and body weight over the last three weeks and proposes a calorie Nutrition Goal for the chosen Goal Rate. Goals change only when the person applies it, from next Monday. Never uses Activities (ADR 0020).
+The card that estimates expenditure from intake and body weight over the last three weeks and proposes a calorie Nutrition Goal for the chosen Goal Rate. Goals change only when the person applies it, from next Monday. Never uses Activities (ADR 0021).
 _Avoid_: Adaptive TDEE, coach
 
 **Goal Rate**:

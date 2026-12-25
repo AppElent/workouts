@@ -14,6 +14,7 @@ export const routesEn = {
 	hosted: "Hosted workouts",
 	hostedWorkout: "Hosted workout",
 	routine: "Routine",
+	rotation: "Rotation",
 	workout: "Workout",
 	summary: "Summary",
 };
@@ -33,6 +34,7 @@ export const routesNl: typeof routesEn = {
 	hosted: "Groepstrainingen",
 	hostedWorkout: "Groepstraining",
 	routine: "Routine",
+	rotation: "Rotatie",
 	workout: "Training",
 	summary: "Samenvatting",
 };

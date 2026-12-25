@@ -11,7 +11,7 @@ one field and one tap.
   1 January 2027.
 - **Decided by:** the owner under the factory's Decisions rule (one clear
   direction; no choice that is hard to change later), 25 December 2026.
-- **Data model:** see [ADR 0020](../../docs/adr/0020-energy-balance-from-intake-and-weight.md).
+- **Data model:** see [ADR 0021](../../docs/adr/0021-energy-balance-from-intake-and-weight.md).
 
 ## Decisions
 

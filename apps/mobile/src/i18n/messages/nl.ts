@@ -23,6 +23,7 @@ import { preferencesNl } from "./preferences";
 import { profileNl } from "./profile";
 import { progressNl } from "./progress";
 import { resetPasswordNl } from "./reset-password";
+import { rotationNl } from "./rotation";
 import { routesNl } from "./routes";
 import { secondFactorNl } from "./second-factor";
 import { signInNl } from "./sign-in";
@@ -55,6 +56,7 @@ export const nl = {
 	profile: profileNl,
 	account: accountNl,
 	training: trainingNl,
+	rotation: rotationNl,
 	strength: strengthNl,
 	diaryEntry: entryEditorNl,
 	exercises: exerciseLibraryNl,

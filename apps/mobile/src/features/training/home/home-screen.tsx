@@ -31,13 +31,14 @@ import { ActivityRow } from "../activity/activity-row";
 import { activityWeek } from "../activity/activity-week";
 import { useActivityPages } from "../activity/use-activity-pages";
 import { formatKilometers } from "../endurance/endurance-format";
+import { NextUpCard } from "../rotation/next-up-card";
 
 /**
  * Home (APP-1225): cards in a fixed order, each only when it applies: the
- * active session (or the one Start action when there is none), the weekly
- * check-in once it has a proposal (APP-1221), this week, and recent
- * activities. Next up (APP-1224) takes the second place once it exists. A new
- * account sees one Start action and "Pick a routine", not zero tiles.
+ * active session or Start, Next up when a rotation is available and no
+ * session is active, the weekly check-in when it has a proposal, this week,
+ * and recent activities. New accounts get a standalone weigh-in instead
+ * of an empty week card.
  */
 export function HomeScreen() {
 	const colors = useTokens();
@@ -77,6 +78,7 @@ export function HomeScreen() {
 			) : (
 				<StartCard />
 			)}
+			<NextUpCard />
 			<CheckInCard place="home" />
 			{fresh ? <StandaloneWeighIn /> : <WeekCard today={today} />}
 			<View style={{ gap: 12 }}>

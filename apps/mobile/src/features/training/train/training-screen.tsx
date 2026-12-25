@@ -5,8 +5,9 @@ import { SymbolView } from "expo-symbols";
 import { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
+import { useQuery } from "../../../convex/query-cache";
 import { useExercises } from "../../../data/exercises";
-import { plural, useI18n } from "../../../i18n";
+import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
 import { PrimaryButton } from "../../../ui/button";
 import { useConfirm } from "../../../ui/confirm-dialog";
@@ -17,6 +18,7 @@ import type { RowAction } from "../../../ui/swipeable-row";
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
 import { useWriteFailureMessage } from "../../../ui/use-screen-write";
+import { NextUpCard } from "../rotation/next-up-card";
 import { useStartStrengthSession } from "../use-start-strength-session";
 import { type Routine, useTrainingData } from "../use-training-data";
 
@@ -29,6 +31,13 @@ export function TrainingScreen() {
 		locale,
 	} = useI18n();
 	const data = useTrainingData();
+	const rotation = useQuery(api.rotation.get, {});
+	const rotationCopy = useI18n().t.rotation;
+	const rotationValue = rotation
+		? fmt(plural(locale, rotation.routineIds.length, rotationCopy.rowCount), {
+				count: rotation.routineIds.length,
+			})
+		: rotationCopy.setUp;
 	const { start, pending } = useStartStrengthSession(data);
 	const exercises = useExercises();
 	const removeRoutine = useMutation(api.routines.remove);
@@ -126,6 +135,7 @@ export function TrainingScreen() {
 					disabled={busy}
 					testID="train-start-activity"
 				/>
+				<NextUpCard />
 				<View style={styles.heading}>
 					<AppText variant="heading">{copy.routines}</AppText>
 					<Pressable
@@ -245,6 +255,25 @@ export function TrainingScreen() {
 								/>
 							);
 						})}
+					</InsetList>
+				)}
+				{Boolean(data.routines?.length) && rotation !== undefined && (
+					<InsetList compact>
+						<InsetRow
+							title={rotationCopy.row}
+							secondary={rotation ? undefined : rotationCopy.rowEmpty}
+							value={rotationValue}
+							// The value is not read by default; say the count or the action.
+							accessibilityLabel={
+								rotation
+									? `${rotationCopy.row}, ${rotationValue}`
+									: `${rotationCopy.row}, ${rotationCopy.rowEmpty}, ${rotationValue}`
+							}
+							chevron
+							onPress={() => {
+								if (!busy) router.push("/rotation-editor");
+							}}
+						/>
 					</InsetList>
 				)}
 				<InsetList compact header={copy.library}>

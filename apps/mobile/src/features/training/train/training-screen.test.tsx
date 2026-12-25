@@ -5,7 +5,7 @@ jest.mock("../../../ui/selection-menu", () =>
 	jest.requireActual("../../../ui/selection-menu.tsx"),
 );
 
-import { useMutation, useQueries } from "convex/react";
+import { useMutation, useQueries, useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { fireEvent, screen } from "expo-router/testing-library";
 import * as TrainRoute from "../../../../app/(app)/(coach)/train";
@@ -125,4 +125,39 @@ it("uses the singular and plural in Dutch for routine exercise counts", async ()
 	await renderApp("/train", { train: TrainRoute });
 	expect(await screen.findByText("1 oefening · 3 sets")).toBeTruthy();
 	expect(screen.getByText("2 oefeningen · 6 sets")).toBeTruthy();
+});
+
+it("offers to set up a rotation once there are routines", async () => {
+	mockRoutines([1]);
+	await renderApp("/train", { train: TrainRoute });
+	expect(await screen.findByText("Train your routines in order")).toBeTruthy();
+	expect(screen.getByText("Set up")).toBeTruthy();
+	expect(screen.queryByTestId("next-up")).toBeNull();
+});
+
+it("counts the rotation and shows its next routine", async () => {
+	mockRoutines([1]);
+	const base = jest.mocked(useQuery).getMockImplementation();
+	const rotation = {
+		routineIds: ["routine-0", "routine-0", "routine-0"],
+		nextIndex: 2,
+		next: { routineId: "routine-0", name: "Routine 0", topSet: null },
+	};
+	jest
+		.mocked(useQuery)
+		.mockImplementation(((reference: never, args: never) =>
+			getFunctionName(reference) === "rotation:get"
+				? rotation
+				: getFunctionName(reference) === "workoutSessions:getActive"
+					? null
+					: base?.(reference, args)) as never);
+	await renderApp("/train", { train: TrainRoute });
+	expect(await screen.findByText("3 routines")).toBeTruthy();
+	expect(
+		screen.getByRole("button", { name: "Rotation, 3 routines" }),
+	).toBeTruthy();
+	expect(screen.getByText("Next up · 3 of 3")).toBeTruthy();
+	expect(
+		screen.getByRole("button", { name: "Start next up: Routine 0" }),
+	).toBeTruthy();
 });

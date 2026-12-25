@@ -6,7 +6,7 @@ import {
 } from "../calendar";
 
 /**
- * Energy balance (ADR 0020): expenditure from intake and body weight, never
+ * Energy balance (ADR 0021): expenditure from intake and body weight, never
  * from Activities. Pure, so the server, the phone and tests agree.
  */
 

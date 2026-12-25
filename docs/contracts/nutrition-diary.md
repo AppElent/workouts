@@ -90,7 +90,7 @@ explained, and no Personal Food is created. See
 - **Day rows.** Tap opens the day; long press offers open, that day's goals,
   and "Don't count in expenditure" / "Count in expenditure" on a logged past
   day. No swipe or selection mode. Each day shows its draft count, and
-  "not counted" when the person unmarked it (Complete Days, ADR 0020).
+  "not counted" when the person unmarked it (Complete Days, ADR 0021).
 - **Weekly Check-in.** The current week shows the check-in card above the
   period summary in every state: the expenditure estimate, the weight trend,
   low days with "Don't count them", the Goal Rate, the proposed calorie goal and
@@ -134,7 +134,7 @@ logging for today, else opening its first day.
 - Missing nutrient values are not zero.
 - A Logged Combo and its Diary Entries are never counted twice.
 - Activities never feed the expenditure estimate or a Nutrition Goal
-  ([ADR 0020](../adr/0020-energy-balance-from-intake-and-weight.md)).
+  ([ADR 0021](../adr/0021-energy-balance-from-intake-and-weight.md)).
 - Capture Drafts are not intake. Saved drafts are account-owned
   ([ADR 0014](../adr/0014-online-first-account-data.md)).
 

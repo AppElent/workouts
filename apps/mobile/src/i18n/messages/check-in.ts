@@ -1,4 +1,4 @@
-/** The weekly check-in and the one-tap weigh-in (APP-1221, ADR 0020). */
+/** The weekly check-in and the one-tap weigh-in (APP-1221, ADR 0021). */
 export const checkInEn = {
 	title: "Weekly check-in",
 	window: "last 3 weeks",

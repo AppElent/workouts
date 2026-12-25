@@ -7,9 +7,10 @@ import { useToast } from "../../ui/toast";
 import { useWriteFailureMessage } from "../../ui/use-screen-write";
 import type { useTrainingData } from "./use-training-data";
 
-export function useStartStrengthSession(
-	data: ReturnType<typeof useTrainingData>,
-) {
+/** Only what starting needs, so a caller need not load the routine library. */
+type StartData = Pick<ReturnType<typeof useTrainingData>, "active" | "online">;
+
+export function useStartStrengthSession(data: StartData) {
 	const errorMessage = useWriteFailureMessage();
 	const create = useMutation(api.workoutSessions.create);
 	const startRoutine = useMutation(api.routines.startSession);

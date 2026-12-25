@@ -233,6 +233,13 @@ export default function AppLayout() {
 										}}
 									/>
 									<Stack.Screen
+										name="rotation-editor"
+										options={{
+											title: t.routes.rotation,
+											presentation: "modal",
+										}}
+									/>
+									<Stack.Screen
 										name="session"
 										options={{
 											title: t.routes.workout,

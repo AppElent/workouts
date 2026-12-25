@@ -22,7 +22,7 @@ import { appError, checked } from "./lib/errors";
 import { readGoalHistory, writeGoalVersion } from "./lib/goalHistory";
 
 /**
- * The weekly check-in (ADR 0020): expenditure from intake and body weight,
+ * The weekly check-in (ADR 0021): expenditure from intake and body weight,
  * never from Activities. Goals change only through `accept`.
  */
 

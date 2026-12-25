@@ -22,6 +22,7 @@ import { preferencesEn } from "./preferences";
 import { profileEn } from "./profile";
 import { progressEn } from "./progress";
 import { resetPasswordEn } from "./reset-password";
+import { rotationEn } from "./rotation";
 import { routesEn } from "./routes";
 import { secondFactorEn } from "./second-factor";
 import { signInEn } from "./sign-in";
@@ -65,6 +66,7 @@ export const en = {
 	profile: profileEn,
 	account: accountEn,
 	training: trainingEn,
+	rotation: rotationEn,
 	strength: strengthEn,
 	diaryEntry: entryEditorEn,
 	exercises: exerciseLibraryEn,
