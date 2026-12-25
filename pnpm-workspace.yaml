@@ -24,13 +24,6 @@ supportedArchitectures:
     - x64
     - arm64
 
-# Clerk's config plugin imports this at runtime but only declares it as a
-# devDependency. EAS loads the plugin directly, without pnpm's NODE_PATH shim.
-packageExtensions:
-  '@clerk/expo@^4.10.1':
-    dependencies:
-      '@expo/config-plugins': '~58.0.8'
-
 # Supply-chain hardening: only these packages may run install/build lifecycle
 # scripts. Everything else is install-script-sandboxed (default-deny), which
 # neutralizes the postinstall-RCE vector used by recent npm worm attacks.
@@ -132,13 +125,6 @@ overrides:
   # @clerk/react, and pnpm auto-installs optional peers. The app is on
   # @clerk/react (Clerk Core 3), so keep the old package out of the graph.
   "convex>@clerk/clerk-react": "-"
-  # APP-1090. Keep the phone app's Clerk auth stack where it was when the web
-  # app's @clerk/react moved to 6.19: without these, pnpm re-resolves
-  # @clerk/expo's transitive Clerk packages too, which then ship in the next
-  # OTA update untested. Drop them with the next planned @clerk/expo upgrade.
-  "@clerk/expo>@clerk/react": "6.18.4"
-  "@clerk/react@6.18.4>@clerk/shared": "4.43.1"
-  "@clerk/clerk-js>@clerk/shared": "4.43.1"
 
 # APP-113. A peer range that lags behind a version we run on purpose. The entry
 # accepts one version; drop it once its parent is upgraded.

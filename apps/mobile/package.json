@@ -21,7 +21,7 @@
 	},
 	"dependencies": {
 		"@bacons/apple-targets": "5.0.0",
-		"@clerk/expo": "^4.14.5",
+		"@clerk/expo": "^4.18.11",
 		"@expo/metro-runtime": "~58.0.19",
 		"@expo/ui": "~58.1.2",
 		"@foundry/core": "workspace:*",
