@@ -109,6 +109,16 @@ export const session = {
 		add: "Add WOD",
 	},
 	summary: {
+		image: {
+			open: "Share",
+			preview: "Preview",
+			heading: "Strength session",
+			minutes: "{count} min",
+			sets: { one: "{count} working set", other: "{count} working sets" },
+			notice: "Recipients can keep a copy.",
+			action: "Download PNG",
+			error: "Could not share the image.",
+		},
 		repeat: "Repeat",
 		unverified:
 			"Repeat skips older sets that could be unconfirmed routine targets.",

@@ -7,6 +7,7 @@ import {
 	formatScore,
 	pastRecord,
 	plural,
+	sessionImage,
 	statDeltas,
 	timedLookup,
 	toKg,
@@ -31,6 +32,7 @@ import { useConvexErrorMessage } from "#/lib/convexError";
 import { fmt, useI18n } from "#/lib/i18n";
 import { formatMediumDate, formatTime } from "#/lib/i18n/format";
 import { setCount } from "#/lib/load";
+import { SessionShare } from "./SessionShare";
 
 interface Props {
 	session: Doc<"workoutSessions">;
@@ -63,6 +65,7 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 		: null;
 
 	const isTimed = timedLookup([...exerciseMap.values()]);
+	const image = sessionImage(session, sets, locale, copy.image);
 	const today = totalsOf(
 		sets,
 		durationMs === null ? null : Math.round(durationMs / 1000),
@@ -418,6 +421,12 @@ export function SessionSummary({ session, sets, exerciseMap }: Props) {
 						{copy.repeat}
 					</Button>
 				)}
+				{name === null && image ? (
+					<SessionShare
+						key={JSON.stringify([session._id, image])}
+						image={image}
+					/>
+				) : null}
 				<Link
 					to="/dashboard"
 					className="sm:flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-text-muted text-sm hover:bg-surface-2 transition-colors"
