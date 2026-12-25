@@ -27,6 +27,7 @@ import { readGoalHistory, writeGoalVersion } from "./lib/goalHistory";
  */
 
 const MAX_ENTRIES_PER_DAY = 500;
+const MAX_BODY_METRICS = 2000;
 const MAX_UTC_OFFSET_MINUTES = 14 * 60;
 const MINUTE_MS = 60_000;
 
@@ -69,13 +70,16 @@ async function readEstimate(
 					.gte("date", dayStart(from, utcOffsetMinutes))
 					.lt("date", dayStart(shiftIsoDate(today, 1), utcOffsetMinutes)),
 			)
-			// A few weigh-ins a day at most; this bounds a bad import.
-			.take(500),
+			// A few metrics a day at most; more is a bad import, said out loud
+			// rather than dropping today's weight.
+			.take(MAX_BODY_METRICS + 1),
 		ctx.db
 			.query("nutritionGoalPreferences")
 			.withIndex("by_user", (q) => q.eq("userId", userId))
 			.unique(),
 	]);
+	if (metrics.length > MAX_BODY_METRICS)
+		throw appError("tooLarge", "bodyMetrics");
 	const excluded = new Set(exclusions.map((row) => row.date));
 	const days = [];
 	for (const date of dates) {
@@ -119,6 +123,7 @@ async function readEstimate(
 	return {
 		estimate,
 		goalRate,
+		checkInAppliedFrom: preference?.checkInAppliedFrom,
 		weighedInToday: weighIns.some((row) => row.date === today),
 	};
 }
@@ -136,6 +141,18 @@ const counts = {
 	weighInDays: v.number(),
 };
 
+/** A mutable copy, as the validator's types want. */
+function copyEstimate(estimate: EnergyBalance) {
+	switch (estimate.status) {
+		case "ready":
+			return { ...estimate, lowDays: [...estimate.lowDays] };
+		case "notEnoughData":
+			return { ...estimate, missing: { ...estimate.missing } };
+		case "unsteady":
+			return { ...estimate };
+	}
+}
+
 export const checkIn = query({
 	args: { today: v.string(), utcOffsetMinutes: v.number() },
 	returns: v.object({
@@ -144,6 +161,11 @@ export const checkIn = query({
 				...counts,
 				status: v.literal("notEnoughData"),
 				missing: v.object({ completeDays: v.number(), weighIns: v.number() }),
+			}),
+			v.object({
+				...counts,
+				status: v.literal("unsteady"),
+				weeklyChangeKg: v.number(),
 			}),
 			v.object({
 				...counts,
@@ -163,7 +185,7 @@ export const checkIn = query({
 		effectiveFrom: v.string(),
 		/** The calorie goal in force on `effectiveFrom` today, if any. */
 		currentTarget: v.union(v.number(), v.null()),
-		/** A goal version already starts on `effectiveFrom` with this proposal. */
+		/** The person accepted a check-in for `effectiveFrom` and its goal version still starts then. */
 		applied: v.boolean(),
 	}),
 	handler: async (ctx, { today, utcOffsetMinutes }) => {
@@ -184,17 +206,14 @@ export const checkIn = query({
 		const current =
 			resolved.basis === "effective" ? energyTarget(resolved.goals) : undefined;
 		return {
-			...result,
-			estimate:
-				result.estimate.status === "ready"
-					? { ...result.estimate, lowDays: [...result.estimate.lowDays] }
-					: { ...result.estimate, missing: { ...result.estimate.missing } },
+			goalRate: result.goalRate,
+			weighedInToday: result.weighedInToday,
+			estimate: copyEstimate(result.estimate),
 			effectiveFrom,
 			currentTarget: current ?? null,
-			applied:
-				result.estimate.status === "ready" &&
-				version !== null &&
-				energyTarget(version.goals) === result.estimate.proposedTarget,
+			// Tied to the accepted week, not the moving estimate: logging more
+			// after Accept must not offer the same check-in again.
+			applied: version !== null && result.checkInAppliedFrom === effectiveFrom,
 		};
 	},
 });
@@ -228,7 +247,13 @@ export const setGoalRate = mutation({
 			.withIndex("by_user", (q) => q.eq("userId", userId))
 			.unique();
 		if (existing) await ctx.db.patch(existing._id, { goalRate });
-		else await ctx.db.insert("nutritionGoalPreferences", { userId, goalRate });
+		else
+			await ctx.db.insert("nutritionGoalPreferences", {
+				userId,
+				// Empty means the default order, as `nutritionGoals.forDate` reads it.
+				displayOrder: [],
+				goalRate,
+			});
 		return null;
 	},
 });
@@ -248,6 +273,10 @@ export const accept = mutation({
 	handler: async (ctx, { today, utcOffsetMinutes, proposedTarget }) => {
 		const userId = await requireUserId(ctx);
 		checkArgs(today, utcOffsetMinutes);
+		// A proposal from a card left open past midnight would otherwise write
+		// a goal from an old Monday, possibly today's.
+		if (today !== isoDateAt(Date.now(), utcOffsetMinutes))
+			throw appError("operationConflict", "today");
 		const { estimate } = await readEstimate(
 			ctx,
 			userId,
@@ -277,6 +306,18 @@ export const accept = mutation({
 		];
 		checked(validateNutritionGoals(goals));
 		await writeGoalVersion(ctx, userId, goals, effectiveFrom);
+		const preference = await ctx.db
+			.query("nutritionGoalPreferences")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.unique();
+		if (preference)
+			await ctx.db.patch(preference._id, { checkInAppliedFrom: effectiveFrom });
+		else
+			await ctx.db.insert("nutritionGoalPreferences", {
+				userId,
+				displayOrder: [],
+				checkInAppliedFrom: effectiveFrom,
+			});
 		return { effectiveFrom, target: proposedTarget };
 	},
 });

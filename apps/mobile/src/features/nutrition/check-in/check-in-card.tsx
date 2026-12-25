@@ -2,6 +2,7 @@ import { fmt, plural } from "@foundry/core";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { SymbolView } from "expo-symbols";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import { api } from "../../../convex/api";
 import { useI18n } from "../../../i18n";
@@ -17,6 +18,7 @@ import { useScreenWrite } from "../../../ui/use-screen-write";
 import {
 	missingText,
 	RATE_KEYS,
+	type RateKey,
 	rateKey,
 	rateValue,
 	shortDate,
@@ -94,6 +96,13 @@ function CheckInBody({
 					today={today}
 					utcOffsetMinutes={utcOffsetMinutes}
 				/>
+			) : estimate.status === "unsteady" ? (
+				<View style={{ gap: 2 }}>
+					<AppText variant="body" style={{ fontWeight: "700" }}>
+						{copy.unsteadyTitle}
+					</AppText>
+					<AppText variant="caption">{copy.unsteadyBody}</AppText>
+				</View>
 			) : (
 				<>
 					<View style={{ gap: 2 }}>
@@ -143,6 +152,28 @@ function Ready({
 	const write = useScreenWrite();
 	const accept = useMutation(api.energyBalance.accept);
 	const setGoalRate = useMutation(api.energyBalance.setGoalRate);
+	// The last choice shows at once and wins: a tap while a save runs is saved
+	// right after it instead of being dropped.
+	const [chosenRate, setChosenRate] = useState<RateKey | null>(null);
+	const latestRate = useRef<RateKey | null>(null);
+	const savingRate = useRef(false);
+	const chooseRate = async (key: RateKey) => {
+		latestRate.current = key;
+		setChosenRate(key);
+		if (savingRate.current) return;
+		savingRate.current = true;
+		let saving = key;
+		for (;;) {
+			const goalRate = rateValue(saving);
+			await write.run(copy.rateError, () => setGoalRate({ goalRate }), {
+				key: "rate",
+			});
+			if (latestRate.current === null || latestRate.current === saving) break;
+			saving = latestRate.current;
+		}
+		savingRate.current = false;
+		setChosenRate(null);
+	};
 	const setDayCounted = useMutation(api.energyBalance.setDayCounted);
 	const from = shortDate(checkIn.effectiveFrom, locale);
 	const kcal = (value: number) => value.toLocaleString(locale);
@@ -257,19 +288,13 @@ function Ready({
 						<AppText variant="caption">{copy.goalRate}</AppText>
 						<Segmented
 							maxSegments={4}
-							value={rateKey(checkIn.goalRate)}
+							value={chosenRate ?? rateKey(checkIn.goalRate)}
 							options={RATE_KEYS.map((key) => ({
 								value: key,
 								label: copy.rates[key],
 								accessibilityLabel: copy.ratesSpoken[key],
 							}))}
-							onChange={(key) =>
-								write.run(
-									copy.rateError,
-									() => setGoalRate({ goalRate: rateValue(key) }),
-									{ key: "rate" },
-								)
-							}
+							onChange={(key) => void chooseRate(key)}
 						/>
 					</View>
 					<Proposal

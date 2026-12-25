@@ -191,4 +191,10 @@ it("offers today's weigh-in on the week card only while it is missing (APP-1221)
 	checkIn(true);
 	await renderScreen(<HomeScreen />);
 	expect(screen.queryByTestId("home-weigh-in")).toBeNull();
+	// An account without Activities has no week card, but still weighs in.
+	pages([]);
+	checkIn(false);
+	await renderScreen(<HomeScreen />);
+	expect(screen.queryByTestId("home-week")).toBeNull();
+	expect(screen.getByTestId("home-weigh-in")).toBeTruthy();
 });

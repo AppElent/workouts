@@ -173,6 +173,32 @@ describe("estimateEnergyBalance", () => {
 		});
 	});
 
+	it("refuses a weight jump instead of proposing an absurd goal", () => {
+		// One mistyped weight (180 for 80) would otherwise propose ~233,000 kcal.
+		const result = estimateEnergyBalance({
+			today,
+			days: loggedDays(2400),
+			weighIns: [
+				{ date: shiftIsoDate(today, -4), weight: 180 },
+				{ date: shiftIsoDate(today, -3), weight: 80 },
+				{ date: shiftIsoDate(today, -2), weight: 80 },
+				{ date: shiftIsoDate(today, -1), weight: 80 },
+			],
+			weeklyRateKg: 0,
+		});
+		expect(result.status).toBe("unsteady");
+	});
+
+	it("refuses an intake no calorie goal should follow", () => {
+		const result = estimateEnergyBalance({
+			today,
+			days: loggedDays(9000),
+			weighIns: weighIns(0),
+			weeklyRateKg: 0,
+		});
+		expect(result.status).toBe("unsteady");
+	});
+
 	it("mixed sources: a hand-logged weight beats Apple Health on the same day", () => {
 		const health = weighIns(0, "appleHealth");
 		// Hand-logged on the same days, 1 kg lighter at the end: a loss.

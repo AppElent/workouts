@@ -55,5 +55,10 @@ and proposes a calorie goal.
 
 ## Way back
 
-Revert the PR: the new table and fields are optional and unread by older
-code. Accepted goal versions are ordinary versions and stay editable in Goals.
+Revert the app and function code, but keep the schema additions: the
+`nutritionDayExclusions` table and the optional `goalRate` and
+`checkInAppliedFrom` fields on `nutritionGoalPreferences`. Rows written while
+the check-in was live carry them, so the previous schema would refuse to
+deploy. Older code ignores them. To remove them too, first clear the two
+fields and empty the table with a migration, then deploy the old schema.
+Accepted goal versions are ordinary versions and stay editable in Goals.

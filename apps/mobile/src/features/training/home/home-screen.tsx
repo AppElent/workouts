@@ -50,6 +50,8 @@ export function HomeScreen() {
 	return (
 		<ScrollView
 			testID="home-screen"
+			// Save under the weigh-in takes the first tap with the keyboard open.
+			keyboardShouldPersistTaps="handled"
 			contentInsetAdjustmentBehavior="automatic"
 			style={{ flex: 1, backgroundColor: colors.bg }}
 			contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 32 }}
@@ -76,7 +78,7 @@ export function HomeScreen() {
 				<StartCard />
 			)}
 			<CheckInCard place="home" />
-			{fresh ? null : <WeekCard today={today} />}
+			{fresh ? <StandaloneWeighIn /> : <WeekCard today={today} />}
 			<View style={{ gap: 12 }}>
 				<Eyebrow>{copy.recent}</Eyebrow>
 				{recent.loading ? (
@@ -240,6 +242,28 @@ function WeekCard({ today }: { today: IsoDate }) {
 					<WeighInField testID="home-weigh-in" />
 				</View>
 			) : null}
+		</View>
+	);
+}
+
+/**
+ * Today's weigh-in for an account without Activities, which has no week card
+ * to carry it (APP-1221). Shown only while today's weight is missing.
+ */
+function StandaloneWeighIn() {
+	const colors = useTokens();
+	const { checkIn } = useCheckIn();
+	if (!checkIn || checkIn.weighedInToday) return null;
+	return (
+		<View
+			style={{
+				backgroundColor: colors.surface,
+				borderRadius: radius.cardLg,
+				borderCurve: "continuous",
+				padding: spacing.md,
+			}}
+		>
+			<WeighInField testID="home-weigh-in" />
 		</View>
 	);
 }

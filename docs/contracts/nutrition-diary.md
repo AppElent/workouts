@@ -95,11 +95,15 @@ explained, and no Personal Food is created. See
   period summary in every state: the expenditure estimate, the weight trend,
   low days with "Don't count them", the Goal Rate, the proposed calorie goal and
   "Apply from <next Monday>"; with too little data, how many complete days and
-  weigh-ins are missing and the weigh-in field. Home shows the same card only
-  when a proposal is ready and not yet applied. Goals change only on Apply,
-  from next Monday. Study: [check-in](../../designs/nutrition/check-in_final.md).
+  weigh-ins are missing and the weigh-in field; with a weight trend over
+  1.5 kg a week or a proposal over 6000 kcal, no proposal and a prompt to check
+  recent weights and days. Home shows the same card only when a proposal is
+  ready and that Monday's check-in is not yet applied; applied stays applied
+  when later logging moves the estimate. Goals change only on Apply, from next
+  Monday, and Apply refuses a card whose day is no longer today. Study: [check-in](../../designs/nutrition/check-in_final.md).
 - **Weigh-in.** One number field and Save, in kg: on Home's "This week" card
-  while today's weigh-in is missing, and in the check-in while weigh-ins are
+  (or its own card for an account without Activities) while today's weigh-in
+  is missing, and in the check-in while weigh-ins are
   missing. It saves a Body entry.
 
 ### Goals editor

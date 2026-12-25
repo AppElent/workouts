@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { shiftIsoDate } from "@foundry/core";
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
@@ -68,6 +68,13 @@ async function seed(
 }
 
 describe("energyBalance", () => {
+	// Accept checks `today` against the server clock: noon on `today` locally.
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(noon(today));
+	});
+	afterEach(() => vi.useRealTimers());
+
 	it("requires authentication", async () => {
 		const t = convexTest(schema, modules);
 		await expect(
@@ -209,6 +216,51 @@ describe("energyBalance", () => {
 				utcOffsetMinutes: offset,
 			}),
 		).toMatchObject({ applied: true, currentTarget: 2130 });
+		// Logging more moves the estimate; the accepted week stays applied.
+		await alice.mutation(
+			api.nutritionDiary.applyOperation,
+			entry(shiftIsoDate(today, -20), 1850),
+		);
+		const after = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		expect(after.estimate).toMatchObject({ status: "ready" });
+		expect(after.estimate).not.toMatchObject({ proposedTarget: 2130 });
+		expect(after.applied).toBe(true);
+	});
+
+	it("Accept refuses a card left open past midnight", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 14, weighIns: 6 });
+		const { estimate } = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		if (estimate.status !== "ready") throw new Error("expected a proposal");
+		// Monday: Friday's card would otherwise write a goal for today.
+		vi.setSystemTime(noon("2027-01-04"));
+		await expect(
+			alice.mutation(api.energyBalance.accept, {
+				today,
+				utcOffsetMinutes: offset,
+				proposedTarget: estimate.proposedTarget,
+			}),
+		).rejects.toMatchObject({ data: { code: "operationConflict" } });
+	});
+
+	it("Accept and the goal rate require authentication", async () => {
+		const t = convexTest(schema, modules);
+		await expect(
+			t.mutation(api.energyBalance.accept, {
+				today,
+				utcOffsetMinutes: offset,
+				proposedTarget: 2400,
+			}),
+		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
+		await expect(
+			t.mutation(api.energyBalance.setGoalRate, { goalRate: 0 }),
+		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
 	});
 
 	it("Accept refuses without enough data, and a goal rate must be offered", async () => {

@@ -104,6 +104,47 @@ describe("CheckInCard", () => {
 		});
 	});
 
+	it("saves the last goal rate tapped while an earlier save runs", async () => {
+		answer(ready);
+		const saved: unknown[] = [];
+		let release: (() => void) | undefined;
+		jest.mocked(useMutation).mockImplementation(((reference: never) =>
+			jest.fn(async (args: unknown) => {
+				if (getFunctionName(reference) !== "energyBalance:setGoalRate")
+					return null;
+				saved.push(args);
+				if (saved.length === 1)
+					await new Promise<void>((resolve) => {
+						release = resolve;
+					});
+				return null;
+			})) as never);
+		await renderScreen(<CheckInCard place="week" />);
+		await fireEvent.press(screen.getByLabelText("Lose half a kilo a week"));
+		await fireEvent.press(screen.getByLabelText("Gain a quarter kilo a week"));
+		release?.();
+		await waitFor(() =>
+			expect(saved).toEqual([{ goalRate: -0.5 }, { goalRate: 0.25 }]),
+		);
+	});
+
+	it("with jumping weights proposes nothing and says what to check", async () => {
+		answer({
+			...sparse,
+			estimate: {
+				status: "unsteady" as const,
+				from: "2026-12-11",
+				to: "2026-12-31",
+				completeDays: 14,
+				weighInDays: 5,
+				weeklyChangeKg: -12,
+			},
+		});
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByText("Your weights jump too much")).toBeTruthy();
+		expect(screen.queryByTestId("check-in-apply")).toBeNull();
+	});
+
 	it("once applied shows the new goal without a button", async () => {
 		answer({ ...ready, applied: true });
 		await renderScreen(<CheckInCard place="week" />);

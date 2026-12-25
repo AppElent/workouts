@@ -18,6 +18,13 @@ export const ENERGY_BALANCE_MIN_WEIGH_INS = 4;
 export const KCAL_PER_KG = 7700;
 /** The proposal never goes below this, whatever the rate. */
 export const MIN_PROPOSED_ENERGY = 1200;
+/**
+ * A weight trend faster than this, in kg a week, is a bad weigh-in or a unit
+ * mix-up, not real change: the estimate refuses it instead of proposing.
+ */
+export const MAX_STEADY_WEEKLY_CHANGE_KG = 1.5;
+/** Above this the proposal is no calorie goal anyone should accept. */
+export const MAX_PROPOSED_ENERGY = 6000;
 /** A complete day under this share of the average intake is flagged. */
 const LOW_DAY_SHARE = 0.5;
 
@@ -70,6 +77,11 @@ export type EnergyBalance =
 				readonly completeDays: number;
 				readonly weighIns: number;
 			};
+	  })
+	| (Counts & {
+			/** The weights or intake move too far to trust; check recent entries. */
+			readonly status: "unsteady";
+			readonly weeklyChangeKg: number;
 	  })
 	| (Counts & {
 			readonly status: "ready";
@@ -188,6 +200,12 @@ export function estimateEnergyBalance({
 	const trendWeight = meanY + slopePerDay * (isoDayOffset(from, to) - meanX);
 	const expenditure = averageIntake - slopePerDay * KCAL_PER_KG;
 	const raw = expenditure + (weeklyRateKg * KCAL_PER_KG) / 7;
+	const weeklyChangeKg = Math.round(slopePerDay * 7 * 100) / 100;
+	if (
+		Math.abs(slopePerDay * 7) > MAX_STEADY_WEEKLY_CHANGE_KG ||
+		raw > MAX_PROPOSED_ENERGY
+	)
+		return { ...counts, status: "unsteady", weeklyChangeKg };
 	const floored = raw < MIN_PROPOSED_ENERGY;
 	return {
 		...counts,
@@ -195,7 +213,7 @@ export function estimateEnergyBalance({
 		averageIntake,
 		expenditure: roundTo10(expenditure),
 		trendWeight: Math.round(trendWeight * 10) / 10,
-		weeklyChangeKg: Math.round(slopePerDay * 7 * 100) / 100,
+		weeklyChangeKg,
 		proposedTarget: floored ? MIN_PROPOSED_ENERGY : roundTo10(raw),
 		floored,
 		lowDays: complete

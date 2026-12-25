@@ -89,9 +89,11 @@ export default defineSchema({
 	nutritionGoalPreferences: defineTable({
 		userId: v.string(),
 		// Absent until the person reorders the goals (a goal rate alone leaves it out).
-		displayOrder: v.optional(v.array(nutrientKey)),
+		displayOrder: v.array(nutrientKey),
 		// Weekly weight change the check-in aims for, in kg; absent means maintain (ADR 0020).
 		goalRate: v.optional(v.number()),
+		/** The Monday of the last check-in the person accepted (APP-1221). */
+		checkInAppliedFrom: v.optional(v.string()),
 	}).index("by_user", ["userId"]),
 
 	nutritionLibraryRecords: defineTable({

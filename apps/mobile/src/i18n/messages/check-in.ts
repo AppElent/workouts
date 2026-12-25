@@ -35,6 +35,9 @@ export const checkInEn = {
 	apply: "Apply from {date}",
 	promise: "Your goals only change when you tap Apply.",
 	applied: "New goal from {date}",
+	unsteadyTitle: "Your weights jump too much",
+	unsteadyBody:
+		"A recent weigh-in or day looks off, so there is no new goal this week. Check your latest weights and logged days.",
 	sparseTitle: "Not enough data yet",
 	sparseBody: "{missing} needed to estimate your expenditure.",
 	moreDays: { one: "1 more complete day", other: "{count} more complete days" },
@@ -91,6 +94,9 @@ export const checkInNl: typeof checkInEn = {
 	apply: "Toepassen vanaf {date}",
 	promise: "Je doelen veranderen pas als je op Toepassen tikt.",
 	applied: "Nieuw doel vanaf {date}",
+	unsteadyTitle: "Je gewicht springt te veel",
+	unsteadyBody:
+		"Een recent weegmoment of een dag lijkt niet te kloppen, dus deze week komt er geen nieuw doel. Controleer je laatste gewichten en gelogde dagen.",
 	sparseTitle: "Nog niet genoeg gegevens",
 	sparseBody: "Nog {missing} nodig om je verbruik te schatten.",
 	moreDays: { one: "1 complete dag", other: "{count} complete dagen" },

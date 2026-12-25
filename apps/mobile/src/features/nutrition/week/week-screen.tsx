@@ -128,6 +128,8 @@ export function WeekScreen({ startDate }: { startDate?: string }) {
 			<ScrollView
 				style={{ flex: 1, backgroundColor: colors.bg }}
 				contentInsetAdjustmentBehavior="automatic"
+				// Save under the check-in's weigh-in takes the first tap with the keyboard open.
+				keyboardShouldPersistTaps="handled"
 				contentContainerStyle={{
 					paddingHorizontal: spacing.md,
 					paddingBottom: spacing.xxl,

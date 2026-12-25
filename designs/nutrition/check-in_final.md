@@ -47,6 +47,7 @@ one field and one tap.
 | Promise | Je doelen veranderen pas als je op Toepassen tikt. | Your goals only change when you tap Apply. |
 | Applied | ✓ Nieuw doel vanaf ma 4 jan · 2.270 kcal | ✓ New goal from Mon 4 Jan · 2,270 kcal |
 | Sparse | Nog niet genoeg gegevens · Nog 4 complete dagen en 2 weegmomenten nodig om je verbruik te schatten. · Complete dagen 6 van 10 · Weegmomenten 2 van 4 | Not enough data yet · 4 more complete days and 2 more weigh-ins needed to estimate your expenditure. · Complete days 6 of 10 · Weigh-ins 2 of 4 |
+| Unsteady (trend over 1.5 kg a week or proposal over 6000 kcal) | Je gewicht springt te veel · Een recent weegmoment of een dag lijkt niet te kloppen, dus deze week komt er geen nieuw doel. Controleer je laatste gewichten en gelogde dagen. | Your weights jump too much · A recent weigh-in or day looks off, so there is no new goal this week. Check your latest weights and logged days. |
 | Weigh-in | Gewicht vandaag · kg · Opslaan | Weight today · kg · Save |
 | Day row | telt niet mee · Niet meetellen in verbruik · Wel meetellen in verbruik | not counted · Don't count in expenditure · Count in expenditure |
 
