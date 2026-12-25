@@ -290,3 +290,29 @@ export function formatDurationGap(seconds: number, units: DurationUnits) {
 		Math.abs(seconds) >= 60 ? "minute" : "second",
 	);
 }
+
+/** Only these three strings may reach an image renderer. Pass saved Set rows. */
+export function sessionImage(
+	session: { status: string; startTime: number; endTime?: number },
+	sets: readonly { setType: string; performanceVerified?: boolean }[],
+	locale: string,
+	copy: { heading: string; minutes: string; sets: Forms },
+) {
+	if (session.status !== "completed" || session.endTime == null) return null;
+	const elapsed = session.endTime - session.startTime;
+	if (!Number.isSafeInteger(elapsed) || elapsed < 0) return null;
+	const count = sets.filter(
+		(s) =>
+			s.performanceVerified === true &&
+			(s.setType === "working" ||
+				s.setType === "drop" ||
+				s.setType === "failure"),
+	).length;
+	if (!count) return null;
+	return {
+		heading: copy.heading,
+		minutes: fmt(copy.minutes, { count: Math.floor(elapsed / 60000) }),
+		sets: plural(locale, count, copy.sets),
+	};
+}
+export type SessionImage = NonNullable<ReturnType<typeof sessionImage>>;

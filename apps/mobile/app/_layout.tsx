@@ -38,6 +38,7 @@ import {
 	useEndActivityWhenSignedOut,
 	useRetryFailedActivityEnd,
 } from "../src/features/strength-session/data/session-live-activity";
+import { cleanPreviousSessionImages } from "../src/features/training/activity/session-share-file";
 import { useWatchPairing } from "../src/features/watch/watch-pairing";
 import { LocaleProvider, useI18n } from "../src/i18n";
 import { configureFeedbackLanguage } from "../src/observability/sentry";
@@ -46,6 +47,7 @@ import { AppearanceProvider, useAppearance, useTokens } from "../src/theme";
 SplashScreen.preventAutoHideAsync();
 
 function RootLayout() {
+	useEffect(cleanPreviousSessionImages, []);
 	return (
 		<AppearanceProvider>
 			<ThemedRoot />

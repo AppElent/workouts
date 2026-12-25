@@ -23,7 +23,6 @@ import type * as hostedWorkoutParticipants from "../hostedWorkoutParticipants.js
 import type * as hostedWorkoutSubmissions from "../hostedWorkoutSubmissions.js";
 import type * as hostedWorkouts from "../hostedWorkouts.js";
 import type * as http from "../http.js";
-import type * as jobFailures from "../jobFailures.js";
 import type * as lib_appleSignIn from "../lib/appleSignIn.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_bodyMetricLimits from "../lib/bodyMetricLimits.js";
@@ -99,7 +98,6 @@ declare const fullApi: ApiFromModules<{
   hostedWorkoutSubmissions: typeof hostedWorkoutSubmissions;
   hostedWorkouts: typeof hostedWorkouts;
   http: typeof http;
-  jobFailures: typeof jobFailures;
   "lib/appleSignIn": typeof lib_appleSignIn;
   "lib/auth": typeof lib_auth;
   "lib/bodyMetricLimits": typeof lib_bodyMetricLimits;

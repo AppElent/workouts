@@ -178,3 +178,80 @@ it("saves the name from the session options without starting a workout", async (
 	);
 	expect(navigate).not.toHaveBeenCalled();
 });
+
+it.each([
+	[
+		"nl",
+		"Delen",
+		"Krachttraining · 42 min · 1 werkset",
+		"PNG downloaden",
+		"Annuleren",
+	],
+	[
+		"en",
+		"Share",
+		"Strength session · 42 min · 1 working set",
+		"Download PNG",
+		"Cancel",
+	],
+] as const)(
+	"previews only verified work and downloads the same bytes in %s",
+	async (locale, open, alt, action, cancel) => {
+		const drawn: string[] = [];
+		const png = "data:image/png;base64,AAAA";
+		const context = vi
+			.spyOn(HTMLCanvasElement.prototype, "getContext")
+			.mockReturnValue({
+				fillRect: vi.fn(),
+				fillText: (text: string) => drawn.push(text),
+			} as unknown as CanvasRenderingContext2D);
+		const encode = vi
+			.spyOn(HTMLCanvasElement.prototype, "toDataURL")
+			.mockReturnValue(png);
+		const download = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => {});
+		try {
+			const saved = {
+				...session,
+				name: "PRIVATE-NAME",
+				endTime: session.startTime + 42 * 60000 + 59999,
+			};
+			const logged = {
+				...set("PRIVATE-ID", 987, "kg"),
+				notes: "PRIVATE-NOTE",
+				performanceVerified: true,
+			};
+			render(
+				<LocaleProvider initialLocale={locale}>
+					<SessionSummary
+						session={saved}
+						sets={[
+							logged,
+							{ ...logged, _id: set("b", 20, "kg")._id, setType: "warmup" },
+							set("legacy", 88, "kg"),
+						]}
+						exerciseMap={exerciseMap}
+					/>
+				</LocaleProvider>,
+			);
+			fireEvent.click(screen.getByText(open));
+			const preview = await screen.findByAltText(alt);
+			expect(drawn.sort()).toEqual(alt.split(" · ").sort());
+			expect(preview.getAttribute("src")).toBe(png);
+			fireEvent.click(screen.getByText(cancel));
+			expect(download).not.toHaveBeenCalled();
+			fireEvent.click(screen.getByText(open));
+			fireEvent.load(await screen.findByAltText(alt));
+			fireEvent.click(screen.getByText(action));
+			expect(download.mock.instances[0]).toMatchObject({
+				href: png,
+				download: "session.png",
+			});
+		} finally {
+			context.mockRestore();
+			encode.mockRestore();
+			download.mockRestore();
+		}
+	},
+);

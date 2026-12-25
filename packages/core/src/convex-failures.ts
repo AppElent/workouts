@@ -2,9 +2,7 @@
  * What a failed Convex call may tell Sentry: the function's name and the
  * error's class, never its message, stack text or arguments. Convex puts
  * argument keys, IDs and rejected values in validation messages, and a thrown
- * message can hold workout or nutrition values anywhere. One shape for the
- * backend's failed crons and scheduled jobs (`convex/jobFailures.ts`,
- * APP-1032) and for the calls a client makes (APP-1053).
+ * message can hold workout or nutrition values anywhere. Client calls only (APP-1053).
  *
  * Dependency-free: a client passes in `getFunctionName` and its own reporter,
  * and errors are read structurally rather than through `ConvexError`.

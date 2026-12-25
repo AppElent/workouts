@@ -7,6 +7,7 @@ import {
 	formatScore,
 	isLoadedExercise,
 	pastRecord,
+	sessionImage,
 	timedLookup,
 	toKg,
 	totalsOf,
@@ -43,6 +44,7 @@ import {
 	RecapHighlights,
 } from "../../strength-session/components/session-recap";
 import { spokenSet } from "../set-speech";
+import { SessionShare } from "./session-share";
 
 export function SessionSummaryScreen() {
 	const errorMessage = useWriteFailureMessage();
@@ -133,6 +135,7 @@ export function SessionSummaryScreen() {
 	}
 
 	const cancelled = session.status === "cancelled";
+	const image = sessionImage(session, sets, locale, copy.image);
 	const today = totalsOf(
 		sets,
 		session.endTime
@@ -328,6 +331,12 @@ export function SessionSummaryScreen() {
 						label={copy.repeat}
 						loading={busy}
 						onPress={() => void submit()}
+					/>
+				) : null}
+				{name === null && image ? (
+					<SessionShare
+						key={JSON.stringify([session._id, image])}
+						image={image}
 					/>
 				) : null}
 			</ScrollView>

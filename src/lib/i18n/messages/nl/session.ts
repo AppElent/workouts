@@ -111,6 +111,16 @@ export const session: typeof sessionEn = {
 		add: "WOD toevoegen",
 	},
 	summary: {
+		image: {
+			open: "Delen",
+			preview: "Voorbeeld",
+			heading: "Krachttraining",
+			minutes: "{count} min",
+			sets: { one: "{count} werkset", other: "{count} werksets" },
+			notice: "Ontvangers kunnen een kopie bewaren.",
+			action: "PNG downloaden",
+			error: "Afbeelding delen lukt niet.",
+		},
 		repeat: "Herhalen",
 		unverified:
 			"Herhalen slaat oudere sets over die mogelijk alleen gepland waren.",
