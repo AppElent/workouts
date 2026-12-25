@@ -54,6 +54,7 @@ export function HomeScreen() {
 			// Save under the weigh-in takes the first tap with the keyboard open.
 			keyboardShouldPersistTaps="handled"
 			contentInsetAdjustmentBehavior="automatic"
+			automaticallyAdjustKeyboardInsets
 			style={{ flex: 1, backgroundColor: colors.bg }}
 			contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 32 }}
 		>
