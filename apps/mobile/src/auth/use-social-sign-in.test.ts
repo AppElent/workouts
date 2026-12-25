@@ -89,7 +89,35 @@ it("falls back to the browser for Apple on Android", async () => {
 	expect(mockStartSSOFlow).toHaveBeenCalledWith({ strategy: "oauth_apple" });
 });
 
-it("treats cancelling the Apple sheet as a non-error", async () => {
+it("stays on sign-in when Clerk returns a cancelled Apple sheet", async () => {
+	Platform.OS = "ios";
+	mockStartApple.mockResolvedValue({
+		createdSessionId: null,
+		setActive: mockSetActive,
+		signIn: { status: null },
+		signUp: { status: null },
+	});
+	const result = await run("apple");
+	expect(result.error).toBeNull();
+	expect(result.pending).toBeNull();
+	expect(mockSetActive).not.toHaveBeenCalled();
+	expect(mockPush).not.toHaveBeenCalled();
+});
+
+it("explains an incomplete Apple sign-up", async () => {
+	Platform.OS = "ios";
+	mockStartApple.mockResolvedValue({
+		createdSessionId: null,
+		setActive: mockSetActive,
+		signIn: { status: null },
+		signUp: { status: "missing_requirements" },
+	});
+	const result = await run("apple");
+	expect(result.error).toMatch(/finish signing up on the web/i);
+	expect(result.pending).toBeNull();
+});
+
+it("also handles a thrown Apple cancellation", async () => {
 	Platform.OS = "ios";
 	mockStartApple.mockRejectedValue({
 		code: "ERR_REQUEST_CANCELED",
