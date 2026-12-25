@@ -1,7 +1,4 @@
 import type { SessionImage } from "@foundry/core";
-import { randomUUID } from "expo-crypto";
-import { Directory, File, Paths } from "expo-file-system";
-import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
 import { Image, ScrollView, View } from "react-native";
 import Svg, { Rect, Text } from "react-native-svg";
@@ -12,24 +9,7 @@ import { Modal } from "../../../ui/modal";
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
 
-export async function sharePng(png: string) {
-	// Do not reuse a URI that Android may already have granted to a recipient.
-	const directory = new Directory(Paths.cache, randomUUID());
-	directory.create();
-
-	try {
-		const file = new File(directory, "session.png");
-		file.create();
-		file.write(png, { encoding: "base64" });
-		await Sharing.shareAsync(file.uri, {
-			mimeType: "image/png",
-			UTI: "public.png",
-		});
-	} finally {
-		directory.delete();
-	}
-}
-
+import { sharePng } from "./session-share-file";
 export function SessionShare({ image }: { image: SessionImage }) {
 	const [open, setOpen] = useState(false);
 	const toast = useToast();

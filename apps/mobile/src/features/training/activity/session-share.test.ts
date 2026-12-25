@@ -1,4 +1,5 @@
-import { sharePng } from "./session-share";
+import { Platform } from "react-native";
+import { cleanPreviousSessionImages, sharePng } from "./session-share-file";
 
 const mockWrite = jest.fn();
 const mockDelete = jest.fn();
@@ -6,7 +7,11 @@ const mockShare = jest.fn();
 jest.mock("expo-crypto", () => ({ randomUUID: () => "temporary" }));
 jest.mock("expo-file-system", () => ({
 	Paths: { cache: "cache" },
-	Directory: class {
+	Directory: class Directory {
+		exists = true;
+		list() {
+			return [new Directory()];
+		}
 		create = jest.fn();
 		delete = mockDelete;
 	},
@@ -39,3 +44,34 @@ it.each([false, true])(
 		expect(mockDelete).toHaveBeenCalledTimes(1);
 	},
 );
+
+describe("Android chooser lifetime", () => {
+	const original = Platform.OS;
+	beforeEach(() => {
+		jest.clearAllMocks();
+		jest.useFakeTimers();
+		Platform.OS = "android";
+	});
+	afterEach(() => {
+		Platform.OS = original;
+		jest.useRealTimers();
+	});
+	it("keeps a URI readable after chooser completion and then removes it", async () => {
+		await sharePng("QUJD");
+		jest.advanceTimersByTime(299999);
+		expect(mockDelete).not.toHaveBeenCalled();
+		jest.advanceTimersByTime(1);
+		expect(mockDelete).toHaveBeenCalledTimes(1);
+	});
+	it("removes failed exports immediately", async () => {
+		mockShare.mockRejectedValueOnce(new Error("unavailable"));
+		await expect(sharePng("QUJD")).rejects.toThrow("unavailable");
+		expect(mockDelete).toHaveBeenCalledTimes(1);
+	});
+	it("cleans previous process exports without deleting a pending read at startup", () => {
+		cleanPreviousSessionImages();
+		expect(mockDelete).not.toHaveBeenCalled();
+		jest.advanceTimersByTime(300000);
+		expect(mockDelete).toHaveBeenCalledTimes(1);
+	});
+});
