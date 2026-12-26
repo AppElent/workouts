@@ -7,6 +7,7 @@ import { radius, spacing, type, useTokens } from "../../../theme";
 import { PrimaryButton } from "../../../ui/button";
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
+import { useLargeText } from "../../../ui/use-large-text";
 import { useScreenWrite } from "../../../ui/use-screen-write";
 
 /** A plausible adult body weight; the server keeps its own wider limits. */
@@ -18,6 +19,7 @@ const MAX_KG = 400;
  * Shown only while today's weigh-in is missing; the caller hides it after.
  */
 export function WeighInField({ testID }: { testID?: string }) {
+	const large = useLargeText();
 	const colors = useTokens();
 	const copy = useI18n().t.checkIn;
 	const toast = useToast();
@@ -47,11 +49,15 @@ export function WeighInField({ testID }: { testID?: string }) {
 	return (
 		<View
 			testID={testID}
-			style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+			style={{
+				flexDirection: large ? "column" : "row",
+				alignItems: large ? "stretch" : "center",
+				gap: spacing.sm,
+			}}
 		>
 			<View
 				style={{
-					flex: 1,
+					flex: large ? undefined : 1,
 					flexDirection: "row",
 					alignItems: "center",
 					minHeight: 44,

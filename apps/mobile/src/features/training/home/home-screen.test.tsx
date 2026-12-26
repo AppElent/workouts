@@ -200,3 +200,21 @@ it("offers today's weigh-in on the week card only while it is missing (APP-1221)
 	expect(screen.queryByTestId("home-week")).toBeNull();
 	expect(screen.getByTestId("home-weigh-in")).toBeTruthy();
 });
+
+it("identifies a WOD independently of its title and opens the session summary", async () => {
+	pages([
+		{ ...lift, hasWodResult: true },
+		{ ...lift, id: "other", title: "WOD prep" },
+	]);
+	await renderScreen(<HomeScreen />);
+	const row = screen.getByTestId("activity-row-wod");
+	expect(row.props.accessibilityLabel).toContain("Push A, WOD,");
+	expect(
+		screen.getByTestId("activity-row-strength").props.accessibilityLabel,
+	).toContain("WOD prep, Strength session,");
+	await fireEvent.press(row);
+	expect(mockPush).toHaveBeenCalledWith({
+		pathname: "/summary",
+		params: { id: lift.id },
+	});
+});
