@@ -61,14 +61,18 @@ Read (`foundry:read`): `get_current_user`, `list_activities`, `get_run_or_ride`,
 `get_exercise_history`, `get_exercise_volume`, `list_one_rep_maxes`,
 `list_routines`, `get_active_strength_session`, `get_strength_session`,
 `get_nutrition_day`, `get_nutrition_week`, `get_nutrition_goals`,
-`search_foods`, and the view tools `open_foundry`, `show_week_overview`,
+`search_foods`, `list_combos`, and the view tools `open_foundry`, `show_week_overview`,
 `review_food_log`, and `show_exercise_progress` (see [Views](#views)).
 
 Write (`foundry:write`): `log_run_or_ride`, `update_run_or_ride`,
 `log_body_metrics`, `log_wod_result`, `create_exercise`, `create_routine`,
 `start_strength_session`, `add_exercise_to_session`, `log_set`, `update_set`,
 `finish_strength_session`, `record_one_rep_max`, `log_food`,
-`log_custom_food`, `update_diary_entry`.
+`log_custom_food`, `update_diary_entry`, `create_combo`, `update_combo`, `log_combo`.
+
+Use the revision from `list_combos` for edits and grouped diary logs. A stale
+edit fails without overwriting a newer app save. Combo logging resolves current
+food values and freezes the scaled entries in one diary batch.
 
 Training setup and logging afterwards follow the
 [Training contract](../contracts/training.md#connected-app-setup):
@@ -96,7 +100,7 @@ Rules for every tool:
   catalog text (`src/lib/i18n/messages/en/errors.ts`) or its code and field.
   Internal errors become a generic message and are reported to Sentry.
 
-- `log_food`, `log_custom_food`, and `record_one_rep_max` take an optional
+- `create_combo`, `update_combo`, `log_combo`, `log_food`, `log_custom_food`, and `record_one_rep_max` take an optional
   `confirmed`. Without `confirmed: true`, a client that declares form
   elicitation on revision 2026-07-28 first gets `input_required` with a
   confirmation ("Log Banana, 2 × 1 medium, for breakfast on …?"). Accept writes
@@ -122,7 +126,7 @@ the Skills extension (`io.modelcontextprotocol/skills`) for its workflows; the
 | ------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
 | `plan-a-strength-session` | `foundry:write` | `list_exercises`, `start_strength_session`, `add_exercise_to_session` with `plannedSets`, `create_routine`    |
 | `log-a-past-training`     | `foundry:write` | `start_strength_session` with `startedAt`, `log_set` with `loggedAt`, `finish_strength_session` with `endedAt` |
-| `log-food`                | `foundry:write` | `search_foods`, `review_food_log`, `log_food`, `log_custom_food`                                              |
+| `log-food`                | `foundry:write` | `search_foods`, `review_food_log`, `log_food`, `log_custom_food`, `list_combos`, `log_combo`, `create_combo`, `update_combo` |
 | `review-progress`         | `foundry:read`  | `show_week_overview`, `show_exercise_progress`, `list_one_rep_maxes`, the nutrition reads, `open_foundry`     |
 
 - Each skill is `src/lib/mcp/skills/<name>/SKILL.md`; its scope is in

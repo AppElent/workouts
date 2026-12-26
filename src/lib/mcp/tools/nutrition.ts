@@ -35,7 +35,7 @@ export const date = z
 	.regex(/^\d{4}-\d{2}-\d{2}$/)
 	.describe("Calendar day as YYYY-MM-DD in the user's own time zone");
 export const meal = z.enum(["breakfast", "lunch", "dinner", "snacks"]);
-const idempotencyKey = z
+export const idempotencyKey = z
 	.string()
 	.min(8)
 	.max(100)
@@ -75,7 +75,7 @@ function flatTotals(
 
 type DiaryDay = FunctionReturnType<typeof api.nutritionDiary.day>;
 
-function diaryDay(day: DiaryDay) {
+export function diaryDay(day: DiaryDay) {
 	return {
 		date: day.date,
 		entries: day.entries.map((entry) => ({

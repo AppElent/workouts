@@ -450,9 +450,12 @@ describe("Foundry MCP elicitation", () => {
 			.map((tool) => tool.name)
 			.sort();
 		expect(confirming).toEqual([
+			"create_combo",
+			"log_combo",
 			"log_custom_food",
 			"log_food",
 			"record_one_rep_max",
+			"update_combo",
 		]);
 	});
 });

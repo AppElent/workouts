@@ -126,6 +126,8 @@ async function serveRecord(
 export const save = mutation({
 	args: {
 		version: legacyEnvelopeVersion,
+		// Connected clients edit a listed revision. Offline app saves retain last-write-wins.
+		checkedCombo: v.optional(v.literal(true)),
 		operationId: v.string(),
 		expectedSubject: v.string(),
 		operation: v.union(
@@ -191,8 +193,25 @@ export const save = mutation({
 					(current?.deleted || (!current && operation.expectedRevision > 0))
 				)
 					throw appError("recordDeleted");
-				const payload =
+				let payload =
 					operation.kind === "upsert" ? operation.record.payload : undefined;
+				if (envelope.checkedCombo) {
+					if (target.kind !== "combo" || !payload)
+						throw appError("invalid", "kind");
+					if ((current?.revision ?? 0) !== operation.expectedRevision)
+						throw appError("operationConflict");
+					// Stamp after receipt lookup so retries have a stable request.
+					const now = Date.now();
+					payload = JSON.stringify({
+						...normalizeCombo(JSON.parse(payload)),
+						createdAt: current?.payload
+							? JSON.parse(current.payload).createdAt
+							: now,
+						updatedAt: now,
+					});
+					if (payload.length > MAX_PAYLOAD_LENGTH)
+						throw appError("tooLarge", "payload");
+				}
 				const next: WithoutSystemFields<Doc<"nutritionLibraryRecords">> = {
 					userId,
 					recordId: target.id,
