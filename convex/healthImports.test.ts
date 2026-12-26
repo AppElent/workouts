@@ -234,11 +234,23 @@ describe("Apple Health import", () => {
 			items: [run(), weight("2026-12-15", 81.6)],
 		});
 		expect(exportTables).not.toContain("healthImports");
+		expect(exportTables).not.toContain("bodyWeights");
+		expect(exportTables).not.toContain("bodyFatReadings");
+		await t.mutation(api.bodyMetrics.add, { unit: "kg", bodyFatPct: 18 });
+		expect(
+			await t.run((ctx) => ctx.db.query("bodyWeights").unique()),
+		).toMatchObject({ source: "appleHealth", weight: 81.6 });
 		await t.run((ctx) =>
 			deletePersonalData(ctx, "alice", { budget: 100, keepPreferences: false }),
 		);
 		expect(
 			await t.run((ctx) => ctx.db.query("healthImports").collect()),
+		).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("bodyWeights").collect())).toEqual(
+			[],
+		);
+		expect(
+			await t.run((ctx) => ctx.db.query("bodyFatReadings").collect()),
 		).toEqual([]);
 	});
 });

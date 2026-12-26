@@ -51,6 +51,20 @@ const sources = {
 		read: (db: Db, u: string) =>
 			db.query("oneRepMaxes").withIndex("by_user", (q) => q.eq("userId", u)),
 	},
+	bodyWeights: {
+		export: false,
+		read: (db: Db, u: string) =>
+			db
+				.query("bodyWeights")
+				.withIndex("by_user_date", (q) => q.eq("userId", u)),
+	},
+	bodyFatReadings: {
+		export: false,
+		read: (db: Db, u: string) =>
+			db
+				.query("bodyFatReadings")
+				.withIndex("by_user_date", (q) => q.eq("userId", u)),
+	},
 	bodyMetrics: {
 		read: (db: Db, u: string) =>
 			db.query("bodyMetrics").withIndex("by_user", (q) => q.eq("userId", u)),
