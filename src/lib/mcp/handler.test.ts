@@ -1744,7 +1744,7 @@ describe("Foundry MCP views", () => {
 		});
 		expect(
 			backend.calls.find((c) => c.name === "progress:weeklyVolume")?.args,
-		).toMatchObject({ utcOffsetMinutes: 60 });
+		).toMatchObject({ utcOffsetMinutes: 60, timeZone: "Europe/Amsterdam" });
 		const utc = await callTool(backend, "show_exercise_progress", {
 			exerciseId: SQUAT,
 			range: "4w",

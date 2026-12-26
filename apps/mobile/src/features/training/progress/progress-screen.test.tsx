@@ -36,6 +36,7 @@ it("shows one empty state with Start for an account with nothing logged (APP-122
 	await renderScreen(<ProgressScreen />);
 	expect(args[0]).toEqual({
 		today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+		timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 		utcOffsetMinutes: expect.any(Number),
 	});
 	expect(screen.getByTestId("progress-empty")).toBeTruthy();
