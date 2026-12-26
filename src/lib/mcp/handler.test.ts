@@ -2027,10 +2027,53 @@ describe("saved meal combos", () => {
 		});
 		await backend.mutation(api.nutritionLibrary.save, {
 			expectedSubject: "user_1",
+			operationId: "change-sauce-unit",
+			operation: {
+				kind: "upsert",
+				expectedRevision: 1,
+				record: {
+					id,
+					kind: "food",
+					payload: JSON.stringify({ ...JSON.parse(payload), baseUnit: "ml" }),
+				},
+			},
+		});
+		const other = await callTool(backend, "create_combo", {
+			...create,
+			name: "Pasta",
+			idempotencyKey: "plain-pasta",
+		});
+		expect(
+			(await callTool(backend, "list_combos", {})).structuredContent,
+		).toMatchObject({
+			combos: [
+				{
+					comboId: saved.structuredContent?.comboId,
+					revision: 1,
+					totals: { energy_kcal: 309 },
+					items: [
+						{ available: true },
+						{ available: false, baseUnit: "g", amount: 50 },
+					],
+				},
+				{ comboId: other.structuredContent?.comboId, name: "Pasta" },
+			],
+		});
+		expect(
+			(
+				await callTool(backend, "log_combo", {
+					...log,
+					comboId: saved.structuredContent?.comboId,
+					revision: 1,
+				})
+			).isError,
+		).toBe(true);
+		await backend.mutation(api.nutritionLibrary.save, {
+			expectedSubject: "user_1",
 			operationId: "drop-sauce",
 			operation: {
 				kind: "remove",
-				expectedRevision: 1,
+				expectedRevision: 2,
 				recordId: id,
 				recordKind: "food",
 			},
@@ -2041,7 +2084,10 @@ describe("saved meal combos", () => {
 		expect(
 			(await callTool(backend, "list_combos", {})).structuredContent,
 		).toMatchObject({
-			combos: [{ items: [{ available: true }, { available: false }] }],
+			combos: [
+				{ items: [{ available: true }, { available: false }] },
+				{ name: "Pasta" },
+			],
 		});
 		expect(
 			(

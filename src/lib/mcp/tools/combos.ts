@@ -102,7 +102,10 @@ async function resolve(backend: FoundryBackend, combos: Combo[]) {
 		...combo,
 		parts: combo.parts.map((part) => {
 			const id = sourceId(part);
-			const source = id && foods.get(id);
+			const food = id ? foods.get(id) : undefined;
+			// A saved amount cannot be reinterpreted in a different unit.
+			const source =
+				food?.food.baseUnit === part.snapshot.baseUnit ? food : undefined;
 			return {
 				...part,
 				available: id === undefined || !!source,
