@@ -28,6 +28,16 @@ export function BodyMetricsPanel() {
 	const [utcOffsetMinutes] = useState(() => deviceUtcOffsetMinutes());
 	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes }) ?? [];
 	const latest = useQuery(api.bodyMetrics.latest, { utcOffsetMinutes });
+	const [cursors, setCursors] = useState<string[]>([]);
+	const history = useQuery(api.bodyMetrics.history, {
+		utcOffsetMinutes,
+		cursor: cursors[cursors.length - 1] ?? null,
+	});
+	const older = () => {
+		if (history && !history.isDone)
+			setCursors([...cursors, history.continueCursor]);
+	};
+	const newer = () => setCursors(cursors.slice(0, -1));
 	const addEntry = useMutation(api.bodyMetrics.add);
 	const removeEntry = useMutation(api.bodyMetrics.remove);
 	const errorMessage = useConvexErrorMessage();
@@ -84,6 +94,7 @@ export function BodyMetricsPanel() {
 				bodyFatPct: bf,
 				measurements: hasMeasurements ? measurements : undefined,
 			});
+			setCursors([]);
 			setWeight("");
 			setBodyFat("");
 			setChest("");
@@ -291,7 +302,7 @@ export function BodyMetricsPanel() {
 						{t.historyTitle}
 					</h2>
 					<div className="flex flex-col divide-y divide-border">
-						{entries.map((e) => (
+						{history?.page.map((e) => (
 							<div
 								key={e._id}
 								className="py-2.5 flex items-center justify-between gap-3"
@@ -338,6 +349,22 @@ export function BodyMetricsPanel() {
 								</button>
 							</div>
 						))}
+					</div>
+					<div className="flex justify-between gap-3">
+						{cursors.length > 0 && (
+							<button className="p-3 text-accent" type="button" onClick={newer}>
+								{t.newer}
+							</button>
+						)}
+						{history && !history.isDone && (
+							<button
+								className="ml-auto p-3 text-accent"
+								type="button"
+								onClick={older}
+							>
+								{t.older}
+							</button>
+						)}
 					</div>
 				</div>
 			)}

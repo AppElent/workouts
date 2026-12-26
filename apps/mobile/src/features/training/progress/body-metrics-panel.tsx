@@ -22,6 +22,7 @@ import {
 	useThemedStyles,
 	useTokens,
 } from "../../../theme";
+import { GhostButton } from "../../../ui/button";
 import { TrendChart } from "../../../ui/chart";
 import { Eyebrow, StatBox } from "../../../ui/coach";
 import { useConfirm } from "../../../ui/confirm-dialog";
@@ -41,6 +42,16 @@ export function BodyMetricsPanel() {
 	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
 	const [healthAvailable] = useState(appleHealthAvailable);
 	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes });
+	const [cursors, setCursors] = useState<string[]>([]);
+	const history = useQuery(api.bodyMetrics.history, {
+		utcOffsetMinutes,
+		cursor: cursors[cursors.length - 1] ?? null,
+	});
+	const older = () => {
+		if (history && !history.isDone)
+			setCursors([...cursors, history.continueCursor]);
+	};
+	const newer = () => setCursors(cursors.slice(0, -1));
 	const addEntry = useMutation(api.bodyMetrics.add);
 	const removeEntry = useMutation(api.bodyMetrics.remove);
 
@@ -93,6 +104,7 @@ export function BodyMetricsPanel() {
 			{ key: "save" },
 		);
 		if (!saved) return;
+		setCursors([]);
 		setWeight("");
 		setBodyFat("");
 		setNotes("");
@@ -170,7 +182,7 @@ export function BodyMetricsPanel() {
 				</AppText>
 			</Pressable>
 
-			{entries === undefined ? (
+			{entries === undefined || !history ? (
 				<AppText style={styles.muted}>{copy.loading}</AppText>
 			) : entries.length === 0 ? (
 				<View style={{ gap: spacing.sm }}>
@@ -191,7 +203,7 @@ export function BodyMetricsPanel() {
 				<>
 					<Eyebrow>{copy.history}</Eyebrow>
 					<View style={styles.list}>
-						{entries.map((e) => (
+						{history?.page.map((e) => (
 							<View key={e._id} style={styles.row}>
 								<View style={styles.flex}>
 									<AppText variant="body" style={styles.rowTitle}>
@@ -220,6 +232,12 @@ export function BodyMetricsPanel() {
 							</View>
 						))}
 					</View>
+					{cursors.length > 0 ? (
+						<GhostButton label={copy.newer} onPress={newer} />
+					) : null}
+					{!history.isDone ? (
+						<GhostButton label={copy.older} onPress={older} />
+					) : null}
 				</>
 			)}
 		</>

@@ -1,0 +1,21 @@
+# Body history and Progress reads
+
+Body metrics remain authoritative. Add one disposable bodyWeights row per
+weigh-in, keyed by metric ID, with owner, date, original creation time, source,
+weight and unit. This keeps notes out of the trend and supports direct seeks
+for the newest weight and the newest manual weight on its local day. A field
+on the original row would still read notes and could overflow a full document.
+The deployment backfills in small batches. Writes and deletes update both
+tables atomically. Account and test resets delete both, and export includes
+only originals. Keep the table and write paths if rolling readers back.
+After a rollback of writers, rebuild the projection before switching back.
+
+Body pages use the existing date index and Convex cursors for tied times.
+Limit pages by bytes and rows. Installed builds retain a bounded array.
+Existing notes stay intact. New notes need no extra limit for these reads
+because the page budget allows for a full final document.
+
+A oneRepMaxes by_user_date index would rank attempts, not personal bests.
+Seek distinct exercise IDs, then the best value per source and unit, before
+comparing converted values and ranking by date. This keeps a long history
+for one exercise from crowding out other lifts.

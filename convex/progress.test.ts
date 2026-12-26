@@ -440,7 +440,7 @@ describe("overview", () => {
 				source: "calculated",
 				sourceSetId: press,
 			});
-			for (let row = 0; row < 250; row++)
+			for (let row = 0; row < 4100; row++)
 				await ctx.db.insert("oneRepMaxes", {
 					userId: "alice",
 					exerciseId: ids.press,
@@ -460,7 +460,12 @@ describe("overview", () => {
 					sourceSetId: squat,
 				});
 		});
-		expect((await overview()).records[0]).toMatchObject({
+		const { records } = await overview();
+		expect(records[1]).toMatchObject({
+			exerciseId: ids.squat,
+			valueKg: 110.99,
+		});
+		expect(records[0]).toMatchObject({
 			exerciseId: ids.press,
 			valueKg: 116.7,
 		});

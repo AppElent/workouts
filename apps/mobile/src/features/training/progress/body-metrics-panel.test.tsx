@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { renderScreen } from "../../../test-support/render-screen";
@@ -12,9 +12,9 @@ const NOW = Date.now();
 it("labels Health weights and uses only counted ones (APP-1812)", async () => {
 	const args: unknown[] = [];
 	jest.mocked(useQuery).mockImplementation(((reference: never, a: never) => {
-		if (getFunctionName(reference) !== "bodyMetrics:list") return [];
+		const name = getFunctionName(reference);
 		args.push(a);
-		return [
+		const page = [
 			{
 				_id: "h2",
 				date: NOW,
@@ -38,6 +38,7 @@ it("labels Health weights and uses only counted ones (APP-1812)", async () => {
 				unit: "kg",
 			},
 		];
+		return name === "bodyMetrics:history" ? { page, isDone: true } : page;
 	}) as never);
 	await renderScreen(<BodyMetricsPanel />);
 	expect(args[0]).toEqual({ utcOffsetMinutes: expect.any(Number) });
@@ -52,4 +53,38 @@ it("labels Health weights and uses only counted ones (APP-1812)", async () => {
 	expect(screen.getAllByText(/^81\.1\s*kg$/)).toHaveLength(2);
 	expect(screen.getByText(/^17\s*%$/)).toBeTruthy();
 	expect(screen.getAllByText(/^99\.9\s*kg$/)).toHaveLength(1);
+});
+
+it("moves to older measurements and back without changing the latest weight", async () => {
+	const recent = {
+		_id: "a",
+		date: NOW,
+		weight: 81,
+		unit: "kg",
+		notes: "Recent",
+	};
+	const earlier = {
+		_id: "b",
+		date: NOW - DAY,
+		weight: 78,
+		unit: "kg",
+		notes: "Earlier",
+	};
+	jest.mocked(useQuery).mockImplementation(((
+		ref: never,
+		args: { cursor: string | null },
+	) => {
+		if (getFunctionName(ref) === "bodyMetrics:list") return [recent];
+		return args.cursor === "next"
+			? { page: [earlier], isDone: true }
+			: { page: [recent], continueCursor: "next", isDone: false };
+	}) as never);
+	await renderScreen(<BodyMetricsPanel />);
+	await fireEvent.press(screen.getByText("Older entries"));
+	expect(screen.getByText(/Earlier/)).toBeTruthy();
+	expect(screen.getByText(/^81\s*kg$/)).toBeTruthy();
+	expect(screen.queryByText("Older entries")).toBeNull();
+	await fireEvent.press(screen.getByText("Newer entries"));
+	expect(screen.getByText(/Recent/)).toBeTruthy();
+	expect(screen.queryByText(/Earlier/)).toBeNull();
 });

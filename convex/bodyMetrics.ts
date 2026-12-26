@@ -1,5 +1,11 @@
 import { markUncountedWeights } from "@foundry/core";
+import {
+	paginationResultValidator,
+	type WithoutSystemFields,
+} from "convex/server";
 import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
 import { BODY_METRIC_LIMITS } from "./lib/bodyMetricLimits";
@@ -29,12 +35,121 @@ const measurementsValidator = v.optional(
 	}),
 );
 
+function weightFor(ctx: QueryCtx, id: Id<"bodyMetrics">) {
+	return ctx.db
+		.query("bodyWeights")
+		.withIndex("by_metric", (q) => q.eq("metricId", id))
+		.unique();
+}
+
+export async function indexWeight(ctx: MutationCtx, row: Doc<"bodyMetrics">) {
+	if (row.weight === undefined || (await weightFor(ctx, row._id))) return;
+	const { userId, date, weight, unit, source } = row;
+	await ctx.db.insert("bodyWeights", {
+		metricId: row._id,
+		created: row._creationTime,
+		userId,
+		date,
+		weight,
+		unit,
+		source,
+	});
+}
+
+export async function insertMetric(
+	ctx: MutationCtx,
+	values: WithoutSystemFields<Doc<"bodyMetrics">>,
+) {
+	const id = await ctx.db.insert("bodyMetrics", values);
+	if (values.weight !== undefined) {
+		const row = await ctx.db.get(id);
+		if (row) await indexWeight(ctx, row);
+	}
+	return id;
+}
+
+const DAY = 86400000;
+
+export function manualOnDay(
+	ctx: QueryCtx,
+	userId: string,
+	date: number,
+	offset: number,
+) {
+	const shift = offset * 60000;
+	const start = Math.floor((date + shift) / DAY) * DAY - shift;
+	return ctx.db
+		.query("bodyWeights")
+		.withIndex("by_user_source_date", (q) =>
+			q
+				.eq("userId", userId)
+				.eq("source", undefined)
+				.gte("date", start)
+				.lt("date", start + DAY),
+		)
+		.order("desc")
+		.first();
+}
+
+// Only boundary days can be split across pages.
+async function countedPage(
+	ctx: QueryCtx,
+	userId: string,
+	offset: number,
+	limit: number,
+	cursor: string | null,
+) {
+	const result = await ctx.db
+		.query("bodyMetrics")
+		.withIndex("by_user_date", (q) => q.eq("userId", userId))
+		.order("desc")
+		.paginate({
+			cursor,
+			numItems: limit,
+			maximumRowsRead: limit,
+			maximumBytesRead: 2 * 1024 * 1024,
+		});
+	const rows = result.page;
+	const manual: Doc<"bodyWeights">[] = [];
+	for (const row of [rows[0], rows[rows.length - 1]]) {
+		if (!row) continue;
+		const match = await manualOnDay(ctx, userId, row.date, offset);
+		if (match) manual.push(match);
+	}
+	const page = markUncountedWeights(rows, offset).map((row) => {
+		if (
+			row.source &&
+			row.weight !== undefined &&
+			manual.some(
+				(m) =>
+					Math.floor((m.date + offset * 60000) / DAY) ===
+					Math.floor((row.date + offset * 60000) / DAY),
+			)
+		)
+			return { ...row, weightNotCounted: true as const };
+		return row;
+	});
+	return { ...result, page };
+}
+
 /** UTC offsets run from UTC−12:00 to UTC+14:00. */
 const MAX_UTC_OFFSET_MINUTES = 14 * 60;
 
 const listedMetric = bodyMetricDocument.extend({
 	// On a day with a hand-logged weight, a Health weight does not count.
 	weightNotCounted: v.optional(v.literal(true)),
+});
+
+export const history = query({
+	args: { utcOffsetMinutes: v.number(), cursor: v.union(v.null(), v.string()) },
+	returns: paginationResultValidator(listedMetric),
+	handler: async (ctx, { utcOffsetMinutes, cursor }) => {
+		const userId = await requireUserId(ctx);
+		checkOffset(utcOffsetMinutes);
+		if (cursor !== null && cursor.length > 8192)
+			throw appError("invalid", "cursor");
+		return countedPage(ctx, userId, utcOffsetMinutes, 50, cursor);
+	},
 });
 
 function checkOffset(utcOffsetMinutes: number) {
@@ -56,12 +171,7 @@ export const list = query({
 	handler: async (ctx, { utcOffsetMinutes = 0 }) => {
 		const userId = await requireUserId(ctx);
 		checkOffset(utcOffsetMinutes);
-		const rows = await ctx.db
-			.query("bodyMetrics")
-			.withIndex("by_user_date", (q) => q.eq("userId", userId))
-			.order("desc")
-			.collect();
-		return markUncountedWeights(rows, utcOffsetMinutes);
+		return (await countedPage(ctx, userId, utcOffsetMinutes, 1000, null)).page;
 	},
 });
 
@@ -72,16 +182,24 @@ export const latest = query({
 	handler: async (ctx, { utcOffsetMinutes = 0 }) => {
 		const userId = await requireUserId(ctx);
 		checkOffset(utcOffsetMinutes);
-		// A day rarely holds more than a few entries; 50 covers the newest day.
-		const rows = await ctx.db
-			.query("bodyMetrics")
-			.withIndex("by_user_date", (q) => q.eq("userId", userId))
-			.order("desc")
-			.take(50);
-		const first = markUncountedWeights(rows, utcOffsetMinutes).find(
-			(row) => !row.weightNotCounted,
+		const { page: rows } = await countedPage(
+			ctx,
+			userId,
+			utcOffsetMinutes,
+			50,
+			null,
 		);
-		if (!first) return null;
+		const first = rows.find((row) => !row.weightNotCounted);
+		if (!first) {
+			if (!rows.length) return null;
+			const manual = await manualOnDay(
+				ctx,
+				userId,
+				rows[0].date,
+				utcOffsetMinutes,
+			);
+			return manual ? ctx.db.get(manual.metricId) : null;
+		}
 		const { weightNotCounted: _skipped, ...row } = first;
 		return row;
 	},
@@ -117,7 +235,7 @@ export const add = mutation({
 			userId,
 			{ operationId, kind: "bodyMetric", payload: args },
 			() =>
-				ctx.db.insert("bodyMetrics", {
+				insertMetric(ctx, {
 					userId,
 					date: args.date ?? Date.now(),
 					weight: args.weight,
@@ -136,6 +254,8 @@ export const remove = mutation({
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		await requireOwned(ctx, userId, id);
+		const weight = await weightFor(ctx, id);
+		if (weight) await ctx.db.delete(weight._id);
 		await ctx.db.delete(id);
 	},
 });

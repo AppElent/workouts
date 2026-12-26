@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
+import type { FunctionReturnType } from "convex/server";
 
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { insertMetric } from "./bodyMetrics";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -10,6 +12,9 @@ const modules = import.meta.glob("./**/*.*s");
 describe("body metrics", () => {
 	it("needs a signed-in caller", async () => {
 		const t = convexTest(schema, modules);
+		await expect(
+			t.query(api.bodyMetrics.history, { utcOffsetMinutes: 0, cursor: null }),
+		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
 		await expect(t.query(api.bodyMetrics.list, {})).rejects.toMatchObject({
 			data: { code: "unauthenticated" },
 		});
@@ -75,4 +80,132 @@ describe("body metrics", () => {
 		).rejects.toThrow();
 		await expect(t.mutation(api.bodyMetrics.remove, { id })).rejects.toThrow();
 	});
+});
+
+it("backfills existing weights once and removes the derived row with its measurement", async () => {
+	const t = convexTest(schema, modules);
+	const id = await t.run((ctx) =>
+		ctx.db.insert("bodyMetrics", {
+			userId: "alice",
+			unit: "kg",
+			weight: 77,
+			date: 1,
+			notes: "original",
+		}),
+	);
+	const read = () => t.run((ctx) => ctx.db.query("bodyWeights").take(2));
+	expect(await read()).toEqual([]);
+	const backfill = () =>
+		t.mutation(internal.migrations.backfillWeights, {
+			cursor: null,
+			dryRun: false,
+			oneBatchOnly: true,
+		});
+	await backfill();
+	const weights = await read();
+	expect(weights).toEqual([
+		expect.objectContaining({ metricId: id, weight: 77 }),
+	]);
+	expect(weights[0]).not.toHaveProperty("notes");
+	await backfill();
+	expect(await read()).toEqual(weights);
+	await t
+		.withIdentity({ subject: "alice" })
+		.mutation(api.bodyMetrics.remove, { id });
+	expect(await read()).toEqual([]);
+});
+
+it("opens 32,001 tied measurements and crosses a page boundary without repeats", async () => {
+	const t = convexTest({ schema, modules, transactionLimits: true });
+	const alice = t.withIdentity({ subject: "alice" });
+	const ids = [];
+	for (let batch = 0; batch < 9; batch++) {
+		const count = batch === 8 ? 1 : 4000;
+		ids.push(
+			...(await t.run(async (ctx) => {
+				const inserted = [];
+				for (let i = 0; i < count; i++)
+					inserted.push(
+						await ctx.db.insert("bodyMetrics", {
+							userId: "alice",
+							date: 1,
+							bodyFatPct: 18,
+							unit: "kg",
+						}),
+					);
+				return inserted;
+			})),
+		);
+	}
+	expect(await alice.query(api.bodyMetrics.list, {})).toHaveLength(1000);
+	const page = (cursor: string | null) =>
+		alice.query(api.bodyMetrics.history, { utcOffsetMinutes: 0, cursor });
+	const first = await page(null);
+	const second = await page(first.continueCursor);
+	expect([...first.page, ...second.page].map((row) => row._id)).toEqual(
+		ids.reverse().slice(0, 100),
+	);
+	const overview = () =>
+		alice.query(api.progress.overview, {
+			today: "2026-11-17",
+			utcOffsetMinutes: 0,
+		});
+	expect((await overview()).bodyWeight.latest).toBeNull();
+	await alice.mutation(api.bodyMetrics.add, {
+		date: 0,
+		weight: 76,
+		unit: "kg",
+	});
+	expect((await overview()).bodyWeight.latest?.weight).toBe(76);
+});
+
+it("pages over 16 MiB of notes and respects a manual weight across pages", async () => {
+	const t = convexTest({ schema, modules, transactionLimits: true });
+	const alice = t.withIdentity({ subject: "alice" });
+	const notes = "x".repeat(600000);
+	const date = Date.UTC(2026, 10, 17);
+	await alice.mutation(api.bodyMetrics.add, {
+		date,
+		weight: 76,
+		unit: "kg",
+		notes,
+	});
+	for (let i = 1; i <= 29; i++)
+		await t.run((ctx) =>
+			insertMetric(ctx, {
+				userId: "alice",
+				date: date + i,
+				weight: 80,
+				unit: "kg",
+				source: "appleHealth",
+				notes,
+			}),
+		);
+	let cursor: string | null = null;
+	const dates = [];
+	for (let n = 0; n < 30; n++) {
+		const result: FunctionReturnType<typeof api.bodyMetrics.history> =
+			await alice.query(api.bodyMetrics.history, {
+				cursor,
+				utcOffsetMinutes: 0,
+			});
+		for (const row of result.page) {
+			dates.push(row.date);
+			expect(row.notes?.length).toBe(notes.length);
+			if (row.source) expect(row.weightNotCounted).toBe(true);
+		}
+		if (result.isDone) break;
+		cursor = result.continueCursor;
+	}
+	expect(dates).toEqual(Array.from({ length: 30 }, (_, i) => date + 29 - i));
+	expect((await alice.query(api.bodyMetrics.latest, {}))?.weight).toBe(76);
+	expect((await alice.query(api.bodyMetrics.list, {})).length).toBeLessThan(30);
+	expect(
+		(
+			await alice.query(api.progress.overview, {
+				today: "2026-11-17",
+				utcOffsetMinutes: 0,
+			})
+		).bodyWeight.latest?.weight,
+	).toBe(76);
 });
