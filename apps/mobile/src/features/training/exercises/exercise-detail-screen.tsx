@@ -204,7 +204,10 @@ export function ExerciseDetailScreen() {
 	);
 	// One offset per mount: the manual-over-Health weight rule compares local days.
 	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
-	const bodyMetrics = useQuery(api.bodyMetrics.list, { utcOffsetMinutes });
+	const bodyMetrics = useQuery(api.bodyMetrics.weights, {
+		utcOffsetMinutes,
+		latestOnly: true,
+	});
 	const insight = useMemo(
 		() =>
 			history

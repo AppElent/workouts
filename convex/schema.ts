@@ -406,7 +406,31 @@ export default defineSchema({
 		sourceSetId: v.optional(v.id("sets")),
 	})
 		.index("by_user", ["userId"])
-		.index("by_user_exercise", ["userId", "exerciseId"]),
+		.index("by_user_exercise", ["userId", "exerciseId"])
+		.index("by_best", ["userId", "exerciseId", "source", "unit", "value"]),
+
+	bodyWeights: defineTable({
+		metricId: v.id("bodyMetrics"),
+		userId: v.string(),
+		date: v.number(),
+		created: v.number(),
+		weight: v.number(),
+		unit: loadUnit,
+		source: v.optional(recordSource),
+	})
+		.index("by_metric", ["metricId"])
+		.index("by_user_date", ["userId", "date", "created"])
+		.index("by_user_source_date", ["userId", "source", "date", "created"]),
+
+	bodyFatReadings: defineTable({
+		metricId: v.id("bodyMetrics"),
+		userId: v.string(),
+		date: v.number(),
+		created: v.number(),
+		bodyFatPct: v.number(),
+	})
+		.index("by_metric", ["metricId"])
+		.index("by_user_date", ["userId", "date", "created"]),
 
 	bodyMetrics: defineTable({
 		userId: v.string(),

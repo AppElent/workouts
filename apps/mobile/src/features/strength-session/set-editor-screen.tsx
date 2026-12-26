@@ -316,8 +316,8 @@ export function SetEditorScreen() {
 	// One offset per mount: the manual-over-Health weight rule compares local days.
 	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
 	const bodyMetrics = useQuery(
-		api.bodyMetrics.list,
-		advanced ? { utcOffsetMinutes } : "skip",
+		api.bodyMetrics.weights,
+		advanced ? { utcOffsetMinutes, latestOnly: true } : "skip",
 	);
 	const keyboard = useKeyboardHeight();
 	const compact = useCompactPhone();

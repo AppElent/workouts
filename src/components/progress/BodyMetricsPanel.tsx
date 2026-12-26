@@ -1,7 +1,6 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
-	countsAsWeight,
 	deviceUtcOffsetMinutes,
 	LOAD_UNITS,
 	type LoadUnit,
@@ -26,8 +25,20 @@ import { formatShortDate } from "#/lib/i18n/format";
 export function BodyMetricsPanel() {
 	// One offset per mount: the manual-over-Health rule compares local days.
 	const [utcOffsetMinutes] = useState(() => deviceUtcOffsetMinutes());
-	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes }) ?? [];
+	const weights = useQuery(api.bodyMetrics.weights, { utcOffsetMinutes }) ?? [];
+	const latestBodyFat = useQuery(api.bodyMetrics.latestBodyFat, {});
+	const latestWeight = weights[0];
 	const latest = useQuery(api.bodyMetrics.latest, { utcOffsetMinutes });
+	const [cursors, setCursors] = useState<string[]>([]);
+	const history = useQuery(api.bodyMetrics.history, {
+		utcOffsetMinutes,
+		cursor: cursors[cursors.length - 1] ?? null,
+	});
+	const older = () => {
+		if (history && !history.isDone)
+			setCursors([...cursors, history.continueCursor]);
+	};
+	const newer = () => setCursors(cursors.slice(0, -1));
 	const addEntry = useMutation(api.bodyMetrics.add);
 	const removeEntry = useMutation(api.bodyMetrics.remove);
 	const errorMessage = useConvexErrorMessage();
@@ -84,6 +95,7 @@ export function BodyMetricsPanel() {
 				bodyFatPct: bf,
 				measurements: hasMeasurements ? measurements : undefined,
 			});
+			setCursors([]);
 			setWeight("");
 			setBodyFat("");
 			setChest("");
@@ -98,8 +110,7 @@ export function BodyMetricsPanel() {
 		}
 	}
 
-	const chartData = [...entries]
-		.filter(countsAsWeight)
+	const chartData = [...weights]
 		.sort((a, b) => a.date - b.date)
 		.map((e) => ({
 			date: formatShortDate(locale, e.date),
@@ -117,13 +128,13 @@ export function BodyMetricsPanel() {
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
 					<StatCard
 						label={t.weight}
-						value={latest.weight ? `${latest.weight}` : "—"}
-						unit={latest.weight ? latest.unit : ""}
+						value={latestWeight ? `${latestWeight.weight}` : "—"}
+						unit={latestWeight ? latestWeight.unit : ""}
 					/>
 					<StatCard
 						label={t.bodyFat}
-						value={latest.bodyFatPct ? `${latest.bodyFatPct}` : "—"}
-						unit={latest.bodyFatPct ? "%" : ""}
+						value={latestBodyFat != null ? String(latestBodyFat) : "—"}
+						unit={latestBodyFat != null ? "%" : ""}
 					/>
 					<StatCard
 						label={t.waist}
@@ -285,13 +296,13 @@ export function BodyMetricsPanel() {
 				)}
 			</div>
 
-			{entries.length > 0 && (
+			{history?.page.length || cursors.length > 0 ? (
 				<div className="rounded-xl bg-surface border border-border p-5">
 					<h2 className="text-sm font-semibold text-text mb-3">
 						{t.historyTitle}
 					</h2>
 					<div className="flex flex-col divide-y divide-border">
-						{entries.map((e) => (
+						{history?.page.map((e) => (
 							<div
 								key={e._id}
 								className="py-2.5 flex items-center justify-between gap-3"
@@ -339,8 +350,24 @@ export function BodyMetricsPanel() {
 							</div>
 						))}
 					</div>
+					<div className="flex justify-between gap-3">
+						{cursors.length > 0 && (
+							<button className="p-3 text-accent" type="button" onClick={newer}>
+								{t.newer}
+							</button>
+						)}
+						{history && !history.isDone && (
+							<button
+								className="ml-auto p-3 text-accent"
+								type="button"
+								onClick={older}
+							>
+								{t.older}
+							</button>
+						)}
+					</div>
 				</div>
-			)}
+			) : null}
 		</div>
 	);
 }
