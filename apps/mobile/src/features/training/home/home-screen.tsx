@@ -39,7 +39,8 @@ import { NextUpCard } from "../rotation/next-up-card";
  * active session or Start, Next up when a rotation is available and no
  * session is active, the weekly check-in when it has a proposal, this week,
  * and recent activities. New accounts get a standalone weigh-in instead
- * of an empty week card.
+ * of an empty week card. At large text sizes, keep the idle week comparison
+ * in view directly below Start, before the optional cards.
  */
 export function HomeScreen() {
 	const colors = useTokens();
@@ -50,6 +51,12 @@ export function HomeScreen() {
 	const today = useToday();
 	const recent = useActivityPages({ limit: 4, work: true });
 	const fresh = !recent.loading && recent.items.length === 0;
+	const weekFirst = large && active === null && !fresh;
+	const week = fresh ? (
+		<StandaloneWeighIn />
+	) : (
+		<WeekCard key="week" today={today} />
+	);
 	return (
 		<ScrollView
 			testID="home-screen"
@@ -89,9 +96,10 @@ export function HomeScreen() {
 					<StartCard />
 				</TextScaleCap.Provider>
 			)}
+			{weekFirst && week}
 			<NextUpCard />
 			<CheckInCard place="home" />
-			{fresh ? <StandaloneWeighIn /> : <WeekCard today={today} />}
+			{!weekFirst && week}
 			<View style={{ gap: 12 }}>
 				<Eyebrow>{copy.recent}</Eyebrow>
 				{recent.loading ? (

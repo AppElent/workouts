@@ -33,7 +33,11 @@ On enriched pages, a session with a linked WOD result uses the WOD flame
 and spoken type while keeping the Strength filter and summary route.
 At large text sizes Home omits the introductory date and greeting, caps
 Start at 1.75× and the week comparison and recent rows at 2×, and places
-Save below the weight field. See the [iOS checks](../records/2026-12-26-app-2054/README.md).
+Save below the weight field. With no active session, the week comparison
+then comes directly after Start, ahead of Next up and the check-in. Next up
+stacks Start and Skip, and the check-in period wraps when needed.
+See the [iOS checks](../records/2026-12-26-app-2054/README.md) and
+[optional card checks](../records/2026-12-26-app-2249/README.md).
 
 ## States
 
