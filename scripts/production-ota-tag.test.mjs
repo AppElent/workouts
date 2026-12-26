@@ -7,10 +7,19 @@ const workflow = readFileSync(
 	".github/workflows/mobile-update-production.yml",
 	"utf8",
 );
-const publish = workflow
-	.split("name: eas update")[1]
-	.split("run: |")[1]
-	.split("\n      - ")[0];
+const publish = [
+	"eas update",
+	"Record confirmed publication",
+	"Move production tag",
+]
+	.map(
+		(name) =>
+			workflow
+				.split(`name: ${name}`)[1]
+				.split("run: |")[1]
+				.split("\n      - ")[0],
+	)
+	.join("\n");
 const tag = "ota-production-ios";
 
 describe("production OTA tag recovery", () => {
@@ -88,6 +97,8 @@ describe("production OTA tag recovery", () => {
 					REAL_PATH: env.PATH,
 					SCENARIO: scenario,
 					COMMIT: published,
+					PREVIOUS: original,
+					RUNNER_TEMP: cwd,
 					TAG: tag,
 					PLATFORM: "ios",
 					CHANNEL: "production",

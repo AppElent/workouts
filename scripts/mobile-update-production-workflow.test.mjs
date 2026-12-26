@@ -169,13 +169,19 @@ describe("Mobile Update (production) workflow", () => {
 			stepIndex("name: Upload source maps"),
 			stepIndex("name: Store build due"),
 		);
-		expect(upload).toContain("if: steps.match.outputs.platforms != ''");
+		expect(upload).toContain("steps.preserve.outcome == 'success'");
 		expect(upload).not.toContain("EXPO_TOKEN");
 		const shell = (step) => step.split("run: |")[1].split("\n      - ")[0];
-		const script = [shell(publish), shell(upload)].join("\n");
+		const script = [
+			shell(publish),
+			shell(publish.split("name: Record confirmed publication")[1]),
+			shell(publish.split("name: Move production tag")[1]),
+			shell(upload),
+		].join("\n");
 		const bin = mkdtempSync(join(tmpdir(), "ota-order-"));
 		try {
 			// Isolate PATH so neither git nor pnpm can reach a real remote.
+			symlinkSync("/usr/bin/cmp", join(bin, "cmp"));
 			symlinkSync(process.execPath, join(bin, "node"));
 			const stub = (name, body) =>
 				writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -187,6 +193,8 @@ describe("Mobile Update (production) workflow", () => {
 					encoding: "utf8",
 					env: {
 						PATH: bin,
+						RUNNER_TEMP: bin,
+						PREVIOUS: "abc1234",
 						FAIL: fail,
 						CHANNEL: "production",
 						PLATFORM: "ios",
