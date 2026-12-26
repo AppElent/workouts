@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import migrations from "@convex-dev/migrations/test";
+import { canonicalJson } from "@foundry/core";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
@@ -174,6 +175,20 @@ it("runs the deploy series without rewriting legacy notes and bounds new notes",
 		ctx.db.insert("bodyMetrics", { ...args, userId: "alice", date: 1 }),
 	);
 	const before = await t.run((ctx) => ctx.db.get(id));
+	// A connected app can retry an acknowledged write from before the limit.
+	const operationId = "legacy-note";
+	await t.run((ctx) =>
+		ctx.db.insert("operationReceipts", {
+			userId: "alice",
+			operationId,
+			kind: "bodyMetric",
+			payload: canonicalJson({ kind: "bodyMetric", payload: args }),
+			resultId: id,
+		}),
+	);
+	expect(
+		await alice.mutation(api.bodyMetrics.add, { ...args, operationId }),
+	).toBe(id);
 	await expect(alice.mutation(api.bodyMetrics.add, args)).rejects.toMatchObject(
 		{ data: { code: "invalid" } },
 	);

@@ -1,3 +1,10 @@
+---
+type: contract
+description: Read when changing body measurements, historical readings, or their backfill.
+version: 1.0.0
+status: current
+---
+
 # Body history and Progress reads
 
 Body metrics remain authoritative. Add one disposable bodyWeights row per
@@ -10,7 +17,7 @@ creation time and percentage for each body-fat measurement. This allows a
 single lookup even after years of weight-only entries. The deployment
 backfills both indexes in small batches. Writes and deletes update them
 atomically. Account and test resets delete both, and export includes
-only originals. Keep the table and write paths if rolling readers back.
+only originals. Keep both tables and write paths if rolling readers back.
 
 APP-2248 keeps all readers on originals throughout preparation. Before
 APP-2049 switches readers, verify migrations:backfillBodyReadings succeeded
