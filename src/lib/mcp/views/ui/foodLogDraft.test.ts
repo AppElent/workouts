@@ -3,7 +3,6 @@ import type { ReviewItem } from "../types";
 import {
 	changeItem,
 	type DraftItem,
-	FoodConflictError,
 	itemMacros,
 	logUnsaved,
 	parseQuantity,
@@ -71,12 +70,18 @@ async function run(
 	const sent: string[] = [];
 	await logUnsaved(
 		items,
-		async (item) => {
-			sent.push(item.key);
-			if (conflict.has(item.foodId)) throw new FoodConflictError("conflict");
-			if (fail.has(item.foodId)) throw new Error("network");
-			return { entryId: `entry-${item.key}` };
-		},
+		async (pending) =>
+			pending.map((item) => {
+				sent.push(item.key);
+				return {
+					idempotencyKey: item.key,
+					...(conflict.has(item.foodId)
+						? { error: "operationConflict" }
+						: fail.has(item.foodId)
+							? { error: "unconfirmed" }
+							: { entryId: `entry-${item.key}` }),
+				};
+			}),
 		(row, change) => {
 			current = current.map((item) =>
 				item.row === row ? { ...item, ...change } : item,
@@ -152,7 +157,7 @@ describe("food log draft", () => {
 		const draft = startDraft(ITEMS, "review-1");
 		const first = await run(draft, new Set(["shipped:oats"]));
 		expect(savedContext(first.items, "dinner", "2026-11-19")).toBe(
-			"From the review_food_log view the user logged 1 item(s) to dinner on 2026-11-19: 2 × 1 medium Banana. They are saved in Foundry; do not log them again.",
+			"From the review_food_log view the user logged 1 item(s) to dinner on 2026-11-19: 2 × 1 medium Banana. They are saved in Foundry; do not log them again. Incomplete review. Failed or unconfirmed: 1 × 40 g Oats (no save confirmation). Retry in this card only, never log these separately.",
 		);
 		const second = await run(first.items);
 		const text = savedContext(second.items, "dinner", "2026-11-19");

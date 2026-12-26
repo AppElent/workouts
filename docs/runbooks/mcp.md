@@ -154,7 +154,7 @@ JSON and text.
 | ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `open_foundry`           | `ui://foundry/home`              | Home: today's nutrition against goals, the active or latest Strength Session, and this week. Links open the week overview and exercise progress in the same view. |
 | `show_week_overview`     | `ui://foundry/week-overview`     | Activities and nutrition per day for one Monday-to-Sunday week. Previous/next week call the tool again. |
-| `review_food_log`        | `ui://foundry/food-log`          | Proposed diary entries to adjust, remove, and log. Log calls `log_food` per item.                        |
+| `review_food_log`        | `ui://foundry/food-log`          | Proposed diary entries to adjust, remove, and log. Log calls the app-only `save_food_review` once.                        |
 | `show_exercise_progress` | `ui://foundry/exercise-progress` | e1RM or top set over 4w, 12w, or 1y as SVG charts, with weekly volume and 1RMs.                           |
 
 How it works:
@@ -173,7 +173,7 @@ How it works:
   entries; without `foundry:write` the view hides Log and says why. Each item
   gets an `idempotencyKey` made from the result's `reviewId` and its row, so
   neither a retry nor a reloaded view (the host sends the same result again)
-  logs twice. After every save the view tells the model everything saved so far
+  logs twice. After every save the view tells the model everything saved so far and why any remaining rows failed or lack confirmation
   (`updateModelContext` replaces what it said before). Once something is saved,
   removed items stay removed. An edit that Foundry refuses because the first
   attempt already landed shows its own message (`operationConflict`), and an

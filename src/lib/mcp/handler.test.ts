@@ -961,6 +961,7 @@ const EXISTING_TOOLS = [
 	"create_combo",
 	"log_combo",
 	"update_combo",
+	"save_food_review",
 	"log_food",
 	"log_custom_food",
 	"update_diary_entry",
@@ -1049,6 +1050,9 @@ describe("Foundry MCP views", () => {
 				expect(tool._meta?.["openai/ui"] !== undefined).toBe(
 					tool.name === "open_foundry",
 				);
+			} else if (tool.name === "save_food_review") {
+				expect(tool._meta).toEqual({ ui: { visibility: ["app"] } });
+				expect(tool.annotations.readOnlyHint).toBe(false);
 			} else {
 				expect(tool._meta).toBeUndefined();
 			}
@@ -1280,6 +1284,7 @@ describe("Foundry MCP views", () => {
 		);
 		expect(readOnly).toEqual(expect.arrayContaining(Object.keys(VIEW_TOOLS)));
 		expect(readOnly).not.toContain("log_food");
+		expect(readOnly).not.toContain("save_food_review");
 
 		const writeOnly = (await listTools(["foundry:write"])).map(
 			(tool) => tool.name,
@@ -1816,8 +1821,8 @@ describe("Foundry MCP views", () => {
 	});
 });
 
+const modules = import.meta.glob("../../../convex/**/*.*s");
 describe("saved meal combos", () => {
-	const modules = import.meta.glob("../../../convex/**/*.*s");
 	const pasta = {
 		foodId: "shipped:pasta-white-av-boiled",
 		servingIndex: 0,
@@ -2127,3 +2132,101 @@ describe("saved meal combos", () => {
 		).toMatchObject({ combos: [] });
 	});
 });
+
+it.each(["fresh", "partial"])(
+	"persists all five reviewed lunch foods exactly once (%s save and replay)",
+	async (scenario) => {
+		const backend = convexTest(schema, modules).withIdentity({
+			subject: "user_1",
+		}) as unknown as FoundryBackend;
+		for (const [id, name] of [
+			["salad", "Basic Eisalade"],
+			["skyr", "Skyr Ijslandse Stijl"],
+		]) {
+			const payload = JSON.stringify({
+				id,
+				name: { en: name, nl: name },
+				baseUnit: "g",
+				nutrients: {
+					...Object.fromEntries(
+						NUTRIENT_KEYS.map((key) => [key, { kind: "absent" }]),
+					),
+					energy: { kind: "value", amount: 50 },
+				},
+				servings: [{ label: { en: "Bowl", nl: "Kom" }, amount: 50 }],
+				provenance: {
+					recordOrigin: "personal",
+					nutritionSource: "manual",
+					locallyEdited: false,
+				},
+				createdAt: 1,
+				updatedAt: 1,
+			});
+			await backend.mutation(api.nutritionLibrary.save, {
+				expectedSubject: "user_1",
+				operationId: `add-${id}`,
+				operation: {
+					kind: "upsert",
+					expectedRevision: 0,
+					record: { id, kind: "food", payload },
+				},
+			});
+		}
+		const meal = { date: "2026-12-23", meal: "lunch" };
+		const items = [
+			"shipped:lidl-tiger-roll",
+			"shipped:beef-steak-tartare-spiced-filet-americain",
+			"personal:salad",
+			"personal:skyr",
+			"shipped:banana",
+		].map((foodId) => ({ foodId, servingIndex: 0, quantity: 1 }));
+		const review = await callTool(backend, "review_food_log", {
+			...meal,
+			items,
+		});
+		const card = review.structuredContent as {
+			reviewId: string;
+			items: { name: { nl: string } }[];
+		};
+		expect(card.items.map((item) => item.name.nl)).toEqual([
+			"Tijgerbol",
+			"Filet americain",
+			"Basic Eisalade",
+			"Skyr Ijslandse Stijl",
+			"Banaan",
+		]);
+		const rows = items.map((item, index) => ({
+			...item,
+			idempotencyKey: `${card.reviewId}:${index}`,
+		}));
+		const day = () =>
+			backend.query(api.nutritionDiary.day, { date: meal.date });
+		const save = (items: typeof rows) =>
+			callTool(backend, "save_food_review", { ...meal, items });
+		if (scenario === "partial") {
+			for (const row of rows.slice(0, 2))
+				await callTool(backend, "log_food", { ...meal, ...row });
+			expect((await day()).entries).toHaveLength(2);
+			const partial = await save(
+				rows.map((item, i) =>
+					i === 2 ? { ...item, foodId: "personal:missing" } : item,
+				),
+			);
+			expect(partial.structuredContent?.results).toMatchObject([
+				{ entryId: expect.any(String) },
+				{ entryId: expect.any(String) },
+				{ error: "unavailable" },
+				{ entryId: expect.any(String) },
+				{ entryId: expect.any(String) },
+			]);
+			expect((await day()).entries).toHaveLength(4);
+		}
+		const complete = await save(rows);
+		expect((await save(rows)).structuredContent).toEqual(
+			complete.structuredContent,
+		);
+		expect((await day()).entries.map((entry) => entry.name.nl).sort()).toEqual(
+			card.items.map((item) => item.name.nl).sort(),
+		);
+	},
+);
