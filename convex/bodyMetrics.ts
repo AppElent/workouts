@@ -1,5 +1,8 @@
 import { markUncountedWeights } from "@foundry/core";
+import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
 import { BODY_METRIC_LIMITS } from "./lib/bodyMetricLimits";
@@ -28,6 +31,41 @@ const measurementsValidator = v.optional(
 		thighs: v.optional(v.number()),
 	}),
 );
+
+function readingFor(
+	ctx: QueryCtx,
+	table: "bodyWeights" | "bodyFatReadings",
+	id: Id<"bodyMetrics">,
+) {
+	return ctx.db
+		.query(table)
+		.withIndex("by_metric", (q) => q.eq("metricId", id))
+		.unique();
+}
+
+export async function indexMetric(ctx: MutationCtx, row: Doc<"bodyMetrics">) {
+	const { userId, date, weight, unit, source, bodyFatPct } = row;
+	const key = { metricId: row._id, created: row._creationTime, userId, date };
+	if (weight !== undefined && !(await readingFor(ctx, "bodyWeights", row._id)))
+		await ctx.db.insert("bodyWeights", { ...key, weight, unit, source });
+	if (
+		bodyFatPct !== undefined &&
+		!(await readingFor(ctx, "bodyFatReadings", row._id))
+	)
+		await ctx.db.insert("bodyFatReadings", { ...key, bodyFatPct });
+}
+
+export async function insertMetric(
+	ctx: MutationCtx,
+	values: WithoutSystemFields<Doc<"bodyMetrics">>,
+) {
+	const id = await ctx.db.insert("bodyMetrics", values);
+	if (values.weight !== undefined || values.bodyFatPct !== undefined) {
+		const row = await ctx.db.get(id);
+		if (row) await indexMetric(ctx, row);
+	}
+	return id;
+}
 
 /** UTC offsets run from UTC−12:00 to UTC+14:00. */
 const MAX_UTC_OFFSET_MINUTES = 14 * 60;
@@ -116,8 +154,10 @@ export const add = mutation({
 			ctx,
 			userId,
 			{ operationId, kind: "bodyMetric", payload: args },
-			() =>
-				ctx.db.insert("bodyMetrics", {
+			() => {
+				if (args.notes && args.notes.length > 16_384)
+					throw appError("invalid", "notes");
+				return insertMetric(ctx, {
 					userId,
 					date: args.date ?? Date.now(),
 					weight: args.weight,
@@ -125,7 +165,8 @@ export const add = mutation({
 					bodyFatPct: args.bodyFatPct,
 					measurements: args.measurements,
 					notes: args.notes,
-				}),
+				});
+			},
 		);
 	},
 });
@@ -136,6 +177,10 @@ export const remove = mutation({
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		await requireOwned(ctx, userId, id);
+		for (const table of ["bodyWeights", "bodyFatReadings"] as const) {
+			const reading = await readingFor(ctx, table, id);
+			if (reading) await ctx.db.delete(reading._id);
+		}
 		await ctx.db.delete(id);
 	},
 });

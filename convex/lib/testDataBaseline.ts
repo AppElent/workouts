@@ -10,6 +10,7 @@ import {
 import { SHIPPED_EXERCISES } from "@foundry/core/exercises";
 import { type Infer, v } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
+import { insertMetric } from "../bodyMetrics";
 import { assertIsoDate } from "./diaryDays";
 import { appError } from "./errors";
 import { libraryIndexFields } from "./nutritionLibraryIndex";
@@ -157,7 +158,7 @@ export async function loadTestDataBaseline(
 		});
 	}
 	for (const daysAgo of [0, 10, 20])
-		await ctx.db.insert("bodyMetrics", {
+		await insertMetric(ctx, {
 			userId,
 			date: at(daysAgo),
 			weight: 75 + daysAgo / 20,

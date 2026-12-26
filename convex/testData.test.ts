@@ -117,6 +117,10 @@ describe("in-app test data", () => {
 			new Set(["strength", "running", "cycling"]),
 		);
 		expect(await alice.query(api.bodyMetrics.list, {})).not.toEqual([]);
+		for (const table of ["bodyWeights", "bodyFatReadings"] as const)
+			expect(await t.run((ctx) => ctx.db.query(table).collect())).toHaveLength(
+				3,
+			);
 		const library = await alice.query(api.nutritionLibrary.browse, {
 			query: "",
 			paginationOpts: { cursor: null, numItems: 50 },
@@ -235,6 +239,10 @@ describe("in-app test data", () => {
 				.entries,
 		).toEqual([]);
 		expect(await alice.query(api.bodyMetrics.list, {})).toEqual([]);
+		for (const table of ["bodyWeights", "bodyFatReadings"] as const)
+			expect(await t.run((ctx) => ctx.db.query(table).collect())).toHaveLength(
+				0,
+			);
 		expect(
 			(
 				await alice.query(api.nutritionLibrary.browse, {
