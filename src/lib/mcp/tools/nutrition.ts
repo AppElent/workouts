@@ -75,7 +75,7 @@ function flatTotals(
 
 type DiaryDay = FunctionReturnType<typeof api.nutritionDiary.day>;
 
-export function diaryDay(day: DiaryDay) {
+function diaryDay(day: DiaryDay) {
 	return {
 		date: day.date,
 		entries: day.entries.map((entry) => ({

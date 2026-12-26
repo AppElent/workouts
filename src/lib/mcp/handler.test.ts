@@ -1,4 +1,6 @@
+import { api } from "@convex/_generated/api";
 import schema from "@convex/schema";
+import { NUTRIENT_KEYS } from "@foundry/core";
 import { getShippedExercise } from "@foundry/core/exercises";
 import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -1863,7 +1865,14 @@ describe("saved meal combos", () => {
 		});
 		const request = { ...log, comboId, revision: 1 };
 		const dinner = await callTool(backend, "log_combo", request);
-		expect(dinner.structuredContent, dinner.content[0].text).toMatchObject({
+		expect(
+			dinner.structuredContent?.entryIds,
+			dinner.content[0].text,
+		).toHaveLength(2);
+		const day = (
+			await callTool(backend, "get_nutrition_day", { date: log.date })
+		).structuredContent;
+		expect({ day }).toMatchObject({
 			day: {
 				entries: [
 					{ meal: "dinner", combo: "Macaroni", amount: 100 },
@@ -1883,6 +1892,12 @@ describe("saved meal combos", () => {
 			items: [{ ...pasta, quantity: 2 }],
 		};
 		const updated = await callTool(backend, "update_combo", edit);
+		expect(
+			(await callTool(backend, "log_combo", request)).structuredContent,
+		).toEqual(dinner.structuredContent);
+		expect(
+			(await callTool(backend, "create_combo", create)).structuredContent,
+		).toEqual(saved.structuredContent);
 		expect(updated.structuredContent).toMatchObject({
 			comboId,
 			revision: 2,
@@ -1906,7 +1921,12 @@ describe("saved meal combos", () => {
 					idempotencyKey: "dinner-2",
 				})
 			).structuredContent,
-		).toMatchObject({
+		).toMatchObject({ entryIds: [expect.any(String)] });
+		expect({
+			day: (
+				await callTool(backend, "get_nutrition_day", { date: "2026-11-10" })
+			).structuredContent,
+		}).toMatchObject({
 			day: {
 				entries: [{ combo: "Pasta", amount: 200 }],
 				totals: { energy_kcal: 284 },
@@ -1915,7 +1935,7 @@ describe("saved meal combos", () => {
 		expect(
 			(await callTool(backend, "get_nutrition_day", { date: log.date }))
 				.structuredContent,
-		).toEqual(dinner.structuredContent?.day);
+		).toEqual(day);
 		const other = t.withIdentity({
 			subject: "other",
 		}) as unknown as FoundryBackend;
@@ -1929,6 +1949,116 @@ describe("saved meal combos", () => {
 			(await callTool(other, "update_combo", { ...edit, revision: 2 })).isError,
 		).toBe(true);
 		expect((await callTool(other, "create_combo", create)).isError).toBe(true);
+	});
+	it("rejects a combo changed between resolving portions and committing the batch", async () => {
+		const backend = convexTest(schema, modules).withIdentity({
+			subject: "user_1",
+		}) as unknown as FoundryBackend;
+		const comboId = (await callTool(backend, "create_combo", create))
+			.structuredContent?.comboId;
+		let edited = false;
+		const racing: FoundryBackend = {
+			query: backend.query,
+			async mutation(ref, args) {
+				const result = await callTool(backend, "update_combo", {
+					comboId,
+					revision: 1,
+					idempotencyKey: "rename-key",
+					name: "New meal",
+				});
+				edited = result.structuredContent?.revision === 2;
+				return backend.mutation(ref, args);
+			},
+		};
+		expect(
+			(await callTool(racing, "log_combo", { ...log, comboId, revision: 1 }))
+				.isError,
+		).toBe(true);
+		expect(edited).toBe(true);
+		expect(
+			(await callTool(backend, "get_nutrition_day", { date: log.date }))
+				.structuredContent,
+		).toMatchObject({ entries: [] });
+	});
+	it("replays creation after a personal source disappears and blocks new logs", async () => {
+		const t = convexTest(schema, modules);
+		const backend = t.withIdentity({
+			subject: "user_1",
+		}) as unknown as FoundryBackend;
+		const id = "sauce";
+		const payload = JSON.stringify({
+			id,
+			name: { en: "Sauce", nl: "Saus" },
+			baseUnit: "g",
+			nutrients: {
+				...Object.fromEntries(
+					NUTRIENT_KEYS.map((key) => [key, { kind: "absent" }]),
+				),
+				energy: { kind: "value", amount: 50 },
+			},
+			servings: [{ label: { en: "Bowl", nl: "Kom" }, amount: 50 }],
+			provenance: {
+				recordOrigin: "personal",
+				nutritionSource: "manual",
+				locallyEdited: false,
+			},
+			createdAt: 1,
+			updatedAt: 1,
+		});
+		await backend.mutation(api.nutritionLibrary.save, {
+			expectedSubject: "user_1",
+			operationId: "add-sauce",
+			operation: {
+				kind: "upsert",
+				expectedRevision: 0,
+				record: { id, kind: "food", payload },
+			},
+		});
+		const request = {
+			...create,
+			items: [
+				pasta,
+				{ foodId: "personal:sauce", servingIndex: 0, quantity: 1 },
+			],
+		};
+		const saved = await callTool(backend, "create_combo", request);
+		expect(saved.structuredContent).toMatchObject({
+			totals: { energy_kcal: 309 },
+		});
+		await backend.mutation(api.nutritionLibrary.save, {
+			expectedSubject: "user_1",
+			operationId: "drop-sauce",
+			operation: {
+				kind: "remove",
+				expectedRevision: 1,
+				recordId: id,
+				recordKind: "food",
+			},
+		});
+		expect(
+			(await callTool(backend, "create_combo", request)).structuredContent,
+		).toEqual(saved.structuredContent);
+		expect(
+			(await callTool(backend, "list_combos", {})).structuredContent,
+		).toMatchObject({
+			combos: [{ items: [{ available: true }, { available: false }] }],
+		});
+		expect(
+			(
+				await callTool(backend, "log_combo", {
+					...log,
+					comboId: saved.structuredContent?.comboId,
+					revision: 1,
+				})
+			).isError,
+		).toBe(true);
+		await expect(
+			t.query(api.nutritionLibrary.comboReceipt, {
+				operationId: "mcp:macaroni-1",
+				comboRequest: "",
+				diary: false,
+			}),
+		).rejects.toThrow("unauthenticated");
 	});
 	it("rejects incomplete or invalid meals without a partial save", async () => {
 		const backend = convexTest(schema, modules).withIdentity({

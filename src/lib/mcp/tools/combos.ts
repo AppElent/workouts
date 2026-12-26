@@ -1,7 +1,9 @@
 import { api } from "@convex/_generated/api";
 import {
 	type Combo,
+	canonicalJson,
 	comboNutrients,
+	LIBRARY_GET_MANY_LIMIT,
 	normalizeCombo,
 	normalizePersonalFood,
 	PERSONAL_FOOD_TEXT_LIMIT,
@@ -23,7 +25,6 @@ import {
 } from "./define";
 import {
 	date,
-	diaryDay,
 	flatNutrients,
 	idempotencyKey,
 	libraryServings,
@@ -64,9 +65,9 @@ async function sources(backend: FoundryBackend, ids: string[]) {
 		),
 	];
 	const foods = new Map<string, LibraryFood>();
-	for (let i = 0; i < personal.length; i += 100) {
+	for (let i = 0; i < personal.length; i += LIBRARY_GET_MANY_LIMIT) {
 		const rows = await backend.query(api.nutritionLibrary.getMany, {
-			ids: personal.slice(i, i + 100),
+			ids: personal.slice(i, i + LIBRARY_GET_MANY_LIMIT),
 		});
 		for (const row of rows)
 			if (row.kind === "food" && !row.deleted && row.payload)
@@ -206,11 +207,20 @@ async function confirmSave(input: Edit, { backend }: ToolContext) {
 }
 
 async function save(input: Edit, { backend, access }: ToolContext) {
+	const operationId = `mcp:${input.idempotencyKey}`;
+	const comboRequest = canonicalJson(input);
+	const prior = await backend.query(api.nutritionLibrary.comboReceipt, {
+		operationId,
+		comboRequest,
+		diary: false,
+	});
+	if (prior && "record" in prior)
+		return describeCombo(readCombo(prior.record), prior.record.revision);
 	const combo = await draft(input, backend);
 	const { record } = await backend.mutation(api.nutritionLibrary.save, {
-		operationId: `mcp:${input.idempotencyKey}`,
+		operationId,
 		expectedSubject: access.userId,
-		checkedCombo: true,
+		comboRequest,
 		operation: {
 			kind: "upsert",
 			expectedRevision: input.revision ?? 0,
@@ -308,8 +318,15 @@ export const comboTools = [
 			return `Log ${input.multiplier} × ${combo.name} (${contents(combo)}) for ${input.meal} on ${input.date}?`;
 		},
 		async run(input, { backend, access }) {
-			const combo = await forLog(backend, input.comboId, input.revision);
 			const operationId = `mcp:${input.idempotencyKey}`;
+			const comboRequest = canonicalJson(input);
+			const prior = await backend.query(api.nutritionLibrary.comboReceipt, {
+				operationId,
+				comboRequest,
+				diary: true,
+			});
+			if (prior && "entryIds" in prior) return { entryIds: prior.entryIds };
+			const combo = await forLog(backend, input.comboId, input.revision);
 			const comboGroup = {
 				id: operationId,
 				comboId: combo.id,
@@ -325,6 +342,7 @@ export const comboTools = [
 				{
 					operationId,
 					expectedSubject: access.userId,
+					checkedCombo: { revision: input.revision, request: comboRequest },
 					operation: {
 						kind: "createBatch",
 						date: input.date,
@@ -333,12 +351,7 @@ export const comboTools = [
 					},
 				},
 			);
-			return {
-				entryIds,
-				day: diaryDay(
-					await backend.query(api.nutritionDiary.day, { date: input.date }),
-				),
-			};
+			return { entryIds };
 		},
 	}),
 ];
