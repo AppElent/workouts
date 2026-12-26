@@ -7,7 +7,7 @@ export type DraftItem = ReviewItem & {
 	/** Stable row identity for rendering. */
 	row: number;
 	/**
-	 * The log_food idempotencyKey for this exact input. A retry reuses it, so
+	 * The diary idempotencyKey for this exact input. A retry reuses it, so
 	 * a write that reached Foundry before its reply was lost is not repeated.
 	 */
 	key: string;
@@ -27,7 +27,7 @@ export type DraftItem = ReviewItem & {
 	entryId?: string;
 };
 
-/** The one amount range log_food accepts. */
+/** The amount range shared by log_food and save_food_review. */
 export const MAX_QUANTITY = 10000;
 
 /** The quantity a field's text stands for, or null when it is not a valid one. */
@@ -61,7 +61,7 @@ export function startDraft(
 /**
  * A changed serving or quantity is a different write, so it gets a new key,
  * unless a write was already sent with it: that write may have reached
- * Foundry, and the old key makes log_food reject the changed input instead of
+ * Foundry, and the old key makes Foundry reject the changed input instead of
  * logging twice.
  */
 export function changeItem(

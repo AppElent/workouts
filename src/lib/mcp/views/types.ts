@@ -103,7 +103,7 @@ export type FoodLogReviewResult = {
 	reviewId: string;
 	date: string;
 	meal: Meal;
-	/** The token has foundry:write, so the view may call log_food. */
+	/** The token has foundry:write, so the view may call save_food_review. */
 	canLog: boolean;
 	items: ReviewItem[];
 	/** What the diary already holds for the day. */
