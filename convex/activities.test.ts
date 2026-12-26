@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import { pastRecord } from "@foundry/core";
 import { convexTest } from "convex-test";
 import { expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -64,4 +65,73 @@ it("lists a Strength Session with its Sets, volume and new records (APP-1225)", 
 	await expect(
 		athlete.query(api.activities.list, { work: true, limit: 31 }),
 	).rejects.toThrow();
+});
+
+it("keeps free-session records per exercise on Home, History and the summary", async () => {
+	const athlete = convexTest(schema, modules).withIdentity({
+		subject: "alice",
+	});
+	const squat = "shipped:exercise:barbell-back-squat";
+	async function free(benchWeights: number[], squatWeights: number[]) {
+		const sessionId = await athlete.mutation(api.workoutSessions.create, {});
+		for (const [id, weights] of [
+			[exerciseId, benchWeights],
+			[squat, squatWeights],
+		] as const) {
+			await athlete.mutation(api.workoutSessions.addExercise, {
+				sessionId,
+				exerciseId: id,
+				planFromLastTime: true,
+			});
+			for (const [index, weight] of weights.entries())
+				await athlete.mutation(api.sets.add, {
+					sessionId,
+					exerciseId: id,
+					operationId: crypto.randomUUID(),
+					setNumber: index + 1,
+					weight,
+					reps: 8,
+					unit: "kg",
+					setType: "working",
+				});
+		}
+		await athlete.mutation(api.workoutSessions.finish, { id: sessionId });
+		return sessionId;
+	}
+	const first = await free([70], [90]);
+	const second = await free([75, 80], [90]);
+	const third = await free([80, 70], [85]);
+	const fourth = await free([90], [100]);
+	for (const args of [{ limit: 4 }, { sport: "strength" }] as const) {
+		const { items } = await athlete.query(api.activities.list, {
+			...args,
+			work: true,
+		});
+		expect(items.map((row) => [row.id, row.recordCount])).toEqual([
+			[fourth, 2],
+			[third, 0],
+			[second, 1],
+			[first, 0],
+		]);
+	}
+	const session = await athlete.query(api.workoutSessions.getById, {
+		id: second,
+	});
+	const sets = await athlete.query(api.sets.listForSession, {
+		sessionId: second,
+	});
+	const references = session?.exercises?.find(
+		(e) => e.exerciseId === exerciseId,
+	)?.references;
+	expect(references?.estimated?.performance).toMatchObject({
+		weight: 70,
+		reps: 8,
+	});
+	expect(
+		pastRecord(
+			sets.filter((s) => s.exerciseId === exerciseId),
+			{ equipment: "barbell" },
+			references,
+		),
+	).toMatchObject({ tag: "newEstimated", topLoad: { kg: 80, reps: 8 } });
 });

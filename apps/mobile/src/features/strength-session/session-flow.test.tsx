@@ -2053,3 +2053,29 @@ describe("Live Activity", () => {
 		await waitFor(() => expect(running()).toHaveLength(0));
 	});
 });
+
+it("shows a free session record without calling it the first time", async () => {
+	currentSession = {
+		...currentSession,
+		name: undefined,
+		exercises: [
+			{
+				exerciseId,
+				plannedSets: [],
+				references: {
+					measured: null,
+					manual: null,
+					estimated: { value: 88.67, unit: "kg", date: 1, source: "estimated" },
+				},
+			},
+		],
+	};
+	loggedSets = [
+		{ ...serverSet("set-1", 8, 1), weight: 80, performanceVerified: true },
+	];
+	await mount();
+	await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+	await screen.findByTestId("session-recap-confirm");
+	expect(screen.getByText(/1 record/)).toBeTruthy();
+	expect(screen.queryByText(/First time/)).toBeNull();
+});
