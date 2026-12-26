@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { skillCatalogFor } from "./skills";
 import { accountTools } from "./tools/account";
 import { activityTools } from "./tools/activities";
+import { comboTools } from "./tools/combos";
 import {
 	type AnyToolDefinition,
 	registerTools,
@@ -17,6 +18,7 @@ export const FOUNDRY_MCP_TOOLS: readonly AnyToolDefinition[] = [
 	...activityTools,
 	...strengthTools,
 	...nutritionTools,
+	...comboTools,
 	...viewTools,
 ];
 
