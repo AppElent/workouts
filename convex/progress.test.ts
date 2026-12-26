@@ -74,6 +74,28 @@ it("buckets sets by the caller's calendar week", async () => {
 	});
 });
 
+it("requires sign-in for both calendar summaries", async () => {
+	const t = convexTest(schema, modules);
+	const calendar = { timeZone: "Europe/Amsterdam", utcOffsetMinutes: 60 };
+	const error = { data: { code: "unauthenticated" } };
+	await expect(
+		t.query(api.progress.overview, { ...calendar, today: "2026-11-18" }),
+	).rejects.toMatchObject(error);
+	await expect(
+		t.query(api.progress.weeklyVolume, { ...calendar, exerciseId: "press" }),
+	).rejects.toMatchObject(error);
+});
+
+it("rejects unknown viewing zones", async () => {
+	const { alice, exerciseId } = await setup();
+	await expect(
+		alice.query(api.progress.weeklyVolume, {
+			exerciseId,
+			timeZone: "Mars/Base",
+		}),
+	).rejects.toMatchObject({ data: { code: "invalid", field: "timeZone" } });
+});
+
 it("counts no work volume for a Personal Exercise measured in seconds", async () => {
 	const { alice, exerciseId } = await setup();
 	await alice.mutation(api.exercises.update, {
@@ -119,6 +141,7 @@ describe("overview", () => {
 			reps?: number;
 			setType?: "warmup" | "working";
 			verified?: boolean;
+			loggedAt?: number;
 		};
 		const session = (date: string, sets: Logged[], status = "completed") =>
 			t.run(async (ctx) => {
@@ -141,7 +164,7 @@ describe("overview", () => {
 							unit: "kg",
 							setType: set.setType ?? "working",
 							performanceVerified: set.verified ?? true,
-							loggedAt: at(date),
+							loggedAt: set.loggedAt ?? at(date),
 						}),
 					);
 				return setIds;
@@ -153,6 +176,83 @@ describe("overview", () => {
 			});
 		return { t, alice, ids, session, overview };
 	}
+
+	it.each([
+		[
+			"Europe/Amsterdam",
+			"2026-03-23",
+			"+01:00",
+			120,
+			"2026-04-20",
+			"2026-W12",
+			"2026-W13",
+		],
+		[
+			"Europe/Amsterdam",
+			"2026-03-30",
+			"+02:00",
+			120,
+			"2026-04-27",
+			"2026-W13",
+			"2026-W14",
+		],
+		[
+			"Europe/Amsterdam",
+			"2026-10-19",
+			"+02:00",
+			60,
+			"2026-11-16",
+			"2026-W42",
+			"2026-W43",
+		],
+		[
+			"Europe/Amsterdam",
+			"2026-10-26",
+			"+01:00",
+			60,
+			"2026-11-23",
+			"2026-W43",
+			"2026-W44",
+		],
+		[
+			"Asia/Kolkata",
+			"2026-03-23",
+			"+05:30",
+			330,
+			"2026-04-20",
+			"2026-W12",
+			"2026-W13",
+		],
+	])(
+		"splits %s sets at local midnight on %s",
+		async (timeZone, monday, offset, utcOffsetMinutes, today, previous, first) => {
+			const { alice, ids, session } = await account();
+			const midnight = Date.parse(`${monday}T00:00:00${offset}`);
+			await session(monday, [
+				{ exercise: "press", loggedAt: midnight - 60000, weight: 40 },
+				{ exercise: "press", loggedAt: midnight, weight: 60 },
+			]);
+			const calendar = { utcOffsetMinutes, timeZone };
+			expect
+				.soft(
+					await alice.query(api.progress.weeklyVolume, {
+						exerciseId: ids.press,
+						...calendar,
+					}),
+				)
+				.toEqual([
+					{ week: previous, volume: 200 },
+					{ week: first, volume: 300 },
+				]);
+			const result = await alice.query(api.progress.overview, {
+				today,
+				...calendar,
+			});
+			expect(result.muscleGroups).toEqual([
+				{ group: "chest", sets: 0, average: 0.3 },
+			]);
+		},
+	);
 
 	it("shows nothing for an empty account", async () => {
 		const { overview } = await account();

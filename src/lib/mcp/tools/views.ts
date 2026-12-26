@@ -455,6 +455,7 @@ export const viewTools = [
 					exerciseId,
 					// One offset for the whole history: a set within an hour of
 					// midnight on the other side of a DST change can land a week off.
+					timeZone: zone,
 					utcOffsetMinutes: zoneOffsetMinutes(now().getTime(), zone),
 				}),
 				backend.query(api.oneRepMaxes.listForExercise, { exerciseId }),
