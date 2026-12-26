@@ -57,7 +57,7 @@ type ToolDefinition<Input extends Shape> = {
 	view?: ViewName;
 	/**
 	 * Extra tool `_meta` next to `ui.resourceUri`, such as Claude's
-	 * `openai/ui` entry points. Only for view tools.
+	 * `openai/ui` entry points. Also used for app-only visibility.
 	 */
 	meta?: Record<string, unknown>;
 	/**
@@ -212,7 +212,7 @@ export function registerTools(
 				callback,
 			);
 		} else {
-			server.registerTool(tool.name, config, callback);
+			server.registerTool(tool.name, { ...config, _meta: tool.meta }, callback);
 		}
 	}
 }

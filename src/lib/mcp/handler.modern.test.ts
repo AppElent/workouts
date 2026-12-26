@@ -514,6 +514,7 @@ describe("Foundry MCP elicitation", () => {
 			"log_custom_food",
 			"log_food",
 			"record_one_rep_max",
+			"save_food_review",
 			"update_combo",
 		]);
 	});
