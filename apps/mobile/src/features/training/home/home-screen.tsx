@@ -23,7 +23,8 @@ import {
 	SkeletonGroup,
 	SkeletonList,
 } from "../../../ui/skeleton";
-import { AppText } from "../../../ui/text";
+import { AppText, TextScaleCap } from "../../../ui/text";
+import { useLargeText } from "../../../ui/use-large-text";
 import { CheckInCard } from "../../nutrition/check-in/check-in-card";
 import { useCheckIn } from "../../nutrition/check-in/use-check-in";
 import { WeighInField } from "../../nutrition/check-in/weigh-in-field";
@@ -44,6 +45,7 @@ export function HomeScreen() {
 	const colors = useTokens();
 	const { locale, t } = useI18n();
 	const copy = t.activity;
+	const large = useLargeText();
 	const active = useActiveSession();
 	const today = useToday();
 	const recent = useActivityPages({ limit: 4, work: true });
@@ -56,20 +58,26 @@ export function HomeScreen() {
 			contentInsetAdjustmentBehavior="automatic"
 			automaticallyAdjustKeyboardInsets
 			style={{ flex: 1, backgroundColor: colors.bg }}
-			contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 32 }}
+			contentContainerStyle={{
+				padding: 20,
+				gap: large ? spacing.sm : 20,
+				paddingBottom: 32,
+			}}
 		>
-			<View style={{ gap: 4 }}>
-				<AppText variant="caption">
-					{isoDateToLocalDate(today).toLocaleDateString(dateLocale(locale), {
-						weekday: "long",
-						day: "numeric",
-						month: "long",
-					})}
-				</AppText>
-				<AppText variant="title" accessibilityRole="header">
-					{copy.ready}
-				</AppText>
-			</View>
+			{!large && (
+				<View style={{ gap: 4 }}>
+					<AppText variant="caption">
+						{isoDateToLocalDate(today).toLocaleDateString(dateLocale(locale), {
+							weekday: "long",
+							day: "numeric",
+							month: "long",
+						})}
+					</AppText>
+					<AppText variant="title" accessibilityRole="header">
+						{copy.ready}
+					</AppText>
+				</View>
+			)}
 			{active === undefined ? (
 				<SkeletonGroup label={copy.loading}>
 					<SkeletonCard />
@@ -77,7 +85,9 @@ export function HomeScreen() {
 			) : active ? (
 				<ActiveSessionCard id={active._id} name={active.name} />
 			) : (
-				<StartCard />
+				<TextScaleCap.Provider value={1.75}>
+					<StartCard />
+				</TextScaleCap.Provider>
 			)}
 			<NextUpCard />
 			<CheckInCard place="home" />
@@ -100,13 +110,15 @@ export function HomeScreen() {
 								overflow: "hidden",
 							}}
 						>
-							{recent.items.map((item, index) => (
-								<ActivityRow
-									key={`${item.sport}:${item.id}`}
-									item={item}
-									grouped={index > 0 ? "after" : "first"}
-								/>
-							))}
+							<TextScaleCap.Provider value={2}>
+								{recent.items.map((item, index) => (
+									<ActivityRow
+										key={`${item.sport}:${item.id}`}
+										item={item}
+										grouped={index > 0 ? "after" : "first"}
+									/>
+								))}
+							</TextScaleCap.Provider>
 						</View>
 						<SeeAll />
 					</>
@@ -161,6 +173,7 @@ function WeekCard({ today }: { today: IsoDate }) {
 	const colors = useTokens();
 	const { locale, t } = useI18n();
 	const copy = t.activity;
+	const large = useLargeText();
 	const week = activityWeek(today);
 	const previous = activityWeek(shiftIsoDate(today, -7));
 	const current = useActivityPages({ from: week.from, to: week.to }, true);
@@ -196,43 +209,49 @@ function WeekCard({ today }: { today: IsoDate }) {
 				overflow: "hidden",
 			}}
 		>
-			<Pressable
-				testID="home-week"
-				accessibilityRole="button"
-				accessibilityLabel={[
-					copy.thisWeek,
-					totals.count === 0
-						? `${copy.weekNothingTitle} ${copy.weekNothingBody}`
-						: values.join(", "),
-					delta,
-				]
-					.filter(Boolean)
-					.join(". ")}
-				onPress={() => router.push("/activity-history")}
-				style={({ pressed }) => ({
-					gap: spacing.sm,
-					padding: spacing.md,
-					opacity: pressed ? 0.7 : 1,
-				})}
-			>
-				<View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-					<Eyebrow>{copy.thisWeek}</Eyebrow>
-					<AppText variant="caption">›</AppText>
-				</View>
-				{totals.count === 0 ? (
-					<View style={{ gap: 2 }}>
-						<AppText variant="body">{copy.weekNothingTitle}</AppText>
-						<AppText variant="caption">{copy.weekNothingBody}</AppText>
+			<TextScaleCap.Provider value={2}>
+				<Pressable
+					testID="home-week"
+					accessibilityRole="button"
+					accessibilityLabel={[
+						copy.thisWeek,
+						totals.count === 0
+							? `${copy.weekNothingTitle} ${copy.weekNothingBody}`
+							: values.join(", "),
+						delta,
+					]
+						.filter(Boolean)
+						.join(". ")}
+					onPress={() => router.push("/activity-history")}
+					style={({ pressed }) => ({
+						gap: spacing.sm,
+						padding: spacing.md,
+						opacity: pressed ? 0.7 : 1,
+					})}
+				>
+					<View
+						style={{ flexDirection: "row", justifyContent: "space-between" }}
+					>
+						<Eyebrow>{copy.thisWeek}</Eyebrow>
+						<AppText variant="caption">›</AppText>
 					</View>
-				) : (
-					<AppText variant="heading">{values.join(" · ")}</AppText>
-				)}
-				{delta ? (
-					<AppText variant="caption" style={{ color: colors.text }}>
-						{delta}
-					</AppText>
-				) : null}
-			</Pressable>
+					{totals.count === 0 ? (
+						<View style={{ gap: 2 }}>
+							<AppText variant="body">{copy.weekNothingTitle}</AppText>
+							<AppText variant="caption">{copy.weekNothingBody}</AppText>
+						</View>
+					) : (
+						<AppText variant={large ? "body" : "heading"}>
+							{values.join(" · ")}
+						</AppText>
+					)}
+					{delta ? (
+						<AppText variant="caption" style={{ color: colors.text }}>
+							{delta}
+						</AppText>
+					) : null}
+				</Pressable>
+			</TextScaleCap.Provider>
 			{checkIn && !checkIn.weighedInToday ? (
 				<View
 					style={{

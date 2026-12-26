@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Run or Ride logging, Activity history, or endurance progress.
-version: 1.2.0
+version: 1.3.0
 status: current
 ---
 
@@ -29,6 +29,11 @@ title. A strength row with new records wears the trophy badge with their count;
 a run or ride keeps its best-effort badges. VoiceOver reads a row as one
 sentence. `activities.list` derives `setCount`, `volumeKg` and `recordCount` for
 strength rows (records as `/summary` counts them); no schema change.
+On enriched pages, a session with a linked WOD result uses the WOD flame
+and spoken type while keeping the Strength filter and summary route.
+At large text sizes Home omits the introductory date and greeting, caps
+Start at 1.75× and the week comparison and recent rows at 2×, and places
+Save below the weight field. See the [iOS checks](../records/2026-12-26-app-2054/README.md).
 
 ## States
 

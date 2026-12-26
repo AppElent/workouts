@@ -21,6 +21,8 @@ export type ActivitySummary = {
 	setCount?: number;
 	volumeKg?: number;
 	recordCount?: number;
+	/** A linked WOD result changes the row tile, not the history filter. */
+	hasWodResult?: boolean;
 };
 
 type EnduranceInput = {

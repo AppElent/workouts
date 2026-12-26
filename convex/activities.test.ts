@@ -135,3 +135,34 @@ it("keeps free-session records per exercise on Home, History and the summary", a
 		),
 	).toMatchObject({ tag: "newEstimated", topLoad: { kg: 80, reps: 8 } });
 });
+
+it("marks only sessions with a linked WOD result on enriched pages", async () => {
+	const athlete = convexTest(schema, modules).withIdentity({
+		subject: "alice",
+	});
+	const wodId = await athlete.run((ctx) =>
+		ctx.db.insert("wods", {
+			userId: "alice",
+			name: "Fran",
+			type: "forTime",
+			movements: [],
+			isDefault: false,
+		}),
+	);
+	const sessionId = await athlete.mutation(api.workoutSessions.create, {});
+	const row = async () =>
+		(await athlete.query(api.activities.list, { work: true })).items[0];
+	const id = await athlete.mutation(api.wodResults.log, {
+		wodId,
+		sessionId,
+		rxScaled: "rx",
+		timeSeconds: 300,
+	});
+	await athlete.mutation(api.workoutSessions.finish, { id: sessionId });
+	expect(await row()).toMatchObject({ sport: "strength", hasWodResult: true });
+	expect(
+		(await athlete.query(api.activities.list, {})).items[0].hasWodResult,
+	).toBeUndefined();
+	await athlete.mutation(api.wodResults.remove, { id });
+	expect((await row()).hasWodResult).toBe(false);
+});
