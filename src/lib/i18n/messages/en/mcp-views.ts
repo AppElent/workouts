@@ -74,8 +74,12 @@ export const mcpViews = {
 		saved: "Saved",
 		failed: "Not saved",
 		allSaved: "Logged to your Nutrition Diary.",
-		someFailed:
-			"Some items were not saved. Retry to log them; saved items are not logged twice.",
+		limit: "A review holds up to 20 foods. Remove an item to continue.",
+		unavailable: "This food or serving is no longer available.",
+		unconfirmed:
+			"Foundry did not confirm the save. Retry here to avoid duplicates.",
+		refused: "Foundry rejected this entry. Check the serving and quantity.",
+		someFailed: "Some saves are unconfirmed. Retry here to avoid duplicates.",
 		readOnly:
 			"This connection can only read Foundry, so log these in the app or reconnect with write access.",
 		quantityInvalid: "Enter an amount above 0, up to 10000.",

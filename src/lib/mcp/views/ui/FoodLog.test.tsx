@@ -68,6 +68,7 @@ type ToolResponse = {
 function setup(
 	respond: (call: ToolCall) => Promise<ToolResponse> | ToolResponse,
 	locale?: string,
+	result = RESULT,
 ) {
 	const calls: ToolCall[] = [];
 	const callServerTool = vi.fn(async (call: ToolCall) => {
@@ -80,7 +81,7 @@ function setup(
 	render(
 		<FoodLog
 			app={app}
-			result={RESULT}
+			result={result}
 			text={viewText(locale)}
 			reload={async () => RESULT}
 			header={null}
@@ -90,10 +91,20 @@ function setup(
 	return { calls, updateModelContext, bridge };
 }
 
+const rows = (call: ToolCall) =>
+	call.arguments.items as {
+		foodId: string;
+		idempotencyKey: string;
+		quantity: number;
+	}[];
 const ok = (call: ToolCall): ToolResponse => ({
-	structuredContent: { entryId: `entry-${call.arguments.foodId}` },
+	structuredContent: {
+		results: rows(call).map(({ idempotencyKey }) => ({
+			idempotencyKey,
+			entryId: `entry-${idempotencyKey}`,
+		})),
+	},
 });
-const failed: ToolResponse = { isError: true };
 
 const logButton = () => screen.getByRole("button", { name: /^Log 2 items$/ });
 const sentContext = (spy: ReturnType<typeof vi.fn>, call: number) => {
@@ -106,15 +117,13 @@ afterEach(cleanup);
 describe("food log view", () => {
 	it("locks every control while logging, then repeats all saved items after a retry", async () => {
 		let releaseBanana: (response: ToolResponse) => void = () => undefined;
-		let oatsAttempts = 0;
-		const { calls, updateModelContext } = setup((call) => {
-			if (call.arguments.foodId === "shipped:banana")
-				return new Promise<ToolResponse>((resolve) => {
-					releaseBanana = resolve;
-				});
-			oatsAttempts += 1;
-			return oatsAttempts === 1 ? failed : ok(call);
-		});
+		const { calls, updateModelContext } = setup((call) =>
+			rows(call).length === 1
+				? ok(call)
+				: new Promise<ToolResponse>((resolve) => {
+						releaseBanana = resolve;
+					}),
+		);
 
 		fireEvent.click(logButton());
 		await waitFor(() => expect(calls).toHaveLength(1));
@@ -131,7 +140,18 @@ describe("food log view", () => {
 			);
 		expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
 
-		releaseBanana(ok(calls[0]));
+		releaseBanana({
+			structuredContent: {
+				results: [
+					{ idempotencyKey: "review-1:0", entryId: "banana" },
+					{ idempotencyKey: "review-1:1", error: "unavailable" },
+				],
+			},
+		});
+		await screen.findByText("This food or serving is no longer available.");
+		expect(sentContext(updateModelContext, 0)).toContain(
+			"Oats (food or serving unavailable)",
+		);
 		await screen.findByText("Not saved");
 		expect(screen.getByText("✓ Saved")).toBeTruthy();
 		expect(updateModelContext).toHaveBeenCalledTimes(1);
@@ -144,13 +164,13 @@ describe("food log view", () => {
 		expect((retry as HTMLButtonElement).disabled).toBe(false);
 		fireEvent.click(retry);
 		await screen.findByText("Logged to your Nutrition Diary.");
-		expect(calls.map((call) => call.arguments.idempotencyKey)).toEqual([
+		expect(calls.flatMap(rows).map((row) => row.idempotencyKey)).toEqual([
 			"review-1:0",
 			"review-1:1",
 			"review-1:1",
 		]);
 		// The user reviewed the items here, so the server does not ask again.
-		expect(calls.every((call) => call.arguments.confirmed === true)).toBe(true);
+		expect(calls.every((call) => call.name === "save_food_review")).toBe(true);
 		expect(updateModelContext).toHaveBeenCalledTimes(2);
 		const second = sentContext(updateModelContext, 1);
 		expect(second).toContain("logged 2 item(s)");
@@ -158,14 +178,14 @@ describe("food log view", () => {
 	});
 
 	it("shows a refused edit instead of the generic failure", async () => {
-		setup((call) =>
-			call.arguments.foodId === "shipped:oats"
-				? {
-						isError: true,
-						structuredContent: { error: { code: "operationConflict" } },
-					}
-				: ok(call),
-		);
+		setup(() => ({
+			structuredContent: {
+				results: [
+					{ idempotencyKey: "review-1:0", entryId: "banana" },
+					{ idempotencyKey: "review-1:1", error: "operationConflict" },
+				],
+			},
+		}));
 		fireEvent.click(logButton());
 		await screen.findByText(
 			/Foundry already has this item with another amount/,
@@ -186,7 +206,7 @@ describe("food log view", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 		fireEvent.click(logButton());
 		await screen.findByText("Logged to your Nutrition Diary.");
-		expect(calls[0].arguments.quantity).toBe(3);
+		expect(rows(calls[0])[0].quantity).toBe(3);
 	});
 
 	it("does not let a dropped item come back once something is saved", async () => {
@@ -261,12 +281,14 @@ describe("food log view", () => {
 
 			fireEvent.click(screen.getByRole("button", { name: "Log 2 items" }));
 			await screen.findByText("Logged to your Nutrition Diary.");
-			const logged = calls.filter((call) => call.name === "log_food");
-			expect(logged.map((call) => call.arguments.foodId)).toEqual([
+			const logged = calls
+				.filter((call) => call.name === "save_food_review")
+				.flatMap(rows);
+			expect(logged.map((row) => row.foodId)).toEqual([
 				"shipped:banana",
 				"shipped:apple",
 			]);
-			expect(logged[0].arguments.quantity).toBe(3);
+			expect(logged[0].quantity).toBe(3);
 		});
 
 		it("refuses to change what is logged or a serving the food lacks", async () => {
@@ -300,4 +322,48 @@ describe("food log view", () => {
 		expect(screen.getByText("Banaan")).toBeTruthy();
 		expect(screen.getByText("Havermout")).toBeTruthy();
 	});
+});
+
+it("sends five foods in one host request and safely retries a lost reply", async () => {
+	const names = [
+		"Tijgerbol",
+		"Filet americain",
+		"Basic Eisalade",
+		"Skyr Ijslandse Stijl",
+		"Banaan",
+	];
+	let attempts = 0;
+	const { calls, updateModelContext } = setup(
+		(call) => {
+			if (++attempts === 1) throw new Error("reply lost");
+			return ok(call);
+		},
+		"en",
+		{
+			...RESULT,
+			meal: "lunch",
+			items: names.map((name) => ({
+				...RESULT.items[0],
+				foodId: name,
+				name: { en: name, nl: name },
+			})),
+		},
+	);
+	const button = screen.getByRole("button", { name: "Log 5 items" });
+	fireEvent.click(button);
+	fireEvent.click(button);
+	const retry = await screen.findByRole("button", {
+		name: "Retry unsaved items",
+	});
+	expect(calls).toHaveLength(1);
+	expect(rows(calls[0]).map((item) => item.foodId)).toEqual(names);
+	for (const name of names)
+		expect(sentContext(updateModelContext, 0)).toContain(
+			`${name} (no save confirmation)`,
+		);
+	expect(screen.queryByText("Logged to your Nutrition Diary.")).toBeNull();
+	fireEvent.click(retry);
+	await screen.findByText("Logged to your Nutrition Diary.");
+	expect(calls).toEqual([calls[0], calls[0]]);
+	expect(sentContext(updateModelContext, 1)).toContain("logged 5 item(s)");
 });

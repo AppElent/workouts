@@ -75,8 +75,15 @@ export const mcpViews = {
 		saved: "Opgeslagen",
 		failed: "Niet opgeslagen",
 		allSaved: "Gelogd in je voedingsdagboek.",
+		limit:
+			"Je kunt maximaal 20 producten tegelijk loggen. Verwijder een product om door te gaan.",
+		unavailable: "Dit product of deze portie is niet meer beschikbaar.",
+		unconfirmed:
+			"Foundry heeft het opslaan niet bevestigd. Probeer het hier opnieuw om dubbele invoer te voorkomen.",
+		refused:
+			"Foundry heeft deze invoer geweigerd. Controleer de portie en hoeveelheid.",
 		someFailed:
-			"Niet alle items zijn opgeslagen. Probeer ze opnieuw; opgeslagen items worden niet dubbel gelogd.",
+			"Niet alles is bevestigd. Probeer het hier opnieuw om dubbele invoer te voorkomen.",
 		readOnly:
 			"Deze verbinding kan Foundry alleen lezen. Log deze items in de app of maak opnieuw verbinding met schrijfrechten.",
 		quantityInvalid: "Vul een hoeveelheid boven 0 in, tot 10000.",

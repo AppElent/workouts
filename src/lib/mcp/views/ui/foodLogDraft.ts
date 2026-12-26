@@ -23,6 +23,7 @@ export type DraftItem = ReviewItem & {
 	 * item cannot be saved as edited. Cleared by the next edit.
 	 */
 	conflict?: boolean;
+	failure?: "unavailable" | "unconfirmed" | "refused";
 	entryId?: string;
 };
 
@@ -37,9 +38,6 @@ export function parseQuantity(text: string): number | null {
 		? value
 		: null;
 }
-
-/** log_food refused a key it already holds with other input. */
-export class FoodConflictError extends Error {}
 
 /**
  * Keys come from the review, not from chance: the host may send the same
@@ -79,7 +77,13 @@ export function changeItem(
 	)
 		return item;
 	const key = item.attempted ? item.key : newKey();
-	return { ...next, key, status: "pending", conflict: undefined };
+	return {
+		...next,
+		key,
+		status: "pending",
+		conflict: undefined,
+		failure: undefined,
+	};
 }
 
 export function setRemoved(item: DraftItem, removed: boolean): DraftItem {
@@ -113,7 +117,29 @@ export function savedContext(
 	date: string,
 ) {
 	const saved = items.filter((item) => item.status === "saved");
-	return `From the review_food_log view the user logged ${saved.length} item(s) to ${meal} on ${date}: ${saved.map(label).join("; ")}. They are saved in Foundry; do not log them again.`;
+	const failures = items
+		.filter((item) => !item.removed && item.status === "failed")
+		.map(
+			(item) =>
+				label(item) +
+				" (" +
+				(item.conflict
+					? "already saved with different details"
+					: item.failure === "unavailable"
+						? "food or serving unavailable"
+						: item.failure === "refused"
+							? "entry rejected by Foundry"
+							: "no save confirmation") +
+				")",
+		);
+	const summary = `From the review_food_log view the user logged ${saved.length} item(s) to ${meal} on ${date}: ${saved.map(label).join("; ")}. They are saved in Foundry; do not log them again.`;
+	if (!failures.length) return summary;
+	return (
+		(saved.length ? summary : `No saves confirmed for ${meal} on ${date}.`) +
+		" Incomplete review. Failed or unconfirmed: " +
+		failures.join("; ") +
+		". Retry in this card only, never log these separately."
+	);
 }
 
 export function itemMacros(item: ReviewItem): Macros {
@@ -154,26 +180,43 @@ export function unsaved(items: readonly DraftItem[]) {
 	);
 }
 
-export type LogFood = (item: DraftItem) => Promise<{ entryId: string }>;
+export type SaveResult = {
+	idempotencyKey: string;
+	entryId?: string;
+	error?: string;
+};
 
-/**
- * Writes each unsaved item in turn with its own key and reports every status
- * change. Saved items are never sent again.
- */
 export async function logUnsaved(
 	items: readonly DraftItem[],
-	logFood: LogFood,
+	save: (pending: DraftItem[]) => Promise<SaveResult[]>,
 	update: (row: number, change: Partial<DraftItem>) => void,
 ) {
-	for (const item of unsaved(items)) {
+	const pending = unsaved(items);
+	if (!pending.length) return;
+	for (const item of pending)
 		update(item.row, { status: "saving", attempted: true });
-		try {
-			const { entryId } = await logFood(item);
-			update(item.row, { status: "saved", entryId, conflict: false });
-		} catch (error) {
+	// A lost response can mean any subset committed. Retry with the same keys.
+	const results = await save(pending).catch(() => []);
+	for (const item of pending) {
+		const result = results.find((row) => row.idempotencyKey === item.key);
+		if (result?.entryId && !result.error) {
+			update(item.row, {
+				status: "saved",
+				entryId: result.entryId,
+				conflict: false,
+				failure: undefined,
+			});
+		} else {
+			const code = result?.error;
 			update(item.row, {
 				status: "failed",
-				conflict: error instanceof FoodConflictError,
+				conflict: code === "operationConflict",
+				failure:
+					code === "unavailable"
+						? "unavailable"
+						: !code || code === "unconfirmed"
+							? "unconfirmed"
+							: "refused",
 			});
 		}
 	}

@@ -5,12 +5,12 @@ import {
 	changeItem,
 	type DraftItem,
 	draftText,
-	FoodConflictError,
 	findItem,
 	itemMacros,
 	logUnsaved,
 	parseQuantity,
 	removalsFinal,
+	type SaveResult,
 	savedContext,
 	setRemoved,
 	startDraft,
@@ -146,6 +146,8 @@ export function FoodLog({
 		return bridge.set("screen", {
 			addItem: async (input) => {
 				if (loggingRef.current) return busy;
+				if (itemsRef.current.filter((item) => !item.removed).length >= 20)
+					return "A review holds up to 20 foods.";
 				const response = await app.callServerTool({
 					name: "review_food_log",
 					arguments: { date, meal: mealName, items: [input] },
@@ -208,7 +210,7 @@ export function FoodLog({
 	const day = sumMacros([result.logged, meal]);
 	const remaining = unsaved(items);
 	const done = kept.length > 0 && kept.every((item) => item.status === "saved");
-	const someFailed = items.some((item) => item.status === "failed");
+	const someFailed = kept.some((item) => item.status === "failed");
 	const quantityFor = (item: DraftItem) =>
 		quantityText[item.row] ?? String(item.quantity);
 	const invalidQuantity = kept.some(
@@ -217,52 +219,47 @@ export function FoodLog({
 	const final = removalsFinal(items);
 
 	const log = async () => {
+		if (loggingRef.current) return;
 		loggingRef.current = true;
 		setLogging(true);
-		let latest = items;
-		const savedBefore = items.filter((item) => item.status === "saved").length;
 		await logUnsaved(
-			items,
-			async (item) => {
+			itemsRef.current,
+			async (pending) => {
 				const response = await app.callServerTool({
-					name: "log_food",
+					name: "save_food_review",
 					arguments: {
-						idempotencyKey: item.key,
 						date: result.date,
 						meal: result.meal,
-						foodId: item.foodId,
-						servingIndex: item.servingIndex,
-						quantity: item.quantity,
-						// The user reviewed these values in this view.
-						confirmed: true,
+						items: pending.map(({ key, foodId, servingIndex, quantity }) => ({
+							idempotencyKey: key,
+							foodId,
+							servingIndex,
+							quantity,
+						})),
 					},
 				});
-				const content = response.structuredContent as
-					| { entryId?: string; error?: { code?: string } }
-					| undefined;
-				if (content?.error?.code === "operationConflict")
-					throw new FoodConflictError("log_food conflict");
-				if (response.isError || !content?.entryId)
-					throw new Error("log_food failed");
-				return { entryId: content.entryId };
+				const results = (
+					response.structuredContent as { results?: unknown } | undefined
+				)?.results;
+				if (response.isError || !Array.isArray(results)) return [];
+				return results.filter(
+					(row): row is SaveResult =>
+						typeof row?.idempotencyKey === "string" &&
+						(!row.entryId || typeof row.entryId === "string"),
+				);
 			},
 			(row, change) => {
-				latest = latest.map((item) =>
-					item.row === row ? { ...item, ...change } : item,
-				);
 				update(row, (item) => ({ ...item, ...change }));
 			},
 		);
 		loggingRef.current = false;
 		setLogging(false);
-		if (latest.filter((item) => item.status === "saved").length === savedBefore)
-			return;
 		void app
 			.updateModelContext({
 				content: [
 					{
 						type: "text",
-						text: savedContext(latest, result.meal, result.date),
+						text: savedContext(itemsRef.current, result.meal, result.date),
 					},
 				],
 			})
@@ -368,9 +365,9 @@ export function FoodLog({
 											))}
 										</select>
 									</div>
-									{item.conflict && (
+									{item.status === "failed" && item.failure && (
 										<p className="field-error" role="alert">
-											{t.food.conflict}
+											{item.conflict ? t.food.conflict : t.food[item.failure]}
 										</p>
 									)}
 									<MacroLine text={text} macros={itemMacros(item)} />
@@ -417,6 +414,7 @@ export function FoodLog({
 			</table>
 			<footer className="food-footer">
 				{!result.canLog && <p className="notice">{t.food.readOnly}</p>}
+				{kept.length > 20 && <p role="alert">{t.food.limit}</p>}
 				{result.canLog && done && (
 					<p className="notice success" role="status">
 						{t.food.allSaved}
@@ -430,11 +428,11 @@ export function FoodLog({
 				{result.canLog && kept.length === 0 && (
 					<p className="muted">{t.food.nothingLeft}</p>
 				)}
-				{result.canLog && remaining.length > 0 && (
+				{result.canLog && (logging || remaining.length > 0) && (
 					<button
 						type="button"
 						className="primary"
-						disabled={logging || invalidQuantity}
+						disabled={logging || invalidQuantity || kept.length > 20}
 						onClick={() => void log()}
 					>
 						{logging
