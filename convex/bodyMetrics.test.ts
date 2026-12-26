@@ -15,6 +15,9 @@ describe("body metrics", () => {
 		await expect(
 			t.query(api.bodyMetrics.history, { utcOffsetMinutes: 0, cursor: null }),
 		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
+		await expect(
+			t.query(api.bodyMetrics.weights, { utcOffsetMinutes: 0 }),
+		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
 		await expect(t.query(api.bodyMetrics.list, {})).rejects.toMatchObject({
 			data: { code: "unauthenticated" },
 		});
@@ -157,6 +160,17 @@ it("opens 32,001 tied measurements and crosses a page boundary without repeats",
 		unit: "kg",
 	});
 	expect((await overview()).bodyWeight.latest?.weight).toBe(76);
+	expect(
+		await alice.query(api.bodyMetrics.weights, {
+			utcOffsetMinutes: 0,
+			latestOnly: true,
+		}),
+	).toEqual([{ weight: 76, date: 0, unit: "kg" }]);
+	expect(
+		(await alice.query(api.bodyMetrics.list, {})).find(
+			(row) => row.weight !== undefined,
+		)?.weight,
+	).toBe(76);
 });
 
 it("pages over 16 MiB of notes and respects a manual weight across pages", async () => {
@@ -199,7 +213,16 @@ it("pages over 16 MiB of notes and respects a manual weight across pages", async
 	}
 	expect(dates).toEqual(Array.from({ length: 30 }, (_, i) => date + 29 - i));
 	expect((await alice.query(api.bodyMetrics.latest, {}))?.weight).toBe(76);
-	expect((await alice.query(api.bodyMetrics.list, {})).length).toBeLessThan(30);
+	const legacy = await alice.query(api.bodyMetrics.list, {});
+	expect(legacy.length).toBeLessThan(30);
+	expect(legacy.find((row) => !row.weightNotCounted)?.weight).toBe(76);
+	for (const latestOnly of [true, false])
+		expect(
+			await alice.query(api.bodyMetrics.weights, {
+				utcOffsetMinutes: 0,
+				latestOnly,
+			}),
+		).toEqual([{ weight: 76, date, unit: "kg" }]);
 	expect(
 		(
 			await alice.query(api.progress.overview, {

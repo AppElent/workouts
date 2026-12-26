@@ -3,7 +3,7 @@
  * none, so Save stays disabled until something is filled in. Ranges are left
  * to the server.
  */
-import { countsAsWeight, deviceUtcOffsetMinutes } from "@foundry/core";
+import { deviceUtcOffsetMinutes } from "@foundry/core";
 import { useMutation } from "convex/react";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
@@ -42,6 +42,7 @@ export function BodyMetricsPanel() {
 	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
 	const [healthAvailable] = useState(appleHealthAvailable);
 	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes });
+	const weights = useQuery(api.bodyMetrics.weights, { utcOffsetMinutes });
 	const [cursors, setCursors] = useState<string[]>([]);
 	const history = useQuery(api.bodyMetrics.history, {
 		utcOffsetMinutes,
@@ -60,28 +61,20 @@ export function BodyMetricsPanel() {
 	const [notes, setNotes] = useState("");
 	const busy = write.isPending("save");
 
-	// `list` comes back newest-first; a trend reads left-to-right in time.
 	const weightPoints = useMemo(
 		() =>
-			[...(entries ?? [])].reverse().flatMap((e) =>
-				countsAsWeight(e)
-					? [
-							{
-								value: e.weight,
-								label: new Date(e.date).toLocaleDateString(dateLocale(locale), {
-									day: "numeric",
-									month: "short",
-								}),
-							},
-						]
-					: [],
-			),
-		[entries, locale],
+			[...(weights ?? [])].reverse().map((e) => ({
+				value: e.weight,
+				label: new Date(e.date).toLocaleDateString(dateLocale(locale), {
+					day: "numeric",
+					month: "short",
+				}),
+			})),
+		[weights, locale],
 	);
-
 	// The card shows the latest counted weight and the latest body fat, which
 	// may come from different rows (a Health weight, a hand-logged body fat).
-	const latestWeight = entries?.find(countsAsWeight);
+	const latestWeight = weights?.[0];
 	const latestBodyFat = entries?.find((e) => e.bodyFatPct !== undefined);
 	const canSave =
 		!busy &&

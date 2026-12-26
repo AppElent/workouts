@@ -1,12 +1,10 @@
 import {
-	countsAsWeight,
 	isoDateAt,
 	isoWeekKey,
 	isRealIsoDate,
 	isReferenceEligible,
 	isTimedExercise,
 	MUSCLE_GROUP_KEYS,
-	markUncountedWeights,
 	primaryMuscleGroup,
 	resolveStrengthReferences,
 	sessionEstimates,
@@ -15,10 +13,10 @@ import {
 	weekStartMonday,
 	workingVolume,
 } from "@foundry/core";
-import { getDocumentSize, v } from "convex/values";
+import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
-import { manualOnDay } from "./bodyMetrics";
+import { countedWeights } from "./bodyMetrics";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import { exerciseSets, resolveExercise } from "./lib/exerciseCatalog";
@@ -88,7 +86,7 @@ const SESSION_BUDGET = 400;
 const SET_BUDGET = 16000;
 // Four indexed bests per exercise (two sources × two units), plus discovery.
 const RECORD_EXERCISES = 500;
-const WEIGHT_ROWS = 1000;
+
 const RECENT_RECORDS = 3;
 /** Days of weigh-ins the body-weight tile draws. */
 const WEIGHT_DAYS = 42;
@@ -390,38 +388,7 @@ async function bodyWeightTrend(
 	from: number,
 	utcOffsetMinutes: number,
 ) {
-	// Weight-only rows have no notes. During rollout, retain a bounded read of
-	// original measurements for accounts awaiting the backfill.
-	const indexed = await ctx.db
-		.query("bodyWeights")
-		.withIndex("by_user_date", (q) => q.eq("userId", userId))
-		.order("desc")
-		.take(WEIGHT_ROWS);
-	const rows: (Doc<"bodyWeights"> | Doc<"bodyMetrics">)[] = [...indexed];
-	if (!rows.length) {
-		let bytes = 0;
-		for await (const row of ctx.db
-			.query("bodyMetrics")
-			.withIndex("by_user_date", (q) => q.eq("userId", userId))
-			.order("desc")) {
-			rows.push(row);
-			bytes += getDocumentSize(row);
-			if (rows.length >= 5000 || bytes >= 2 * 1024 * 1024) break;
-		}
-	}
-	const newest = rows.find((row) => row.weight !== undefined);
-	if (!newest) return { points: [], latest: null };
-	const last = rows[rows.length - 1];
-	if (indexed.length === WEIGHT_ROWS) {
-		const manual = await manualOnDay(ctx, userId, last.date, utcOffsetMinutes);
-		if (manual && !indexed.some((row) => row._id === manual._id))
-			rows.push(manual);
-	}
-	const weights = markUncountedWeights(rows, utcOffsetMinutes).flatMap((row) =>
-		countsAsWeight(row)
-			? [{ date: row.date, weight: row.weight, unit: row.unit }]
-			: [],
-	);
+	const weights = await countedWeights(ctx, userId, utcOffsetMinutes);
 	return {
 		points: weights.filter((row) => row.date >= from).reverse(),
 		latest: weights[0] ?? null,

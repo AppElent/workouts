@@ -1,7 +1,6 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
-	countsAsWeight,
 	deviceUtcOffsetMinutes,
 	LOAD_UNITS,
 	type LoadUnit,
@@ -26,7 +25,7 @@ import { formatShortDate } from "#/lib/i18n/format";
 export function BodyMetricsPanel() {
 	// One offset per mount: the manual-over-Health rule compares local days.
 	const [utcOffsetMinutes] = useState(() => deviceUtcOffsetMinutes());
-	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes }) ?? [];
+	const weights = useQuery(api.bodyMetrics.weights, { utcOffsetMinutes }) ?? [];
 	const latest = useQuery(api.bodyMetrics.latest, { utcOffsetMinutes });
 	const [cursors, setCursors] = useState<string[]>([]);
 	const history = useQuery(api.bodyMetrics.history, {
@@ -109,8 +108,7 @@ export function BodyMetricsPanel() {
 		}
 	}
 
-	const chartData = [...entries]
-		.filter(countsAsWeight)
+	const chartData = [...weights]
 		.sort((a, b) => a.date - b.date)
 		.map((e) => ({
 			date: formatShortDate(locale, e.date),
@@ -296,7 +294,7 @@ export function BodyMetricsPanel() {
 				)}
 			</div>
 
-			{entries.length > 0 && (
+			{history?.page.length || cursors.length > 0 ? (
 				<div className="rounded-xl bg-surface border border-border p-5">
 					<h2 className="text-sm font-semibold text-text mb-3">
 						{t.historyTitle}
@@ -367,7 +365,7 @@ export function BodyMetricsPanel() {
 						)}
 					</div>
 				</div>
-			)}
+			) : null}
 		</div>
 	);
 }

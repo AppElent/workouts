@@ -11,7 +11,10 @@ only originals. Keep the table and write paths if rolling readers back.
 After a rollback of writers, rebuild the projection before switching back.
 
 Body pages use the existing date index and Convex cursors for tied times.
-Limit pages by bytes and rows. Installed builds retain a bounded array.
+Limit pages by bytes and rows. Charts and strength suggestions use
+the weight index directly. Installed builds retain a bounded array of up to
+1,000 recent measurements plus the latest counted weight if it falls outside
+that page. Only the cursor endpoint is intended for walking the full history.
 Existing notes stay intact. New notes need no extra limit for these reads
 because the page budget allows for a full final document.
 

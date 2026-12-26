@@ -1,9 +1,9 @@
-import { markUncountedWeights } from "@foundry/core";
+import { countsAsWeight, markUncountedWeights } from "@foundry/core";
 import {
 	paginationResultValidator,
 	type WithoutSystemFields,
 } from "convex/server";
-import { v } from "convex/values";
+import { getDocumentSize, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
@@ -70,7 +70,7 @@ export async function insertMetric(
 
 const DAY = 86400000;
 
-export function manualOnDay(
+function manualOnDay(
 	ctx: QueryCtx,
 	userId: string,
 	date: number,
@@ -140,6 +140,64 @@ const listedMetric = bodyMetricDocument.extend({
 	weightNotCounted: v.optional(v.literal(true)),
 });
 
+// Read weights independently of measurement pages and their note byte caps.
+export async function countedWeights(
+	ctx: QueryCtx,
+	userId: string,
+	utcOffsetMinutes: number,
+	limit = 1000,
+) {
+	// Weight-only rows have no notes. During rollout, retain a bounded read of
+	// original measurements for accounts awaiting the backfill.
+	const indexed = await ctx.db
+		.query("bodyWeights")
+		.withIndex("by_user_date", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(limit);
+	const rows: (Doc<"bodyWeights"> | Doc<"bodyMetrics">)[] = [...indexed];
+	if (!rows.length) {
+		let bytes = 0;
+		for await (const row of ctx.db
+			.query("bodyMetrics")
+			.withIndex("by_user_date", (q) => q.eq("userId", userId))
+			.order("desc")) {
+			rows.push(row);
+			bytes += getDocumentSize(row);
+			if (rows.length >= 5000 || bytes >= 2 * 1024 * 1024) break;
+		}
+	}
+	if (!rows.length) return [];
+	const last = rows[rows.length - 1];
+	if (indexed.length === limit) {
+		const manual = await manualOnDay(ctx, userId, last.date, utcOffsetMinutes);
+		if (manual && !indexed.some((row) => row._id === manual._id))
+			rows.push(manual);
+	}
+	return markUncountedWeights(rows, utcOffsetMinutes).flatMap((row) =>
+		countsAsWeight(row)
+			? [{ date: row.date, weight: row.weight, unit: row.unit }]
+			: [],
+	);
+}
+
+export const weights = query({
+	args: { utcOffsetMinutes: v.number(), latestOnly: v.optional(v.boolean()) },
+	returns: v.array(
+		v.object({ date: v.number(), weight: v.number(), unit: loadUnit }),
+	),
+	handler: async (ctx, { utcOffsetMinutes, latestOnly }) => {
+		const userId = await requireUserId(ctx);
+		checkOffset(utcOffsetMinutes);
+		const points = await countedWeights(
+			ctx,
+			userId,
+			utcOffsetMinutes,
+			latestOnly ? 1 : 1000,
+		);
+		return latestOnly ? points.slice(0, 1) : points;
+	},
+});
+
 export const history = query({
 	args: { utcOffsetMinutes: v.number(), cursor: v.union(v.null(), v.string()) },
 	returns: paginationResultValidator(listedMetric),
@@ -171,7 +229,30 @@ export const list = query({
 	handler: async (ctx, { utcOffsetMinutes = 0 }) => {
 		const userId = await requireUserId(ctx);
 		checkOffset(utcOffsetMinutes);
-		return (await countedPage(ctx, userId, utcOffsetMinutes, 1000, null)).page;
+		const { page, isDone } = await countedPage(
+			ctx,
+			userId,
+			utcOffsetMinutes,
+			1000,
+			null,
+		);
+		// Installed builds search this array for the latest counted weight.
+		if (!isDone && !page.some(countsAsWeight)) {
+			const newest = await ctx.db
+				.query("bodyWeights")
+				.withIndex("by_user_date", (q) => q.eq("userId", userId))
+				.order("desc")
+				.first();
+			if (newest) {
+				const counted = newest.source
+					? ((await manualOnDay(ctx, userId, newest.date, utcOffsetMinutes)) ??
+						newest)
+					: newest;
+				const row = await ctx.db.get(counted.metricId);
+				if (row?.userId === userId) page.push(row);
+			}
+		}
+		return page;
 	},
 });
 

@@ -74,7 +74,9 @@ it("moves to older measurements and back without changing the latest weight", as
 		ref: never,
 		args: { cursor: string | null },
 	) => {
-		if (getFunctionName(ref) === "bodyMetrics:list") return [recent];
+		if (getFunctionName(ref) === "bodyMetrics:weights") return [recent];
+		if (getFunctionName(ref) === "bodyMetrics:list")
+			return [{ bodyFatPct: 18 }];
 		return args.cursor === "next"
 			? { page: [earlier], isDone: true }
 			: { page: [recent], continueCursor: "next", isDone: false };
