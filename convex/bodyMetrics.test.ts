@@ -18,6 +18,9 @@ describe("body metrics", () => {
 		await expect(
 			t.query(api.bodyMetrics.weights, { utcOffsetMinutes: 0 }),
 		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
+		await expect(
+			t.query(api.bodyMetrics.latestBodyFat, {}),
+		).rejects.toMatchObject({ data: { code: "unauthenticated" } });
 		await expect(t.query(api.bodyMetrics.list, {})).rejects.toMatchObject({
 			data: { code: "unauthenticated" },
 		});
@@ -92,6 +95,7 @@ it("backfills existing weights once and removes the derived row with its measure
 			userId: "alice",
 			unit: "kg",
 			weight: 77,
+			bodyFatPct: 18,
 			date: 1,
 			notes: "original",
 		}),
@@ -99,12 +103,17 @@ it("backfills existing weights once and removes the derived row with its measure
 	const read = () => t.run((ctx) => ctx.db.query("bodyWeights").take(2));
 	expect(await read()).toEqual([]);
 	const backfill = () =>
-		t.mutation(internal.migrations.backfillWeights, {
+		t.mutation(internal.migrations.backfillBodyReadings, {
 			cursor: null,
 			dryRun: false,
 			oneBatchOnly: true,
 		});
 	await backfill();
+	const readFat = () => t.run((ctx) => ctx.db.query("bodyFatReadings").take(2));
+	const fat = await readFat();
+	expect(fat).toEqual([
+		expect.objectContaining({ metricId: id, bodyFatPct: 18 }),
+	]);
 	const weights = await read();
 	expect(weights).toEqual([
 		expect.objectContaining({ metricId: id, weight: 77 }),
@@ -112,10 +121,12 @@ it("backfills existing weights once and removes the derived row with its measure
 	expect(weights[0]).not.toHaveProperty("notes");
 	await backfill();
 	expect(await read()).toEqual(weights);
+	expect(await readFat()).toEqual(fat);
 	await t
 		.withIdentity({ subject: "alice" })
 		.mutation(api.bodyMetrics.remove, { id });
 	expect(await read()).toEqual([]);
+	expect(await readFat()).toEqual([]);
 });
 
 it("opens 32,001 tied measurements and crosses a page boundary without repeats", async () => {
@@ -232,3 +243,39 @@ it("pages over 16 MiB of notes and respects a manual weight across pages", async
 		).bodyWeight.latest?.weight,
 	).toBe(76);
 });
+
+it.each([
+	{ count: 1001, notes: undefined },
+	{ count: 6, notes: "x".repeat(500000) },
+])(
+	"keeps the most recent body fat behind $count weight-only entries",
+	async ({ count, notes }) => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const alice = t.withIdentity({ subject: "alice" });
+		const bob = t.withIdentity({ subject: "bob" });
+		const log = (bodyFatPct: number) =>
+			alice.mutation(api.bodyMetrics.add, { date: 1, bodyFatPct, unit: "kg" });
+		await log(19);
+		const latest = await log(18);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < count; i++)
+				await ctx.db.insert("bodyMetrics", {
+					userId: "alice",
+					unit: "kg",
+					weight: 80,
+					date: 2 + i,
+					notes,
+				});
+		});
+		const fat = () => alice.query(api.bodyMetrics.latestBodyFat, {});
+		expect(await fat()).toBe(18);
+		expect(await bob.query(api.bodyMetrics.latestBodyFat, {})).toBeNull();
+		const list = await alice.query(api.bodyMetrics.list, {});
+		expect(list.length).toBeLessThan(count + 2);
+		expect(
+			list.filter((row) => row.bodyFatPct !== undefined).map((row) => row._id),
+		).toEqual([latest]);
+		await alice.mutation(api.bodyMetrics.remove, { id: latest });
+		expect(await fat()).toBe(19);
+	},
+);

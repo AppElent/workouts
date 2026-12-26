@@ -13,6 +13,7 @@ it("labels Health weights and uses only counted ones (APP-1812)", async () => {
 	const args: unknown[] = [];
 	jest.mocked(useQuery).mockImplementation(((reference: never, a: never) => {
 		const name = getFunctionName(reference);
+		if (name === "bodyMetrics:latestBodyFat") return 17;
 		args.push(a);
 		const page = [
 			{
@@ -75,18 +76,19 @@ it("moves to older measurements and back without changing the latest weight", as
 		args: { cursor: string | null },
 	) => {
 		if (getFunctionName(ref) === "bodyMetrics:weights") return [recent];
-		if (getFunctionName(ref) === "bodyMetrics:list")
-			return [{ bodyFatPct: 18 }];
+		if (getFunctionName(ref) === "bodyMetrics:latestBodyFat") return 18;
 		return args.cursor === "next"
 			? { page: [earlier], isDone: true }
 			: { page: [recent], continueCursor: "next", isDone: false };
 	}) as never);
 	await renderScreen(<BodyMetricsPanel />);
 	await fireEvent.press(screen.getByText("Older entries"));
+	expect(screen.getByText(/^18\s*%$/)).toBeTruthy();
 	expect(screen.getByText(/Earlier/)).toBeTruthy();
 	expect(screen.getByText(/^81\s*kg$/)).toBeTruthy();
 	expect(screen.queryByText("Older entries")).toBeNull();
 	await fireEvent.press(screen.getByText("Newer entries"));
+	expect(screen.getByText(/^18\s*%$/)).toBeTruthy();
 	expect(screen.getByText(/Recent/)).toBeTruthy();
 	expect(screen.queryByText(/Earlier/)).toBeNull();
 });

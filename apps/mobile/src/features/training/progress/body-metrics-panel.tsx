@@ -41,8 +41,8 @@ export function BodyMetricsPanel() {
 	// hand-logged one of the same day outranks.
 	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
 	const [healthAvailable] = useState(appleHealthAvailable);
-	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes });
 	const weights = useQuery(api.bodyMetrics.weights, { utcOffsetMinutes });
+	const latestBodyFat = useQuery(api.bodyMetrics.latestBodyFat, {});
 	const [cursors, setCursors] = useState<string[]>([]);
 	const history = useQuery(api.bodyMetrics.history, {
 		utcOffsetMinutes,
@@ -75,7 +75,7 @@ export function BodyMetricsPanel() {
 	// The card shows the latest counted weight and the latest body fat, which
 	// may come from different rows (a Health weight, a hand-logged body fat).
 	const latestWeight = weights?.[0];
-	const latestBodyFat = entries?.find((e) => e.bodyFatPct !== undefined);
+	const hasEntries = Boolean(history?.page.length || cursors.length);
 	const canSave =
 		!busy &&
 		(parseLocalizedDecimal(weight) !== undefined ||
@@ -116,7 +116,7 @@ export function BodyMetricsPanel() {
 
 	return (
 		<>
-			{entries && entries.length > 0 ? (
+			{hasEntries ? (
 				<View style={styles.statRow}>
 					<StatBox
 						value={latestWeight ? String(latestWeight.weight) : "—"}
@@ -124,12 +124,8 @@ export function BodyMetricsPanel() {
 						label={copy.weight}
 					/>
 					<StatBox
-						value={
-							latestBodyFat?.bodyFatPct !== undefined
-								? String(latestBodyFat.bodyFatPct)
-								: "—"
-						}
-						unit={latestBodyFat?.bodyFatPct !== undefined ? "%" : undefined}
+						value={latestBodyFat != null ? String(latestBodyFat) : "—"}
+						unit={latestBodyFat != null ? "%" : undefined}
 						label={copy.bodyFat}
 					/>
 				</View>
@@ -175,9 +171,9 @@ export function BodyMetricsPanel() {
 				</AppText>
 			</Pressable>
 
-			{entries === undefined || !history ? (
+			{!history ? (
 				<AppText style={styles.muted}>{copy.loading}</AppText>
-			) : entries.length === 0 ? (
+			) : !hasEntries ? (
 				<View style={{ gap: spacing.sm }}>
 					<AppText style={styles.muted}>{copy.empty}</AppText>
 					{healthAvailable ? (

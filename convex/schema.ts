@@ -422,6 +422,16 @@ export default defineSchema({
 		.index("by_user_date", ["userId", "date", "created"])
 		.index("by_user_source_date", ["userId", "source", "date", "created"]),
 
+	bodyFatReadings: defineTable({
+		metricId: v.id("bodyMetrics"),
+		userId: v.string(),
+		date: v.number(),
+		created: v.number(),
+		bodyFatPct: v.number(),
+	})
+		.index("by_metric", ["metricId"])
+		.index("by_user_date", ["userId", "date", "created"]),
+
 	bodyMetrics: defineTable({
 		userId: v.string(),
 		date: v.number(),

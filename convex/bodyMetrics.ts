@@ -35,35 +35,52 @@ const measurementsValidator = v.optional(
 	}),
 );
 
-function weightFor(ctx: QueryCtx, id: Id<"bodyMetrics">) {
+function readingFor(
+	ctx: QueryCtx,
+	table: "bodyWeights" | "bodyFatReadings",
+	id: Id<"bodyMetrics">,
+) {
 	return ctx.db
-		.query("bodyWeights")
+		.query(table)
 		.withIndex("by_metric", (q) => q.eq("metricId", id))
 		.unique();
 }
 
-export async function indexWeight(ctx: MutationCtx, row: Doc<"bodyMetrics">) {
-	if (row.weight === undefined || (await weightFor(ctx, row._id))) return;
-	const { userId, date, weight, unit, source } = row;
-	await ctx.db.insert("bodyWeights", {
-		metricId: row._id,
-		created: row._creationTime,
-		userId,
-		date,
-		weight,
-		unit,
-		source,
-	});
+export async function indexMetric(ctx: MutationCtx, row: Doc<"bodyMetrics">) {
+	const { userId, date, weight, unit, source, bodyFatPct } = row;
+	const key = { metricId: row._id, created: row._creationTime, userId, date };
+	if (weight !== undefined && !(await readingFor(ctx, "bodyWeights", row._id)))
+		await ctx.db.insert("bodyWeights", { ...key, weight, unit, source });
+	if (
+		bodyFatPct !== undefined &&
+		!(await readingFor(ctx, "bodyFatReadings", row._id))
+	)
+		await ctx.db.insert("bodyFatReadings", { ...key, bodyFatPct });
 }
+
+function newestBodyFat(ctx: QueryCtx, userId: string) {
+	return ctx.db
+		.query("bodyFatReadings")
+		.withIndex("by_user_date", (q) => q.eq("userId", userId))
+		.order("desc")
+		.first();
+}
+
+export const latestBodyFat = query({
+	args: {},
+	returns: v.union(v.number(), v.null()),
+	handler: async (ctx) =>
+		(await newestBodyFat(ctx, await requireUserId(ctx)))?.bodyFatPct ?? null,
+});
 
 export async function insertMetric(
 	ctx: MutationCtx,
 	values: WithoutSystemFields<Doc<"bodyMetrics">>,
 ) {
 	const id = await ctx.db.insert("bodyMetrics", values);
-	if (values.weight !== undefined) {
+	if (values.weight !== undefined || values.bodyFatPct !== undefined) {
 		const row = await ctx.db.get(id);
-		if (row) await indexWeight(ctx, row);
+		if (row) await indexMetric(ctx, row);
 	}
 	return id;
 }
@@ -236,7 +253,7 @@ export const list = query({
 			1000,
 			null,
 		);
-		// Installed builds search this array for the latest counted weight.
+		// Installed builds search this array for both summary values.
 		if (!isDone && !page.some(countsAsWeight)) {
 			const newest = await ctx.db
 				.query("bodyWeights")
@@ -250,6 +267,18 @@ export const list = query({
 					: newest;
 				const row = await ctx.db.get(counted.metricId);
 				if (row?.userId === userId) page.push(row);
+			}
+		}
+		if (!isDone && !page.some((row) => row.bodyFatPct !== undefined)) {
+			const fat = await newestBodyFat(ctx, userId);
+			if (fat) {
+				const row = await ctx.db.get(fat.metricId);
+				if (row?.userId === userId) {
+					page.push(row);
+					page.sort(
+						(a, b) => b.date - a.date || b._creationTime - a._creationTime,
+					);
+				}
 			}
 		}
 		return page;
@@ -335,8 +364,10 @@ export const remove = mutation({
 	handler: async (ctx, { id }) => {
 		const userId = await requireUserId(ctx);
 		await requireOwned(ctx, userId, id);
-		const weight = await weightFor(ctx, id);
-		if (weight) await ctx.db.delete(weight._id);
+		for (const table of ["bodyWeights", "bodyFatReadings"] as const) {
+			const reading = await readingFor(ctx, table, id);
+			if (reading) await ctx.db.delete(reading._id);
+		}
 		await ctx.db.delete(id);
 	},
 });

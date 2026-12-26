@@ -5,7 +5,7 @@ import {
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { internalQuery } from "./_generated/server";
-import { indexWeight } from "./bodyMetrics";
+import { indexMetric } from "./bodyMetrics";
 import schema from "./schema";
 
 export const migrations = new Migrations<DataModel, typeof schema>(
@@ -14,16 +14,16 @@ export const migrations = new Migrations<DataModel, typeof schema>(
 );
 
 // Retire once all deployments have completed the APP-2049 backfill.
-export const backfillWeights = migrations.define({
+export const backfillBodyReadings = migrations.define({
 	table: "bodyMetrics",
 	batchSize: 8,
 	customRange: (q) => q.withIndex("by_user_date").order("desc"),
 	migrateOne: async (ctx, row) => {
-		await indexWeight(ctx, row);
+		await indexMetric(ctx, row);
 	},
 });
 const series: MigrationFunctionReference[] = [
-	internal.migrations.backfillWeights,
+	internal.migrations.backfillBodyReadings,
 ];
 
 export const runAll = migrations.runner(series);
