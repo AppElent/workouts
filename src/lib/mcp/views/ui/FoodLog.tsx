@@ -228,6 +228,7 @@ export function FoodLog({
 				const response = await app.callServerTool({
 					name: "save_food_review",
 					arguments: {
+						confirmed: true,
 						date: result.date,
 						meal: result.meal,
 						items: pending.map(({ key, foodId, servingIndex, quantity }) => ({

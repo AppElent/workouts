@@ -268,6 +268,30 @@ describe("Foundry MCP endpoint", () => {
 		expect(backend.calls).toHaveLength(0);
 	});
 
+	it("rejects unconfirmed card writes and oversized IDs before reaching Convex", async () => {
+		const backend = fakeBackend();
+		const row = {
+			foodId: "shipped:banana",
+			quantity: 1,
+			servingIndex: 0,
+			idempotencyKey: "review-key-1",
+		};
+		const input = { date: "2026-12-23", meal: "lunch", items: [row] };
+		for (const args of [
+			input,
+			{ ...input, confirmed: false },
+			{
+				...input,
+				confirmed: true,
+				items: [{ ...row, foodId: "x".repeat(513) }],
+			},
+		]) {
+			expect((await callTool(backend, "save_food_review", args)).isError).toBe(
+				true,
+			);
+		}
+		expect(backend.calls).toHaveLength(0);
+	});
 	it("returns the current user", async () => {
 		const call = await callTool(fakeBackend(), "get_current_user", {});
 		expect(call.structuredContent).toMatchObject({
@@ -2202,7 +2226,11 @@ it.each(["fresh", "partial"])(
 		const day = () =>
 			backend.query(api.nutritionDiary.day, { date: meal.date });
 		const save = (items: typeof rows) =>
-			callTool(backend, "save_food_review", { ...meal, items });
+			callTool(backend, "save_food_review", {
+				...meal,
+				items,
+				confirmed: true,
+			});
 		if (scenario === "partial") {
 			for (const row of rows.slice(0, 2))
 				await callTool(backend, "log_food", { ...meal, ...row });

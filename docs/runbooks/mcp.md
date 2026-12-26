@@ -67,7 +67,7 @@ Read (`foundry:read`): `get_current_user`, `list_activities`, `get_run_or_ride`,
 Write (`foundry:write`): `log_run_or_ride`, `update_run_or_ride`,
 `log_body_metrics`, `log_wod_result`, `create_exercise`, `create_routine`,
 `start_strength_session`, `add_exercise_to_session`, `log_set`, `update_set`,
-`finish_strength_session`, `record_one_rep_max`, `log_food`,
+`finish_strength_session`, `record_one_rep_max`, `log_food`, `save_food_review`,
 `log_custom_food`, `update_diary_entry`, `create_combo`, `update_combo`, `log_combo`.
 
 Use the revision from `list_combos` for edits and grouped diary logs. A stale
@@ -99,6 +99,9 @@ Rules for every tool:
   and Convex user messages only: a coded `ConvexError` reads as its English
   catalog text (`src/lib/i18n/messages/en/errors.ts`) or its code and field.
   Internal errors become a generic message and are reported to Sentry.
+
+- The app-only `save_food_review` requires `confirmed: true` on every client.
+  The card sends it when the user presses Log or retries.
 
 - `create_combo`, `update_combo`, `log_combo`, `log_food`, `log_custom_food`, and `record_one_rep_max` take an optional
   `confirmed`. Without `confirmed: true`, a client that declares form

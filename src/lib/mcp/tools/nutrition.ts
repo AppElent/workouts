@@ -269,13 +269,16 @@ export const nutritionTools = [
 		access: "write",
 		meta: { ui: { visibility: ["app"] } },
 		input: {
+			confirmed: z
+				.literal(true)
+				.describe("Only after the user presses Log on the reviewed card."),
 			date,
 			meal,
 			items: z
 				.array(
 					z.object({
 						idempotencyKey,
-						foodId: z.string().min(1),
+						foodId: z.string().min(1).max(512),
 						servingIndex: z.number().int().min(0),
 						quantity: z.number().positive().max(10000),
 					}),

@@ -83,7 +83,7 @@ export const mcpViews = {
 		refused:
 			"Foundry heeft deze invoer geweigerd. Controleer de portie en hoeveelheid.",
 		someFailed:
-			"Niet alles is bevestigd. Probeer het hier opnieuw om dubbele invoer te voorkomen.",
+			"Controleer de gemarkeerde producten. Probeer het hier opnieuw om dubbele invoer te voorkomen.",
 		readOnly:
 			"Deze verbinding kan Foundry alleen lezen. Log deze items in de app of maak opnieuw verbinding met schrijfrechten.",
 		quantityInvalid: "Vul een hoeveelheid boven 0 in, tot 10000.",

@@ -170,7 +170,12 @@ describe("food log view", () => {
 			"review-1:1",
 		]);
 		// The user reviewed the items here, so the server does not ask again.
-		expect(calls.every((call) => call.name === "save_food_review")).toBe(true);
+		expect(
+			calls.every(
+				(call) =>
+					call.name === "save_food_review" && call.arguments.confirmed === true,
+			),
+		).toBe(true);
 		expect(updateModelContext).toHaveBeenCalledTimes(2);
 		const second = sentContext(updateModelContext, 1);
 		expect(second).toContain("logged 2 item(s)");

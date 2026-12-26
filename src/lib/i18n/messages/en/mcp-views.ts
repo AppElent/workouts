@@ -79,7 +79,7 @@ export const mcpViews = {
 		unconfirmed:
 			"Foundry did not confirm the save. Retry here to avoid duplicates.",
 		refused: "Foundry rejected this entry. Check the serving and quantity.",
-		someFailed: "Some saves are unconfirmed. Retry here to avoid duplicates.",
+		someFailed: "Check the marked items. Retry here to avoid duplicates.",
 		readOnly:
 			"This connection can only read Foundry, so log these in the app or reconnect with write access.",
 		quantityInvalid: "Enter an amount above 0, up to 10000.",
