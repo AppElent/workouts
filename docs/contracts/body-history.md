@@ -11,7 +11,11 @@ single lookup even after years of weight-only entries. The deployment
 backfills both indexes in small batches. Writes and deletes update them
 atomically. Account and test resets delete both, and export includes
 only originals. Keep the table and write paths if rolling readers back.
-After a rollback of writers, rebuild the projection before switching back.
+Until the migration component reports completion, summary queries use
+the newest original measurements, capped at 5,000 rows or 2 MiB plus the
+last document. This prevents backdated writes from replacing newer data
+during rollout. Remove the fallback only once all deployments have finished.
+After a rollback of writers, rebuild both projections before switching back.
 
 Body pages use the existing date index and Convex cursors for tied times.
 Limit pages by bytes and rows. Charts and strength suggestions use

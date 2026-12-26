@@ -298,9 +298,27 @@ async function recentRecords(
 	// Jump over an exercise's entire history, including manual entries.
 	let after: string | undefined;
 	let legacyRows = 1000;
+	// Skip unsourced legacy attempts within one shared allowance for both seeks.
+	const firstSourced = async (rows: AsyncIterable<Doc<"oneRepMaxes">>) => {
+		for await (const row of rows) {
+			if (row.sourceSetId) return row;
+			if (
+				--legacyRows <= 0 ||
+				(await ctx.meta.getTransactionMetrics()).bytesRead.remaining <
+					12 * 1024 * 1024
+			)
+				break;
+		}
+		return null;
+	};
 	for (let n = 0; n < RECORD_EXERCISES; n++) {
-		const { bytesRead } = await ctx.meta.getTransactionMetrics();
-		if (bytesRead.remaining < 9 * 1024 * 1024) break;
+		const { bytesRead, databaseQueries } =
+			await ctx.meta.getTransactionMetrics();
+		if (
+			bytesRead.remaining < 12 * 1024 * 1024 ||
+			databaseQueries.remaining < 32
+		)
+			break;
 		const previous = after;
 		const next: Doc<"oneRepMaxes"> | null = await ctx.db
 			.query("oneRepMaxes")
@@ -317,35 +335,27 @@ async function recentRecords(
 		const records: Doc<"oneRepMaxes">[] = [];
 		for (const source of ["actual", "calculated"] as const) {
 			for (const unit of ["kg", "lbs"] as const) {
-				for await (const best of ctx.db
-					.query("oneRepMaxes")
-					.withIndex("by_best", (q) =>
-						q
+				const attempts = (value?: number) =>
+					ctx.db.query("oneRepMaxes").withIndex("by_best", (q) => {
+						const prefix = q
 							.eq("userId", userId)
 							.eq("exerciseId", exerciseId)
 							.eq("source", source)
-							.eq("unit", unit),
-					)
-					.order("desc")) {
-					if (best.sourceSetId) {
-						records.push(best);
-						break;
-					}
-					// Older unsourced attempts do not count as set records.
-					if (
-						--legacyRows <= 0 ||
-						(await ctx.meta.getTransactionMetrics()).bytesRead.remaining <
-							9 * 1024 * 1024
-					)
-						break;
-				}
+							.eq("unit", unit);
+						return value === undefined ? prefix : prefix.eq("value", value);
+					});
+				const best = await firstSourced(attempts().order("desc"));
+				if (!best) continue;
+				// Descending order finds the best value. Ascending order at that
+				// value keeps the first performance when several attempts tie.
+				records.push((await firstSourced(attempts(best.value))) ?? best);
 			}
 		}
 		if (!records.length) continue;
 		const exercise = await exerciseOf(exerciseId);
 		if (!exercise) continue;
 		const { measured, estimated } = resolveStrengthReferences(
-			records,
+			records.sort((a, b) => a._creationTime - b._creationTime),
 			exercise,
 		);
 		const latest =
@@ -360,10 +370,9 @@ async function recentRecords(
 	const records = [];
 	for (const { record, kind } of newest) {
 		if (records.length === RECENT_RECORDS) break;
-		if (
-			(await ctx.meta.getTransactionMetrics()).bytesRead.remaining <
-			4 * 1024 * 1024
-		)
+		const { bytesRead, databaseQueries } =
+			await ctx.meta.getTransactionMetrics();
+		if (bytesRead.remaining < 5 * 1024 * 1024 || databaseQueries.remaining < 6)
 			break;
 		const set = record.sourceSetId
 			? await ctx.db.get(record.sourceSetId)

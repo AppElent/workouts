@@ -26,6 +26,8 @@ export function BodyMetricsPanel() {
 	// One offset per mount: the manual-over-Health rule compares local days.
 	const [utcOffsetMinutes] = useState(() => deviceUtcOffsetMinutes());
 	const weights = useQuery(api.bodyMetrics.weights, { utcOffsetMinutes }) ?? [];
+	const latestBodyFat = useQuery(api.bodyMetrics.latestBodyFat, {});
+	const latestWeight = weights[0];
 	const latest = useQuery(api.bodyMetrics.latest, { utcOffsetMinutes });
 	const [cursors, setCursors] = useState<string[]>([]);
 	const history = useQuery(api.bodyMetrics.history, {
@@ -126,13 +128,13 @@ export function BodyMetricsPanel() {
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
 					<StatCard
 						label={t.weight}
-						value={latest.weight ? `${latest.weight}` : "—"}
-						unit={latest.weight ? latest.unit : ""}
+						value={latestWeight ? `${latestWeight.weight}` : "—"}
+						unit={latestWeight ? latestWeight.unit : ""}
 					/>
 					<StatCard
 						label={t.bodyFat}
-						value={latest.bodyFatPct ? `${latest.bodyFatPct}` : "—"}
-						unit={latest.bodyFatPct ? "%" : ""}
+						value={latestBodyFat != null ? String(latestBodyFat) : "—"}
+						unit={latestBodyFat != null ? "%" : ""}
 					/>
 					<StatCard
 						label={t.waist}

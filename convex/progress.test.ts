@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import migrations from "@convex-dev/migrations/test";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -97,6 +98,7 @@ describe("overview", () => {
 
 	async function account() {
 		const t = convexTest(schema, modules);
+		migrations.register(t);
 		const alice = t.withIdentity({ subject: "alice" });
 		const make = (name: string, muscleGroups: string[]) =>
 			alice.mutation(api.exercises.create, {
@@ -269,6 +271,8 @@ describe("overview", () => {
 				"2026-11-10",
 				"calculated",
 			);
+			// An equal later attempt must not move this best ahead of the squat.
+			await record(ids.press, press, 116.7, "2026-11-16", "calculated");
 			await record(
 				ids.squat,
 				squat as typeof press,

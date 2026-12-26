@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import migrations from "@convex-dev/migrations/test";
 import type { FunctionReturnType } from "convex/server";
 
 import { convexTest } from "convex-test";
@@ -8,6 +9,14 @@ import { insertMetric } from "./bodyMetrics";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.*s");
+
+async function migratedAccount() {
+	const t = convexTest({ schema, modules, transactionLimits: true });
+	migrations.register(t);
+	await t.mutation(internal.migrations.runAll, {});
+	expect((await t.query(internal.migrations.status, {}))[0].isDone).toBe(true);
+	return t;
+}
 
 describe("body metrics", () => {
 	it("needs a signed-in caller", async () => {
@@ -130,7 +139,7 @@ it("backfills existing weights once and removes the derived row with its measure
 });
 
 it("opens 32,001 tied measurements and crosses a page boundary without repeats", async () => {
-	const t = convexTest({ schema, modules, transactionLimits: true });
+	const t = await migratedAccount();
 	const alice = t.withIdentity({ subject: "alice" });
 	const ids = [];
 	for (let batch = 0; batch < 9; batch++) {
@@ -185,7 +194,7 @@ it("opens 32,001 tied measurements and crosses a page boundary without repeats",
 });
 
 it("pages over 16 MiB of notes and respects a manual weight across pages", async () => {
-	const t = convexTest({ schema, modules, transactionLimits: true });
+	const t = await migratedAccount();
 	const alice = t.withIdentity({ subject: "alice" });
 	const notes = "x".repeat(600000);
 	const date = Date.UTC(2026, 10, 17);
@@ -250,7 +259,7 @@ it.each([
 ])(
 	"keeps the most recent body fat behind $count weight-only entries",
 	async ({ count, notes }) => {
-		const t = convexTest({ schema, modules, transactionLimits: true });
+		const t = await migratedAccount();
 		const alice = t.withIdentity({ subject: "alice" });
 		const bob = t.withIdentity({ subject: "bob" });
 		const log = (bodyFatPct: number) =>
@@ -279,3 +288,79 @@ it.each([
 		expect(await fat()).toBe(19);
 	},
 );
+
+it("keeps originals authoritative during a partial backfill and switches on completion", async () => {
+	const t = convexTest({ schema, modules, transactionLimits: true });
+	migrations.register(t);
+	const alice = t.withIdentity({ subject: "alice" });
+	const date = Date.UTC(2026, 10, 17);
+	await t.run(async (ctx) => {
+		await ctx.db.insert("bodyMetrics", {
+			userId: "alice",
+			unit: "kg",
+			weight: 77,
+			bodyFatPct: 18,
+			date,
+		});
+		await insertMetric(ctx, {
+			userId: "alice",
+			unit: "kg",
+			weight: 79,
+			date: date + 1,
+			source: "appleHealth",
+		});
+	});
+	await alice.mutation(api.bodyMetrics.add, {
+		date: date - 86400000,
+		weight: 81,
+		bodyFatPct: 20,
+		unit: "kg",
+	});
+	const check = async () => {
+		const weights = await alice.query(api.bodyMetrics.weights, {
+			utcOffsetMinutes: 0,
+		});
+		expect(weights.map((w) => w.weight)).toEqual([77, 81]);
+		expect(await alice.query(api.bodyMetrics.latestBodyFat, {})).toBe(18);
+		const overview = await alice.query(api.progress.overview, {
+			today: "2026-11-17",
+			utcOffsetMinutes: 0,
+		});
+		expect(overview.bodyWeight.latest?.weight).toBe(77);
+	};
+	await check();
+	await t.mutation(internal.migrations.runAll, {});
+	expect((await t.query(internal.migrations.status, {}))[0].isDone).toBe(true);
+	await check();
+});
+
+it("returns a combined reading once without hiding newer body fat", async () => {
+	const t = await migratedAccount();
+	const alice = t.withIdentity({ subject: "alice" });
+	const combined = await alice.mutation(api.bodyMetrics.add, {
+		unit: "kg",
+		weight: 80,
+		bodyFatPct: 20,
+		date: 1,
+	});
+	await t.run(async (ctx) => {
+		for (let i = 0; i < 1000; i++)
+			await ctx.db.insert("bodyMetrics", {
+				userId: "alice",
+				unit: "kg",
+				measurements: { waist: 83 },
+				date: 3 + i,
+			});
+	});
+	const extras = async () =>
+		(await alice.query(api.bodyMetrics.list, {}))
+			.slice(1000)
+			.map((row) => row._id);
+	expect(await extras()).toEqual([combined]);
+	const newer = await alice.mutation(api.bodyMetrics.add, {
+		unit: "kg",
+		bodyFatPct: 18,
+		date: 2,
+	});
+	expect(await extras()).toEqual([newer, combined]);
+});
