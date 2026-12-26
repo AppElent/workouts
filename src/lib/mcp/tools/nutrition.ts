@@ -28,6 +28,7 @@ import {
 	type FoundryBackend,
 	ToolInputError,
 	today,
+	toolError,
 } from "./define";
 
 export const date = z
@@ -149,7 +150,7 @@ export function libraryServings(source: LibraryFood): ServingOption[] {
 		: personalFoodServingOptions(source.food);
 }
 
-async function createEntry(
+async function writeEntry(
 	backend: FoundryBackend,
 	userId: string,
 	idempotencyKey: string,
@@ -164,10 +165,20 @@ async function createEntry(
 			entry: { ...entry, clientEntryId } as never,
 		},
 	});
+	return result.entryIds[0];
+}
+
+async function createEntry(
+	backend: FoundryBackend,
+	userId: string,
+	idempotencyKey: string,
+	entry: Record<string, unknown> & { date: string },
+) {
+	const entryId = await writeEntry(backend, userId, idempotencyKey, entry);
 	const day = await backend.query(api.nutritionDiary.day, {
 		date: entry.date,
 	});
-	return { entryId: result.entryIds[0], day: diaryDay(day) };
+	return { entryId, day: diaryDay(day) };
 }
 
 export const nutritionTools = [
@@ -248,6 +259,64 @@ export const nutritionTools = [
 				servings: servingList(servingOptions(food)),
 			}));
 			return { foods: [...personal, ...shipped].slice(0, limit) };
+		},
+	}),
+	defineTool({
+		name: "save_food_review",
+		title: "Save reviewed foods",
+		description:
+			"Save the food log card after the user presses Log. Retry unconfirmed rows with their original keys.",
+		access: "write",
+		meta: { ui: { visibility: ["app"] } },
+		input: {
+			date,
+			meal,
+			items: z
+				.array(
+					z.object({
+						idempotencyKey,
+						foodId: z.string().min(1),
+						servingIndex: z.number().int().min(0),
+						quantity: z.number().positive().max(10000),
+					}),
+				)
+				.min(1)
+				.max(20),
+		},
+		async run({ date, meal, items }, { backend, access }) {
+			if (
+				new Set(items.map((item) => item.idempotencyKey)).size !== items.length
+			)
+				throw new ToolInputError("Each row needs its own key.");
+			// Keep the original per-row diary receipts, including for cards saved in part
+			// by older views. A rejected row must not stop the rest of the meal.
+			const results = [];
+			for (const item of items) {
+				const { idempotencyKey, foodId, servingIndex, quantity } = item;
+				try {
+					const source = await libraryFood(backend, foodId);
+					const serving = libraryServings(source)[servingIndex];
+					if (!serving)
+						throw new ToolInputError("Serving no longer available.");
+					const entryId = await writeEntry(
+						backend,
+						access.userId,
+						idempotencyKey,
+						{ ...foodSnapshot(source, serving, quantity), date, meal },
+					);
+					results.push({ idempotencyKey, entryId });
+				} catch (error) {
+					const failure = toolError(error);
+					results.push({
+						idempotencyKey,
+						error:
+							error instanceof ToolInputError
+								? "unavailable"
+								: (failure.structuredContent?.error.code ?? "unconfirmed"),
+					});
+				}
+			}
+			return { results };
 		},
 	}),
 	defineTool({
