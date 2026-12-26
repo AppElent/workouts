@@ -255,6 +255,65 @@ const writes = (calls: Call[]) =>
 	calls.filter((call) => call.name === "oneRepMaxes:addManual");
 
 describe("Foundry MCP elicitation", () => {
+	it("replays a logged combo before eliciting against a changed revision", async () => {
+		const { backend, calls } = fakeBackend({
+			"nutritionLibrary:comboReceipt": () => ({
+				entryIds: ["entry1"],
+				clientEntryIds: ["client1"],
+			}),
+		});
+		const reply = await send<CallResult>(
+			modern(
+				"tools/call",
+				{
+					name: "log_combo",
+					arguments: {
+						idempotencyKey: "dinner-1",
+						comboId: "macaroni",
+						revision: 1,
+						date: "2026-11-09",
+						meal: "dinner",
+					},
+				},
+				ELICIT,
+			),
+			backend,
+		);
+		expect(reply.result).toMatchObject({
+			structuredContent: { entryIds: ["entry1"] },
+		});
+		expect(calls.map((c) => c.name)).toEqual(["nutritionLibrary:comboReceipt"]);
+	});
+	it("asks for confirmation before creating a new combo", async () => {
+		const { backend, calls } = fakeBackend({
+			"nutritionLibrary:comboReceipt": () => null,
+		});
+		const reply = await send<CallResult>(
+			modern(
+				"tools/call",
+				{
+					name: "create_combo",
+					arguments: {
+						idempotencyKey: "macaroni-1",
+						name: "Macaroni",
+						items: [
+							{
+								foodId: "shipped:pasta-white-av-boiled",
+								servingIndex: 0,
+								quantity: 1,
+							},
+						],
+					},
+				},
+				ELICIT,
+			),
+			backend,
+		);
+		expect(reply.result?.inputRequests?.confirm?.params.message).toContain(
+			"Macaroni",
+		);
+		expect(calls.map((c) => c.name)).toEqual(["nutritionLibrary:comboReceipt"]);
+	});
 	it("asks a client with form elicitation to confirm before writing", async () => {
 		const { backend, calls } = oneRepMaxBackend();
 		const first = await send<CallResult>(

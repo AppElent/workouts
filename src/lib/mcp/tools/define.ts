@@ -65,6 +65,11 @@ type ToolDefinition<Input extends Shape> = {
 	 * structured result is unchanged; views and clients that want it still get it.
 	 */
 	summary?: (value: never) => string;
+	/** Read a completed write before rebuilding a confirmation from mutable data. */
+	replay?: (
+		args: z.infer<z.ZodObject<Input>>,
+		context: ToolContext,
+	) => Promise<unknown | undefined>;
 	/**
 	 * Writes whose values an agent often infers. Where the client supports
 	 * form elicitation, the user confirms this message before anything is
@@ -151,6 +156,15 @@ export function registerTools(
 		};
 		const callback = async (args: unknown, ctx?: ServerContext) => {
 			const { confirmed, ...input } = args as Record<string, unknown>;
+			if (tool.replay) {
+				try {
+					const previous = await tool.replay(input as never, context);
+					if (previous !== undefined)
+						return toolResult(previous, tool.summary?.(previous as never));
+				} catch (error) {
+					return toolError(error);
+				}
+			}
 			if (tool.confirm && confirmed !== true && supportsFormElicitation(ctx)) {
 				const answer = inputResponse(ctx?.mcpReq.inputResponses, CONFIRM_KEY);
 				if (answer.kind === "missing") {

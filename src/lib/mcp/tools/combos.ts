@@ -201,6 +201,23 @@ function contents(combo: Combo) {
 		.join(", ");
 }
 
+function replayCombo(diary: boolean) {
+	return async (
+		input: { idempotencyKey: string },
+		{ backend }: ToolContext,
+	) => {
+		const prior = await backend.query(api.nutritionLibrary.comboReceipt, {
+			operationId: `mcp:${input.idempotencyKey}`,
+			comboRequest: canonicalJson(input),
+			diary,
+		});
+		if (!prior) return undefined;
+		return "record" in prior
+			? describeCombo(readCombo(prior.record), prior.record.revision)
+			: { entryIds: prior.entryIds };
+	};
+}
+
 async function confirmSave(input: Edit, { backend }: ToolContext) {
 	const combo = await draft(input, backend);
 	return `${input.comboId ? "Replace" : "Create"} saved combo ${combo.name} with ${contents(combo)}?`;
@@ -209,13 +226,6 @@ async function confirmSave(input: Edit, { backend }: ToolContext) {
 async function save(input: Edit, { backend, access }: ToolContext) {
 	const operationId = `mcp:${input.idempotencyKey}`;
 	const comboRequest = canonicalJson(input);
-	const prior = await backend.query(api.nutritionLibrary.comboReceipt, {
-		operationId,
-		comboRequest,
-		diary: false,
-	});
-	if (prior && "record" in prior)
-		return describeCombo(readCombo(prior.record), prior.record.revision);
 	const combo = await draft(input, backend);
 	const { record } = await backend.mutation(api.nutritionLibrary.save, {
 		operationId,
@@ -275,6 +285,7 @@ export const comboTools = [
 			"Save a named meal from search_foods servings without logging it.",
 		access: "write",
 		input: { idempotencyKey, name, items: z.array(foodItem).min(1).max(100) },
+		replay: replayCombo(false),
 		confirm: confirmSave,
 		run: save,
 	}),
@@ -296,6 +307,7 @@ export const comboTools = [
 				.max(100)
 				.optional(),
 		},
+		replay: replayCombo(false),
 		confirm: confirmSave,
 		run: save,
 	}),
@@ -313,6 +325,7 @@ export const comboTools = [
 			meal,
 			multiplier: quantity.default(1),
 		},
+		replay: replayCombo(true),
 		async confirm(input, { backend }) {
 			const combo = await forLog(backend, input.comboId, input.revision);
 			return `Log ${input.multiplier} × ${combo.name} (${contents(combo)}) for ${input.meal} on ${input.date}?`;
@@ -320,12 +333,6 @@ export const comboTools = [
 		async run(input, { backend, access }) {
 			const operationId = `mcp:${input.idempotencyKey}`;
 			const comboRequest = canonicalJson(input);
-			const prior = await backend.query(api.nutritionLibrary.comboReceipt, {
-				operationId,
-				comboRequest,
-				diary: true,
-			});
-			if (prior && "entryIds" in prior) return { entryIds: prior.entryIds };
 			const combo = await forLog(backend, input.comboId, input.revision);
 			const comboGroup = {
 				id: operationId,
