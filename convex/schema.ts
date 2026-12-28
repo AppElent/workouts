@@ -406,7 +406,8 @@ export default defineSchema({
 		sourceSetId: v.optional(v.id("sets")),
 	})
 		.index("by_user", ["userId"])
-		.index("by_user_exercise", ["userId", "exerciseId"]),
+		.index("by_user_exercise", ["userId", "exerciseId"])
+		.index("by_best", ["userId", "exerciseId", "source", "unit", "value"]),
 
 	bodyWeights: defineTable({
 		metricId: v.id("bodyMetrics"),

@@ -1,12 +1,10 @@
 import {
-	countsAsWeight,
 	isoDateAt,
 	isoWeekKey,
 	isRealIsoDate,
 	isReferenceEligible,
 	isTimedExercise,
 	MUSCLE_GROUP_KEYS,
-	markUncountedWeights,
 	primaryMuscleGroup,
 	resolveStrengthReferences,
 	sessionEstimates,
@@ -18,6 +16,7 @@ import {
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
+import { countedWeights } from "./bodyMetrics";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
 import { exerciseSets, resolveExercise } from "./lib/exerciseCatalog";
@@ -72,20 +71,22 @@ const OVERVIEW_WEEKS = 12;
 /** The complete weeks before this one that the muscle-group average spans. */
 const AVERAGE_WEEKS = 4;
 const TOP_LIFTS = 5;
-/**
- * Read budgets that keep the overview inside Convex's per-query limits: the
- * newest sessions and their sets are read first, so a very large account loses
- * only its oldest weeks. Together they stay under 28,000 of the 32,000 documents
- * a query may read.
- */
+// Keep the newest sessions when either the row caps or transaction limits bind.
+// Reserve room for the next document, its exercise, and the two presence reads.
+async function roomForTraining(ctx: QueryCtx) {
+	const { bytesRead, documentsRead, databaseQueries } =
+		await ctx.meta.getTransactionMetrics();
+	return (
+		bytesRead.remaining > 5 * 1024 * 1024 &&
+		documentsRead.remaining > 5 &&
+		databaseQueries.remaining > 5
+	);
+}
 const SESSION_BUDGET = 400;
 const SET_BUDGET = 16000;
-/** Reference rows read for the records, across every exercise. */
-const RECORD_BUDGET = 4000;
-/** Body-metric rows scanned, newest first, for the day of the latest weigh-in. */
-const WEIGH_IN_SCAN = 5000;
-/** Body-metric rows the trend reads, newest first, and the most read for one day. */
-const WEIGHT_ROWS = 1000;
+// Four indexed bests per exercise (two sources × two units), plus discovery.
+const RECORD_EXERCISES = 500;
+
 const RECENT_RECORDS = 3;
 /** Days of weigh-ins the body-weight tile draws. */
 const WEIGHT_DAYS = 42;
@@ -164,17 +165,6 @@ export const overview = query({
 		);
 		const averageFrom = isoWeekKey(shiftIsoDate(monday, -7 * AVERAGE_WEEKS));
 
-		const sessions = await ctx.db
-			.query("workoutSessions")
-			.withIndex("by_user_status_date", (q) =>
-				q
-					.eq("userId", userId)
-					.eq("status", "completed")
-					.gte("date", from)
-					.lt("date", dayStart(shiftIsoDate(today, 1), utcOffsetMinutes)),
-			)
-			.order("desc")
-			.take(SESSION_BUDGET);
 		const exercises = new Map<
 			string,
 			Awaited<ReturnType<typeof resolveExercise>>
@@ -185,6 +175,23 @@ export const overview = query({
 			return exercises.get(id) ?? null;
 		};
 
+		const bodyWeight = await bodyWeightTrend(
+			ctx,
+			userId,
+			dayStart(shiftIsoDate(today, -WEIGHT_DAYS), utcOffsetMinutes),
+			utcOffsetMinutes,
+		);
+		const records = await recentRecords(ctx, userId, exerciseOf);
+		const sessions = ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_status_date", (q) =>
+				q
+					.eq("userId", userId)
+					.eq("status", "completed")
+					.gte("date", from)
+					.lt("date", dayStart(shiftIsoDate(today, 1), utcOffsetMinutes)),
+			)
+			.order("desc");
 		const groupSets = new Map<string, { sets: number; before: number }>();
 		const lifts = new Map<
 			string,
@@ -195,17 +202,18 @@ export const overview = query({
 			}
 		>();
 		let setsRead = 0;
-		const trained = new Set<string>();
-		for (const session of sessions) {
-			if (setsRead >= SET_BUDGET) break;
-			const sets = await ctx.db
+		let sessionsRead = 0;
+		let hasSets = false;
+		training: for await (const session of sessions) {
+			if (++sessionsRead > SESSION_BUDGET || !(await roomForTraining(ctx)))
+				break;
+			for await (const set of ctx.db
 				.query("sets")
-				.withIndex("by_session", (q) => q.eq("sessionId", session._id))
-				.take(SET_BUDGET - setsRead);
-			setsRead += sets.length;
-			for (const set of sets) {
+				.withIndex("by_session", (q) => q.eq("sessionId", session._id))) {
+				if (++setsRead > SET_BUDGET || !(await roomForTraining(ctx)))
+					break training;
 				if (set.userId !== userId) continue;
-				trained.add(set.exerciseId);
+				hasSets = true;
 				if (set.setType === "warmup") continue;
 				const exercise = await exerciseOf(set.exerciseId);
 				const week = isoWeekKey(isoDateAt(set.loggedAt, utcOffsetMinutes));
@@ -255,7 +263,7 @@ export const overview = query({
 			}));
 
 		const hasStrength =
-			trained.size > 0 ||
+			hasSets ||
 			(await ctx.db
 				.query("sets")
 				.withIndex("by_user", (q) => q.eq("userId", userId))
@@ -272,13 +280,8 @@ export const overview = query({
 			hasEndurance,
 			muscleGroups,
 			topLifts,
-			records: await recentRecords(ctx, userId, exerciseOf, trained),
-			bodyWeight: await bodyWeightTrend(
-				ctx,
-				userId,
-				dayStart(shiftIsoDate(today, -WEIGHT_DAYS), utcOffsetMinutes),
-				utcOffsetMinutes,
-			),
+			records,
+			bodyWeight,
 		};
 	},
 });
@@ -287,54 +290,72 @@ async function recentRecords(
 	ctx: QueryCtx,
 	userId: string,
 	exerciseOf: (id: string) => ReturnType<typeof resolveExercise>,
-	trained: ReadonlySet<string>,
 ) {
-	const byExercise = new Map<string, Doc<"oneRepMaxes">[]>();
-	const add = (record: Doc<"oneRepMaxes">) => {
-		if (!record.sourceSetId) return;
-		const rows = byExercise.get(record.exerciseId) ?? [];
-		rows.push(record);
-		byExercise.set(record.exerciseId, rows);
-	};
-	// The table has no date index, so a scan by insertion order alone could
-	// drop a recent record behind many older rows written later. Read every
-	// recently trained exercise (newest first) through its own index, keeping
-	// an exercise only when all its rows fit the budget; what is left of the
-	// budget fills in exercises not trained in the overview's weeks.
-	let reads = 0;
-	for (const exerciseId of trained) {
-		const rows: Doc<"oneRepMaxes">[] = [];
-		let complete = true;
-		for await (const record of ctx.db
-			.query("oneRepMaxes")
-			.withIndex("by_user_exercise", (q) =>
-				q.eq("userId", userId).eq("exerciseId", exerciseId),
-			)) {
-			if (++reads > RECORD_BUDGET) {
-				complete = false;
-				break;
-			}
-			rows.push(record);
-		}
-		if (!complete) break;
-		for (const record of rows) add(record);
-	}
-	if (reads < RECORD_BUDGET)
-		for (const record of await ctx.db
-			.query("oneRepMaxes")
-			.withIndex("by_user", (q) => q.eq("userId", userId))
-			.order("desc")
-			.take(RECORD_BUDGET - reads))
-			if (!trained.has(record.exerciseId)) add(record);
 	const newest: {
 		record: Doc<"oneRepMaxes">;
 		kind: "measured" | "estimated";
 	}[] = [];
-	for (const [exerciseId, records] of byExercise) {
+	// Jump over an exercise's entire history, including manual entries.
+	let after: string | undefined;
+	let legacyRows = 1000;
+	// Skip unsourced legacy attempts within one shared allowance for both seeks.
+	const firstSourced = async (rows: AsyncIterable<Doc<"oneRepMaxes">>) => {
+		for await (const row of rows) {
+			if (row.sourceSetId) return row;
+			if (
+				--legacyRows <= 0 ||
+				(await ctx.meta.getTransactionMetrics()).bytesRead.remaining <
+					12 * 1024 * 1024
+			)
+				break;
+		}
+		return null;
+	};
+	for (let n = 0; n < RECORD_EXERCISES; n++) {
+		const { bytesRead, databaseQueries } =
+			await ctx.meta.getTransactionMetrics();
+		if (
+			bytesRead.remaining < 12 * 1024 * 1024 ||
+			databaseQueries.remaining < 32
+		)
+			break;
+		const previous = after;
+		const next: Doc<"oneRepMaxes"> | null = await ctx.db
+			.query("oneRepMaxes")
+			.withIndex("by_user_exercise", (q) => {
+				const owned = q.eq("userId", userId);
+				return previous === undefined
+					? owned
+					: owned.gt("exerciseId", previous);
+			})
+			.first();
+		if (!next) break;
+		const exerciseId: string = next.exerciseId;
+		after = exerciseId;
+		const records: Doc<"oneRepMaxes">[] = [];
+		for (const source of ["actual", "calculated"] as const) {
+			for (const unit of ["kg", "lbs"] as const) {
+				const attempts = (value?: number) =>
+					ctx.db.query("oneRepMaxes").withIndex("by_best", (q) => {
+						const prefix = q
+							.eq("userId", userId)
+							.eq("exerciseId", exerciseId)
+							.eq("source", source)
+							.eq("unit", unit);
+						return value === undefined ? prefix : prefix.eq("value", value);
+					});
+				const best = await firstSourced(attempts().order("desc"));
+				if (!best) continue;
+				// Descending order finds the best value. Ascending order at that
+				// value keeps the first performance when several attempts tie.
+				records.push((await firstSourced(attempts(best.value))) ?? best);
+			}
+		}
+		if (!records.length) continue;
 		const exercise = await exerciseOf(exerciseId);
 		if (!exercise) continue;
 		const { measured, estimated } = resolveStrengthReferences(
-			records,
+			records.sort((a, b) => a._creationTime - b._creationTime),
 			exercise,
 		);
 		const latest =
@@ -349,6 +370,10 @@ async function recentRecords(
 	const records = [];
 	for (const { record, kind } of newest) {
 		if (records.length === RECENT_RECORDS) break;
+		const { bytesRead, databaseQueries } =
+			await ctx.meta.getTransactionMetrics();
+		if (bytesRead.remaining < 5 * 1024 * 1024 || databaseQueries.remaining < 6)
+			break;
 		const set = record.sourceSetId
 			? await ctx.db.get(record.sourceSetId)
 			: null;
@@ -372,86 +397,9 @@ async function bodyWeightTrend(
 	from: number,
 	utcOffsetMinutes: number,
 ) {
-	const counted = (rows: Doc<"bodyMetrics">[]) =>
-		markUncountedWeights(rows, utcOffsetMinutes).flatMap((row) =>
-			countsAsWeight(row)
-				? [{ date: row.date, weight: row.weight, unit: row.unit }]
-				: [],
-		);
-	// Newest rows first, capped; when the cap cuts into a day, drop that
-	// partial day so the manual-over-Health rule always sees whole days.
-	let windowRows = await ctx.db
-		.query("bodyMetrics")
-		.withIndex("by_user_date", (q) => q.eq("userId", userId).gte("date", from))
-		.order("desc")
-		.take(WEIGHT_ROWS);
-	// Where the search for an older latest weigh-in starts: below the window,
-	// or at the end of the day the cap cut into.
-	let searchBelow = from;
-	if (windowRows.length === WEIGHT_ROWS) {
-		const cut = isoDateAt(
-			windowRows[windowRows.length - 1].date,
-			utcOffsetMinutes,
-		);
-		windowRows = windowRows.filter(
-			(row) => isoDateAt(row.date, utcOffsetMinutes) !== cut,
-		);
-		searchBelow = dayStart(shiftIsoDate(cut, 1), utcOffsetMinutes);
-	}
-	const points = counted(windowRows).sort((a, b) => a.date - b.date);
+	const weights = await countedWeights(ctx, userId, utcOffsetMinutes);
 	return {
-		points,
-		latest:
-			points[points.length - 1] ??
-			(await latestWeighIn(ctx, userId, searchBelow, utcOffsetMinutes)),
+		points: weights.filter((row) => row.date >= from).reverse(),
+		latest: weights[0] ?? null,
 	};
-}
-
-/**
- * The newest counted weight before `before`. Rows without a weight (body fat
- * only) can be newer than it, so find the newest row with a weight, then walk
- * its local day newest first: a manual weigh-in that day outranks a Health one,
- * so the newest manual weight wins, else the newest weight.
- */
-async function latestWeighIn(
-	ctx: QueryCtx,
-	userId: string,
-	before: number,
-	utcOffsetMinutes: number,
-) {
-	let newest: Doc<"bodyMetrics"> | null = null;
-	let scanned = 0;
-	for await (const row of ctx.db
-		.query("bodyMetrics")
-		.withIndex("by_user_date", (q) => q.eq("userId", userId).lt("date", before))
-		.order("desc")) {
-		if (row.weight !== undefined) {
-			newest = row;
-			break;
-		}
-		if (++scanned >= WEIGH_IN_SCAN) return null;
-	}
-	if (newest === null || newest.source === undefined)
-		return newest && pointOf(newest);
-	const start = dayStart(
-		isoDateAt(newest.date, utcOffsetMinutes),
-		utcOffsetMinutes,
-	);
-	for await (const row of ctx.db
-		.query("bodyMetrics")
-		.withIndex("by_user_date", (q) =>
-			q.eq("userId", userId).gte("date", start).lte("date", newest.date),
-		)
-		.order("desc")) {
-		if (row.weight !== undefined && row.source === undefined)
-			return pointOf(row);
-		if (++scanned >= WEIGH_IN_SCAN) break;
-	}
-	return pointOf(newest);
-}
-
-function pointOf(row: Doc<"bodyMetrics">) {
-	return row.weight === undefined
-		? null
-		: { date: row.date, weight: row.weight, unit: row.unit };
 }

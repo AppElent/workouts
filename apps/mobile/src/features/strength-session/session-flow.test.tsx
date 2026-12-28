@@ -175,7 +175,7 @@ beforeEach(() => {
 		if (name === "workoutSessions:getActive")
 			return currentSession?.status === "active" ? currentSession : null;
 		if (name === "sets:getLogResult") return receipt;
-		if (name === "bodyMetrics:list") return bodyMetrics;
+		if (name === "bodyMetrics:weights") return bodyMetrics;
 		return null;
 	});
 	jest.mocked(useMutation).mockImplementation((reference) => {
