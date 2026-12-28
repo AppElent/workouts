@@ -173,7 +173,7 @@ function HistoryPage() {
 										{formatDuration(summary, session.durationSeconds)}
 									</td>
 									<td className="border-t border-border py-2.5 pr-3 text-right tabular-nums text-text-muted">
-										{session.setCount}
+										{session.setCount ?? "—"}
 									</td>
 									<td className="border-t border-border py-2.5 text-right font-semibold tabular-nums text-text">
 										{formatVolume(locale, session.volumeKg)}

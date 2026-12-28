@@ -5,7 +5,7 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
-import { type ExerciseCache, strengthWork } from "./lib/sessionHistory";
+import { strengthWork, workBudget } from "./lib/sessionHistory";
 import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
@@ -241,7 +241,8 @@ export const list = query({
 		limit: v.optional(v.number()),
 		/**
 		 * Sets, volume and records per strength row, for typed rows. It reads
-		 * every Set on the page, so it is opt-in and caps `limit` at
+		 * up to `WORK_SET_LIMIT` Sets per row (a larger session's row comes
+		 * without its work), so it is opt-in and caps `limit` at
 		 * {@link WORK_LIMIT}.
 		 */
 		work: v.optional(v.boolean()),
@@ -308,25 +309,45 @@ export const list = query({
 			enduranceIndex === endurance.length &&
 			strength.length < limit &&
 			endurance.length < limit;
-		const exercises: ExerciseCache = new Map();
-		return {
-			items: await Promise.all(
-				items.map(async ({ creationTime: _creationTime, session, ...entry }) =>
-					work && session
-						? {
-								...entry,
-								...(await strengthWork(ctx, userId, session, exercises)),
-								hasWodResult: !!(await ctx.db
-									.query("wodResults")
-									.withIndex("by_session", (q) =>
-										q.eq("sessionId", session._id),
-									)
-									.filter((q) => q.eq(q.field("userId"), userId))
-									.first()),
-							}
-						: entry,
+		if (!work)
+			return {
+				items: items.map(
+					({ creationTime: _creationTime, session: _session, ...entry }) =>
+						entry,
 				),
+				cursor: isDone ? null : JSON.stringify(state),
+				isDone,
+			};
+		const wodResults = await Promise.all(
+			items.map(async ({ session }) =>
+				session
+					? !!(await ctx.db
+							.query("wodResults")
+							.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+							.filter((q) => q.eq(q.field("userId"), userId))
+							.first())
+					: undefined,
 			),
+		);
+		// Work last, one row at a time in page order, from what the page left
+		// of Convex's read limits (APP-2053).
+		const budget = await workBudget(ctx);
+		const enriched = [];
+		for (const [
+			index,
+			{ creationTime: _creationTime, session, ...entry },
+		] of items.entries())
+			enriched.push(
+				session
+					? {
+							...entry,
+							...(await strengthWork(ctx, userId, session, budget)),
+							hasWodResult: wodResults[index],
+						}
+					: entry,
+			);
+		return {
+			items: enriched,
 			cursor: isDone ? null : JSON.stringify(state),
 			isDone,
 		};

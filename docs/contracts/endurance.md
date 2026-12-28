@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Run or Ride logging, Activity history, or endurance progress.
-version: 1.3.0
+version: 1.4.0
 status: current
 ---
 
@@ -28,7 +28,12 @@ distance and speed for a ride. At large text sizes the metric moves under the
 title. A strength row with new records wears the trophy badge with their count;
 a run or ride keeps its best-effort badges. VoiceOver reads a row as one
 sentence. `activities.list` derives `setCount`, `volumeKg` and `recordCount` for
-strength rows (records as `/summary` counts them); no schema change.
+strength rows (records as `/summary` counts them); no schema change. Work is
+bounded (APP-2053): a session with more than 200 Sets stays listed without its
+work rather than with a partial total. Each query reads its work last, row by
+row in page order, from what it has left of Convex's read limits; once a read
+no longer fits, the remaining rows come without work and the page still loads. Web History and Home's recent sessions
+(`workoutSessions.listHistory`, `listRecentFinished`) follow the same rules.
 On enriched pages, a session with a linked WOD result uses the WOD flame
 and spoken type while keeping the Strength filter and summary route.
 At large text sizes Home omits the introductory date and greeting, caps

@@ -1,0 +1,506 @@
+/// <reference types="vite/client" />
+
+import type { FunctionReturnType } from "convex/server";
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
+import schema from "../schema";
+import { WORK_SET_LIMIT, workBudget } from "./sessionHistory";
+
+const modules = import.meta.glob("../**/*.*s");
+const exerciseId = "shipped:exercise:barbell-bench-press";
+const DAY = 24 * 60 * 60 * 1000;
+const start = Date.UTC(2026, 0, 1, 9);
+const OVERSIZED = 1_150;
+
+type Row = { id: Id<"workoutSessions">; sets: number; oversized: boolean };
+
+/**
+ * 60 finished Strength Sessions for alice, newest first in `rows`. The
+ * newest 30 are 29 oversized ones (33,350 Sets, past Convex's 32,000-document
+ * read limit on their own) and one at exactly {@link WORK_SET_LIMIT}; older
+ * ones mix normal and oversized. A run makes activity pages mix sports
+ * (APP-2053). Convex's transaction limits are enforced.
+ */
+async function seed() {
+	// Enforce Convex's read and write limits, as production does.
+	const t = convexTest({ schema, modules, transactionLimits: true });
+	const rows: Row[] = [];
+	// Newest first: the first 30 rows hold 29 oversized sessions (33,350 Sets)
+	// and one at the limit; older rows are mostly normal.
+	const plan = Array.from({ length: 60 }, (_, index) =>
+		index === 10 || index === 45
+			? WORK_SET_LIMIT
+			: index < 30 || index % 5 === 0
+				? OVERSIZED
+				: 3,
+	);
+	for (let day = 0; day < plan.length; day++) {
+		const sets = plan[plan.length - 1 - day] ?? 0;
+		const at = start + day * DAY;
+		const id = await t.run(async (ctx) => {
+			const id = await ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				date: at,
+				startTime: at,
+				endTime: at + 45 * 60_000,
+				status: "completed",
+			});
+			for (let index = 0; index < sets; index++)
+				await ctx.db.insert("sets", {
+					userId: "alice",
+					sessionId: id,
+					exerciseId,
+					setNumber: index + 1,
+					reps: 5,
+					weight: index === 0 ? 40 : 100,
+					unit: "kg",
+					setType: index === 0 ? "warmup" : "working",
+					loggedAt: at + 60_000,
+				});
+			return id;
+		});
+		rows.unshift({ id, sets, oversized: sets > WORK_SET_LIMIT });
+	}
+	const run = await t.run(async (ctx) => {
+		const run = await ctx.db.insert("activities", {
+			userId: "alice",
+			clientEntryId: "run-1",
+			sport: "running",
+			occurredAt: start + 19.5 * DAY,
+			durationSeconds: 1800,
+			createdAt: start,
+			updatedAt: start,
+		});
+		await ctx.db.insert("enduranceActivityDetails", {
+			activityId: run,
+			userId: "alice",
+			distanceMeters: 5000,
+			sport: "running",
+			occurredAt: start + 19.5 * DAY,
+		});
+		return run;
+	});
+	expect(rows.filter((row) => row.oversized)).toHaveLength(34);
+	expect(rows.reduce((total, row) => total + row.sets, 0)).toBeGreaterThan(
+		32_000,
+	);
+	return { athlete: t.withIdentity({ subject: "alice" }), rows, run };
+}
+
+/** The work a normal row must carry, or none for an oversized one. */
+function work(row: Row) {
+	return row.oversized
+		? { setCount: undefined, volumeKg: undefined }
+		: { setCount: row.sets - 1, volumeKg: (row.sets - 1) * 500 };
+}
+
+// These seed tens of thousands of documents, which takes seconds on CI.
+const SEEDED = { timeout: 120_000 };
+
+describe("strength work reads stay bounded (APP-2053)", SEEDED, () => {
+	it("listRecentFinished keeps all 50 rows, with work only where complete", async () => {
+		const { athlete, rows } = await seed();
+		const recent = await athlete.query(api.workoutSessions.listRecentFinished, {
+			limit: 50,
+		});
+		expect(
+			recent.map(({ _id, setCount, volumeKg }) => ({
+				id: _id,
+				setCount,
+				volumeKg,
+			})),
+		).toEqual(rows.slice(0, 50).map((row) => ({ id: row.id, ...work(row) })));
+	});
+
+	it("listHistory pages through every session once at 50 rows a page", async () => {
+		const { athlete, rows } = await seed();
+		const seen: { id: string; setCount?: number; volumeKg?: number }[] = [];
+		const sizes: number[] = [];
+		let cursor: string | null = null;
+		for (;;) {
+			const page: FunctionReturnType<typeof api.workoutSessions.listHistory> =
+				await athlete.query(api.workoutSessions.listHistory, {
+					paginationOpts: { numItems: 50, cursor },
+				});
+			sizes.push(page.page.length);
+			seen.push(
+				...page.page.map(({ _id, setCount, volumeKg }) => ({
+					id: _id,
+					setCount,
+					volumeKg,
+				})),
+			);
+			if (page.isDone) break;
+			cursor = page.continueCursor;
+		}
+		expect(sizes).toEqual([50, 10]);
+		expect(seen).toEqual(rows.map((row) => ({ id: row.id, ...work(row) })));
+	});
+
+	it("activities.list keeps mixed 30-row pages whole with work only where complete", async () => {
+		const { athlete, rows, run } = await seed();
+		const seen: {
+			id: string;
+			setCount?: number;
+			volumeKg?: number;
+			recordCount?: number;
+		}[] = [];
+		const sizes: number[] = [];
+		let cursor: string | null = null;
+		for (;;) {
+			const page: FunctionReturnType<typeof api.activities.list> =
+				await athlete.query(api.activities.list, {
+					work: true,
+					limit: 30,
+					cursor,
+				});
+			sizes.push(page.items.length);
+			seen.push(
+				...page.items.map(({ id, setCount, volumeKg, recordCount }) => ({
+					id,
+					setCount,
+					volumeKg,
+					recordCount,
+				})),
+			);
+			if (page.isDone) break;
+			cursor = page.cursor;
+		}
+		// The run sits between day 20 and day 19, after 40 strength rows.
+		const expected = rows.map((row) => ({
+			id: row.id as string,
+			...work(row),
+			recordCount: row.oversized ? undefined : 0,
+		}));
+		expected.splice(40, 0, {
+			id: run,
+			setCount: undefined,
+			volumeKg: undefined,
+			recordCount: undefined,
+		});
+		expect(sizes).toEqual([30, 30, 1]);
+		expect(seen).toEqual(expected);
+	});
+
+	it("activities.list counts records on a normal session next to an oversized one", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const athlete = t.withIdentity({ subject: "alice" });
+		const routineId = await athlete.mutation(api.routines.create, {
+			name: "Push A",
+			exercises: [{ exerciseId, defaultSets: 1, defaultReps: 5 }],
+		});
+		const finished = async (weight: number) => {
+			const sessionId = await athlete.mutation(api.routines.startSession, {
+				routineId,
+			});
+			await athlete.mutation(api.sets.add, {
+				operationId: crypto.randomUUID(),
+				sessionId,
+				exerciseId,
+				setNumber: 1,
+				reps: 5,
+				weight,
+				unit: "kg",
+				setType: "working",
+			});
+			await athlete.mutation(api.workoutSessions.finish, { id: sessionId });
+			return sessionId;
+		};
+		const first = await finished(60);
+		const oversized = await insertSession(
+			t,
+			Date.now(),
+			Array.from({ length: WORK_SET_LIMIT + 1 }, () => ({ exerciseId })),
+		);
+		const second = await finished(70);
+		const { items } = await athlete.query(api.activities.list, {
+			work: true,
+			limit: 30,
+		});
+		const byId = new Map(items.map((item) => [item.id, item]));
+		expect(items).toHaveLength(3);
+		expect(byId.get(second)).toMatchObject({
+			setCount: 1,
+			volumeKg: 350,
+			recordCount: 1,
+		});
+		expect(byId.get(first)).toMatchObject({
+			setCount: 1,
+			volumeKg: 300,
+			recordCount: 0,
+		});
+		const { setCount, volumeKg, recordCount } = byId.get(oversized) ?? {};
+		expect({ setCount, volumeKg, recordCount }).toEqual({});
+	});
+});
+
+/** A finished Strength Session for alice on day `day` with these Sets. */
+async function insertSession(
+	t: ReturnType<typeof convexTest>,
+	at: number,
+	sets: { exerciseId: string; notes?: string }[],
+	{ planned = 0, wodNotes }: { planned?: number; wodNotes?: string } = {},
+) {
+	return t.run(async (ctx) => {
+		const id = await ctx.db.insert("workoutSessions", {
+			userId: "alice",
+			date: at,
+			startTime: at,
+			endTime: at + 45 * 60_000,
+			status: "completed",
+			// `planned` exercises of 100 Planned Sets each, a large session doc.
+			exercises: planned
+				? Array.from({ length: planned }, (_, index) => ({
+						exerciseId: `${exerciseId}-${index}`,
+						plannedSets: Array.from({ length: 100 }, () => ({
+							reps: 5,
+							weight: 100,
+							unit: "kg" as const,
+						})),
+					}))
+				: undefined,
+		});
+		if (wodNotes !== undefined) {
+			const wodId = await ctx.db.insert("wods", {
+				userId: "alice",
+				name: "Fran",
+				type: "forTime",
+				movements: [],
+				isDefault: false,
+			});
+			await ctx.db.insert("wodResults", {
+				userId: "alice",
+				wodId,
+				sessionId: id,
+				date: at,
+				rxScaled: "rx",
+				timeSeconds: 300,
+				notes: wodNotes,
+			});
+		}
+		for (const [index, set] of sets.entries())
+			await ctx.db.insert("sets", {
+				userId: "alice",
+				sessionId: id,
+				exerciseId: set.exerciseId,
+				setNumber: index + 1,
+				reps: 5,
+				weight: 100,
+				unit: "kg",
+				setType: "working",
+				loggedAt: at + 60_000,
+				notes: set.notes,
+			});
+		return id;
+	});
+}
+
+async function personalExercise(
+	t: ReturnType<typeof convexTest>,
+	name: string,
+	notes?: string,
+) {
+	return t.run((ctx) =>
+		ctx.db.insert("exercises", {
+			name,
+			muscleGroups: ["chest"],
+			category: "compound",
+			equipment: "barbell",
+			notes,
+			isDefault: false,
+			userId: "alice",
+		}),
+	);
+}
+
+/**
+ * Rows past the page's work budget: work stops at one row and every later row
+ * has none, so what shows is complete. `from` skips rows that never had work.
+ */
+function expectWorkPrefix(
+	rows: readonly { setCount?: number }[],
+	from = 0,
+): number {
+	const tail = rows.slice(from);
+	const withWork = tail.findIndex((row) => row.setCount === undefined);
+	const cut = withWork === -1 ? tail.length : withWork;
+	expect(cut).toBeGreaterThan(0);
+	expect(cut).toBeLessThan(tail.length);
+	for (const row of tail.slice(cut)) expect(row.setCount).toBeUndefined();
+	return cut;
+}
+
+describe("a page's work budget (APP-2053)", SEEDED, () => {
+	it("keeps 50-row lists of Sets with long notes within the byte limit", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const notes = "漢".repeat(500);
+		for (let day = 0; day < 50; day++)
+			await insertSession(
+				t,
+				start + day * DAY,
+				Array.from({ length: WORK_SET_LIMIT }, () => ({ exerciseId, notes })),
+			);
+		const athlete = t.withIdentity({ subject: "alice" });
+		const recent = await athlete.query(api.workoutSessions.listRecentFinished, {
+			limit: 50,
+		});
+		expect(recent).toHaveLength(50);
+		const cut = expectWorkPrefix(recent);
+		for (const row of recent.slice(0, cut))
+			expect(row).toMatchObject({
+				setCount: WORK_SET_LIMIT,
+				volumeKg: WORK_SET_LIMIT * 500,
+			});
+		const history = await athlete.query(api.workoutSessions.listHistory, {
+			paginationOpts: { numItems: 50, cursor: null },
+		});
+		expect(history.page.map((row) => row.setCount)).toEqual(
+			recent.map((row) => row.setCount),
+		);
+	});
+
+	it("keeps lookups of many Personal Exercises within the index range limit", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		for (let day = 0; day < 29; day++) {
+			const sets = [];
+			for (let index = 0; index < 145; index++)
+				sets.push({
+					exerciseId: await personalExercise(t, `Lift ${day}.${index}`),
+				});
+			await insertSession(t, start + day * DAY, sets);
+		}
+		await insertSession(
+			t,
+			start + 29 * DAY,
+			Array.from({ length: 650 }, () => ({ exerciseId })),
+		);
+		const { items } = await t
+			.withIdentity({ subject: "alice" })
+			.query(api.activities.list, { work: true, limit: 30 });
+		expect(items).toHaveLength(30);
+		expect(items[0]?.setCount).toBeUndefined();
+		const cut = expectWorkPrefix(items, 1);
+		for (const row of items.slice(1, cut + 1))
+			expect(row).toMatchObject({ setCount: 145, recordCount: 0 });
+	});
+
+	it("keeps lookups of large Personal Exercises within the byte limit", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		for (let day = 0; day < 29; day++)
+			await insertSession(t, start + day * DAY, [
+				{
+					exerciseId: await personalExercise(
+						t,
+						`Lift ${day}`,
+						"x".repeat(600_000),
+					),
+				},
+			]);
+		await insertSession(
+			t,
+			start + 29 * DAY,
+			Array.from({ length: 650 }, () => ({ exerciseId })),
+		);
+		const { items } = await t
+			.withIdentity({ subject: "alice" })
+			.query(api.activities.list, { work: true, limit: 30 });
+		expect(items).toHaveLength(30);
+		expectWorkPrefix(items, 1);
+	});
+
+	it("leaves room for the page's own large documents and WOD results", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const notes = "漢".repeat(500);
+		const long = (length: number) =>
+			Array.from({ length }, () => ({ exerciseId, notes }));
+		for (let day = 0; day < 29; day++)
+			await insertSession(t, start + day * DAY, long(1_100), {
+				wodNotes: "x".repeat(350_000),
+			});
+		const newest = await insertSession(t, start + 29 * DAY, long(10), {
+			wodNotes: "x".repeat(350_000),
+		});
+		const { items } = await t
+			.withIdentity({ subject: "alice" })
+			.query(api.activities.list, { work: true, limit: 30 });
+		expect(items).toHaveLength(30);
+		expect(items[0]).toMatchObject({
+			id: newest,
+			setCount: 10,
+			hasWodResult: true,
+		});
+		expect(items.every((item) => item.hasWodResult)).toBe(true);
+	});
+
+	it("leaves room for large session plans in both 50-row lists", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const notes = "漢".repeat(500);
+		const long = (length: number) =>
+			Array.from({ length }, () => ({ exerciseId, notes }));
+		for (let day = 0; day < 49; day++)
+			await insertSession(t, start + day * DAY, long(650), { planned: 60 });
+		const newest = await insertSession(t, start + 49 * DAY, long(10), {
+			planned: 60,
+		});
+		const athlete = t.withIdentity({ subject: "alice" });
+		const recent = await athlete.query(api.workoutSessions.listRecentFinished, {
+			limit: 50,
+		});
+		expect(recent).toHaveLength(50);
+		expect(recent[0]).toMatchObject({ _id: newest, setCount: 10 });
+		const history = await athlete.query(api.workoutSessions.listHistory, {
+			paginationOpts: { numItems: 50, cursor: null },
+		});
+		expect(history.page).toHaveLength(50);
+		expect(history.page[0]).toMatchObject({ _id: newest, setCount: 10 });
+	});
+
+	it("keeps work for a normal session after 29 oversized ones with long notes", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const notes = "漢".repeat(500);
+		const normal = await insertSession(t, start, [{ exerciseId }]);
+		for (let day = 1; day < 30; day++)
+			await insertSession(
+				t,
+				start + day * DAY,
+				Array.from({ length: 1_150 }, () => ({ exerciseId, notes })),
+			);
+		const athlete = t.withIdentity({ subject: "alice" });
+		const expected = { setCount: 1, volumeKg: 500 };
+		const { items } = await athlete.query(api.activities.list, {
+			work: true,
+			limit: 30,
+		});
+		expect(items[items.length - 1]).toMatchObject({ id: normal, ...expected });
+		const recent = await athlete.query(api.workoutSessions.listRecentFinished, {
+			limit: 50,
+		});
+		expect(recent[recent.length - 1]).toMatchObject({
+			_id: normal,
+			...expected,
+		});
+		const history = await athlete.query(api.workoutSessions.listHistory, {
+			paginationOpts: { numItems: 50, cursor: null },
+		});
+		expect(history.page[history.page.length - 1]).toMatchObject({
+			_id: normal,
+			...expected,
+		});
+	});
+
+	it("gives no row work when the backend cannot report its usage", async () => {
+		const failing = {
+			meta: {
+				getTransactionMetrics: () => Promise.reject(new Error("unsupported")),
+			},
+		} as unknown as QueryCtx;
+		expect(await workBudget(failing)).toMatchObject({ exhausted: true });
+		const malformed = {
+			meta: { getTransactionMetrics: async () => ({}) },
+		} as unknown as QueryCtx;
+		expect(await workBudget(malformed)).toMatchObject({ exhausted: true });
+	});
+});
