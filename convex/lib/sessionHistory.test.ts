@@ -96,7 +96,10 @@ function work(row: Row) {
 		: { setCount: row.sets - 1, volumeKg: (row.sets - 1) * 500 };
 }
 
-describe("strength work reads stay bounded (APP-2053)", () => {
+// These seed tens of thousands of documents, which takes seconds on CI.
+const SEEDED = { timeout: 120_000 };
+
+describe("strength work reads stay bounded (APP-2053)", SEEDED, () => {
 	it("listRecentFinished keeps all 50 rows, with work only where complete", async () => {
 		const { athlete, rows } = await seed();
 		const recent = await athlete.query(api.workoutSessions.listRecentFinished, {
@@ -329,7 +332,7 @@ function expectWorkPrefix(
 	return cut;
 }
 
-describe("a page's work budget (APP-2053)", () => {
+describe("a page's work budget (APP-2053)", SEEDED, () => {
 	it("keeps 50-row lists of Sets with long notes within the byte limit", async () => {
 		const t = convexTest({ schema, modules, transactionLimits: true });
 		const notes = "漢".repeat(500);
