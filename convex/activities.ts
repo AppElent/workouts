@@ -5,7 +5,11 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
-import { type ExerciseCache, strengthWork } from "./lib/sessionHistory";
+import {
+	type StrengthWork,
+	strengthWork,
+	workBudget,
+} from "./lib/sessionHistory";
 import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
@@ -309,23 +313,32 @@ export const list = query({
 			enduranceIndex === endurance.length &&
 			strength.length < limit &&
 			endurance.length < limit;
-		const exercises: ExerciseCache = new Map();
+		// Work one row at a time, in page order, against one budget (APP-2053).
+		const budget = workBudget();
+		const rowWork: (StrengthWork | undefined)[] = [];
+		for (const { session } of items)
+			rowWork.push(
+				work && session
+					? await strengthWork(ctx, userId, session, budget)
+					: undefined,
+			);
 		return {
 			items: await Promise.all(
-				items.map(async ({ creationTime: _creationTime, session, ...entry }) =>
-					work && session
-						? {
-								...entry,
-								...(await strengthWork(ctx, userId, session, exercises)),
-								hasWodResult: !!(await ctx.db
-									.query("wodResults")
-									.withIndex("by_session", (q) =>
-										q.eq("sessionId", session._id),
-									)
-									.filter((q) => q.eq(q.field("userId"), userId))
-									.first()),
-							}
-						: entry,
+				items.map(
+					async ({ creationTime: _creationTime, session, ...entry }, index) =>
+						work && session
+							? {
+									...entry,
+									...rowWork[index],
+									hasWodResult: !!(await ctx.db
+										.query("wodResults")
+										.withIndex("by_session", (q) =>
+											q.eq("sessionId", session._id),
+										)
+										.filter((q) => q.eq(q.field("userId"), userId))
+										.first()),
+								}
+							: entry,
 				),
 			),
 			cursor: isDone ? null : JSON.stringify(state),

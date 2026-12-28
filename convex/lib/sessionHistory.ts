@@ -1,5 +1,6 @@
 import { isTimedExercise, pastRecord, workingVolume } from "@foundry/core";
-import { type Infer, v } from "convex/values";
+import { getShippedExercise } from "@foundry/core/exercises";
+import { getDocumentSize, type Infer, type Value, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { resolveExercise } from "./exerciseCatalog";
@@ -10,60 +11,118 @@ export const sessionSummaryValidator = v.object({
 	date: v.number(),
 	name: v.optional(v.string()),
 	durationSeconds: v.number(),
-	/** Absent when the session has more Sets than {@link WORK_SET_LIMIT}. */
+	/** Absent when unavailable: see {@link strengthWork}. */
 	setCount: v.optional(v.number()),
-	/** Absent when the session has more Sets than {@link WORK_SET_LIMIT}. */
+	/** Absent when unavailable: see {@link strengthWork}. */
 	volumeKg: v.optional(v.number()),
 });
 
 /**
- * The most Sets a list reads per Strength Session for its work (APP-2053). A
- * 50-row page then reads at most about 10,000 Sets, well inside Convex's
- * document and byte read limits. A session with more Sets stays listed
- * without its work, so a partial total never reads as the whole.
+ * The most Sets a list reads per Strength Session for its work (APP-2053),
+ * so a 50-row page reads at most about 10,000 Sets. A session with more stays
+ * listed without its work, so a partial total never reads as the whole.
  */
 export const WORK_SET_LIMIT = 200;
 
 type ResolvedExercise = Awaited<ReturnType<typeof resolveExercise>>;
 
+const MiB = 1 << 20;
+/** Convex's largest document. */
+const MAX_DOCUMENT_BYTES = MiB;
 /**
- * Exercises resolved once per query, shared across the sessions it reads. It
- * holds the lookups themselves, so sessions read in parallel share one.
+ * A generous ceiling on one Set: a 500-character note (`SET_NOTE_LENGTH`) is
+ * at most 1,500 UTF-8 bytes, the other fields well under 1 KiB.
  */
-export type ExerciseCache = Map<string, Promise<ResolvedExercise>>;
+const MAX_SET_BYTES = 4 * 1024;
+/**
+ * What one query may read for strength work, out of Convex's 16 MiB and
+ * 4,096 index ranges, leaving the rest for the page itself (sessions,
+ * activities, routines, WOD results).
+ */
+const WORK_BYTES = 8 * MiB;
+const WORK_LOOKUPS = 2_000;
+
+/**
+ * One query's allowance for strength work, shared by its rows in page order
+ * (APP-2053), with the Exercises it resolved. Before each read it reserves
+ * the most that read can cost; once a read no longer fits, that row and every
+ * later one come without work, so the page itself always loads.
+ */
+export type WorkBudget = {
+	bytes: number;
+	lookups: number;
+	exhausted: boolean;
+	exercises: Map<string, ResolvedExercise>;
+};
+
+export function workBudget(): WorkBudget {
+	return {
+		bytes: WORK_BYTES,
+		lookups: WORK_LOOKUPS,
+		exhausted: false,
+		exercises: new Map(),
+	};
+}
+
+/** Takes a read worth at most `reserve` bytes from the budget, if it fits. */
+function reserve(budget: WorkBudget, bytes: number) {
+	if (budget.exhausted || budget.bytes < bytes || budget.lookups < 1)
+		budget.exhausted = true;
+	else budget.lookups--;
+	return !budget.exhausted;
+}
+
+function spend(budget: WorkBudget, docs: readonly Record<string, Value>[]) {
+	for (const doc of docs) budget.bytes -= getDocumentSize(doc);
+}
+
+export type StrengthWork = {
+	setCount?: number;
+	volumeKg?: number;
+	recordCount?: number;
+};
 
 /**
  * A Strength Session's logged work: working Sets, work volume, and how many of
  * its exercises set a new record against the references the session started
  * with (as `/summary` counts them with `pastRecord`). Pass `records: false`
- * to skip the record count. Reads at most {@link WORK_SET_LIMIT} Sets: a
- * session with more returns no work at all, as `{}`.
+ * to skip the record count. Returns `{}`, no work at all, for a session with
+ * more than {@link WORK_SET_LIMIT} Sets or once `budget` runs out. Call it
+ * for one row at a time, in page order.
  */
 export async function strengthWork(
 	ctx: QueryCtx,
 	userId: string,
 	session: Doc<"workoutSessions">,
-	exercises: ExerciseCache,
+	budget: WorkBudget,
 	{ records = true }: { records?: boolean } = {},
-) {
+): Promise<StrengthWork> {
+	if (!reserve(budget, (WORK_SET_LIMIT + 1) * MAX_SET_BYTES)) return {};
 	const sets = await ctx.db
 		.query("sets")
 		.withIndex("by_session", (q) => q.eq("sessionId", session._id))
 		.take(WORK_SET_LIMIT + 1);
+	spend(budget, sets);
 	if (sets.length > WORK_SET_LIMIT) return {};
 	const ids = [...new Set(sets.map((set) => set.exerciseId))];
-	for (const id of ids)
-		if (!exercises.has(id)) exercises.set(id, resolveExercise(ctx, id, userId));
-	const resolved = new Map(
-		await Promise.all(
-			ids.map(async (id) => [id, await exercises.get(id)] as const),
-		),
-	);
+	for (const id of ids) {
+		if (budget.exercises.has(id)) continue;
+		const shipped = getShippedExercise(id);
+		if (shipped) {
+			budget.exercises.set(id, shipped);
+			continue;
+		}
+		if (!reserve(budget, MAX_DOCUMENT_BYTES)) return {};
+		const exercise = await resolveExercise(ctx, id, userId);
+		if (exercise) spend(budget, [exercise]);
+		budget.exercises.set(id, exercise);
+	}
+	const resolved = (id: string) => budget.exercises.get(id);
 	const recordCount = records
 		? ids.filter((id) =>
 				pastRecord(
 					sets.filter((set) => set.exerciseId === id),
-					resolved.get(id),
+					resolved(id),
 					session.exercises?.find((entry) => entry.exerciseId === id)
 						?.references,
 				),
@@ -72,7 +131,7 @@ export async function strengthWork(
 	return {
 		setCount: sets.filter((set) => set.setType !== "warmup").length,
 		volumeKg: Math.round(
-			workingVolume(sets, (id) => isTimedExercise(resolved.get(id) ?? null)),
+			workingVolume(sets, (id) => isTimedExercise(resolved(id) ?? null)),
 		),
 		recordCount,
 	};
@@ -87,15 +146,8 @@ export async function sessionSummary(
 	ctx: QueryCtx,
 	userId: string,
 	session: Doc<"workoutSessions">,
-	exercises: ExerciseCache,
+	work: StrengthWork,
 ): Promise<Infer<typeof sessionSummaryValidator>> {
-	const { setCount, volumeKg } = await strengthWork(
-		ctx,
-		userId,
-		session,
-		exercises,
-		{ records: false },
-	);
 	const routine = session.routineId
 		? await ctx.db.get(session.routineId)
 		: null;
@@ -108,7 +160,29 @@ export async function sessionSummary(
 			session.endTime === undefined
 				? 0
 				: Math.max(0, Math.round((session.endTime - session.startTime) / 1000)),
-		setCount,
-		volumeKg,
+		setCount: work.setCount,
+		volumeKg: work.volumeKg,
 	};
+}
+
+/**
+ * {@link sessionSummary} for a page of sessions: their work one at a time in
+ * page order against one {@link WorkBudget}, then the rest in parallel.
+ */
+export async function sessionSummaries(
+	ctx: QueryCtx,
+	userId: string,
+	sessions: readonly Doc<"workoutSessions">[],
+) {
+	const budget = workBudget();
+	const work: StrengthWork[] = [];
+	for (const session of sessions)
+		work.push(
+			await strengthWork(ctx, userId, session, budget, { records: false }),
+		);
+	return Promise.all(
+		sessions.map((session, index) =>
+			sessionSummary(ctx, userId, session, work[index] ?? {}),
+		),
+	);
 }
