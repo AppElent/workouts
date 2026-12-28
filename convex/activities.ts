@@ -5,11 +5,7 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
-import {
-	type StrengthWork,
-	strengthWork,
-	workBudget,
-} from "./lib/sessionHistory";
+import { strengthWork, workBudget } from "./lib/sessionHistory";
 import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
@@ -313,34 +309,45 @@ export const list = query({
 			enduranceIndex === endurance.length &&
 			strength.length < limit &&
 			endurance.length < limit;
-		// Work one row at a time, in page order, against one budget (APP-2053).
-		const budget = workBudget();
-		const rowWork: (StrengthWork | undefined)[] = [];
-		for (const { session } of items)
-			rowWork.push(
-				work && session
-					? await strengthWork(ctx, userId, session, budget)
+		if (!work)
+			return {
+				items: items.map(
+					({ creationTime: _creationTime, session: _session, ...entry }) =>
+						entry,
+				),
+				cursor: isDone ? null : JSON.stringify(state),
+				isDone,
+			};
+		const wodResults = await Promise.all(
+			items.map(async ({ session }) =>
+				session
+					? !!(await ctx.db
+							.query("wodResults")
+							.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+							.filter((q) => q.eq(q.field("userId"), userId))
+							.first())
 					: undefined,
+			),
+		);
+		// Work last, one row at a time in page order, from what the page left
+		// of Convex's read limits (APP-2053).
+		const budget = await workBudget(ctx);
+		const enriched = [];
+		for (const [
+			index,
+			{ creationTime: _creationTime, session, ...entry },
+		] of items.entries())
+			enriched.push(
+				session
+					? {
+							...entry,
+							...(await strengthWork(ctx, userId, session, budget)),
+							hasWodResult: wodResults[index],
+						}
+					: entry,
 			);
 		return {
-			items: await Promise.all(
-				items.map(
-					async ({ creationTime: _creationTime, session, ...entry }, index) =>
-						work && session
-							? {
-									...entry,
-									...rowWork[index],
-									hasWodResult: !!(await ctx.db
-										.query("wodResults")
-										.withIndex("by_session", (q) =>
-											q.eq("sessionId", session._id),
-										)
-										.filter((q) => q.eq(q.field("userId"), userId))
-										.first()),
-								}
-							: entry,
-				),
-			),
+			items: enriched,
 			cursor: isDone ? null : JSON.stringify(state),
 			isDone,
 		};

@@ -30,9 +30,9 @@ a run or ride keeps its best-effort badges. VoiceOver reads a row as one
 sentence. `activities.list` derives `setCount`, `volumeKg` and `recordCount` for
 strength rows (records as `/summary` counts them); no schema change. Work is
 bounded (APP-2053): a session with more than 200 Sets stays listed without its
-work rather than with a partial total, and rows take their work in page order
-from one read budget, so once it runs out the remaining rows come without work
-and the page still loads. Web History and Home's recent sessions
+work rather than with a partial total. Each query reads its work last, row by
+row in page order, from what it has left of Convex's read limits; once a read
+no longer fits, the remaining rows come without work and the page still loads. Web History and Home's recent sessions
 (`workoutSessions.listHistory`, `listRecentFinished`) follow the same rules.
 On enriched pages, a session with a linked WOD result uses the WOD flame
 and spoken type while keeping the Strength filter and summary route.
