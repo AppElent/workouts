@@ -5,8 +5,9 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
 import schema from "../schema";
-import { WORK_SET_LIMIT } from "./sessionHistory";
+import { WORK_SET_LIMIT, workBudget } from "./sessionHistory";
 
 const modules = import.meta.glob("../**/*.*s");
 const exerciseId = "shipped:exercise:barbell-bench-press";
@@ -488,5 +489,18 @@ describe("a page's work budget (APP-2053)", SEEDED, () => {
 			_id: normal,
 			...expected,
 		});
+	});
+
+	it("gives no row work when the backend cannot report its usage", async () => {
+		const failing = {
+			meta: {
+				getTransactionMetrics: () => Promise.reject(new Error("unsupported")),
+			},
+		} as unknown as QueryCtx;
+		expect(await workBudget(failing)).toMatchObject({ exhausted: true });
+		const malformed = {
+			meta: { getTransactionMetrics: async () => ({}) },
+		} as unknown as QueryCtx;
+		expect(await workBudget(malformed)).toMatchObject({ exhausted: true });
 	});
 });

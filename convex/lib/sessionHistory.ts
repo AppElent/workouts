@@ -39,8 +39,6 @@ const MAX_SET_BYTES = 4 * 1024;
  * building its result.
  */
 const MARGIN = { bytes: 256 * 1024, lookups: 32, documents: 256 };
-/** When the backend cannot report its usage: a conservative share. */
-const FALLBACK = { bytes: 6 * MiB, lookups: 1_500, documents: 15_000 };
 
 /**
  * One query's allowance for strength work, shared by its rows in page order
@@ -59,19 +57,27 @@ export type WorkBudget = {
 };
 
 export async function workBudget(ctx: QueryCtx): Promise<WorkBudget> {
-	let left = FALLBACK;
+	const budget = {
+		bytes: 0,
+		lookups: 0,
+		documents: 0,
+		// Without the backend's usage, no row gets work: no share is safe.
+		exhausted: true,
+		exercises: new Map(),
+	};
 	try {
 		const metrics = await ctx.meta.getTransactionMetrics();
-		const reported = {
+		const left = {
 			bytes: metrics.bytesRead.remaining - MARGIN.bytes,
 			lookups: metrics.databaseQueries.remaining - MARGIN.lookups,
 			documents: metrics.documentsRead.remaining - MARGIN.documents,
 		};
-		if (Object.values(reported).every(Number.isFinite)) left = reported;
+		if (Object.values(left).every(Number.isFinite))
+			return { ...budget, ...left, exhausted: false };
 	} catch {
-		// Keep the fallback.
+		// Keep the exhausted budget.
 	}
-	return { ...left, exhausted: false, exercises: new Map() };
+	return budget;
 }
 
 /** Takes a read of at most `documents` documents and `bytes` bytes, if it fits. */
