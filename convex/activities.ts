@@ -19,6 +19,7 @@ const summaryValidator = v.object({
 	setCount: v.optional(v.number()),
 	volumeKg: v.optional(v.number()),
 	recordCount: v.optional(v.number()),
+	hasWodResult: v.optional(v.boolean()),
 });
 
 /** The largest page `list` enriches with strength work. */
@@ -315,6 +316,13 @@ export const list = query({
 						? {
 								...entry,
 								...(await strengthWork(ctx, userId, session, exercises)),
+								hasWodResult: !!(await ctx.db
+									.query("wodResults")
+									.withIndex("by_session", (q) =>
+										q.eq("sessionId", session._id),
+									)
+									.filter((q) => q.eq(q.field("userId"), userId))
+									.first()),
 							}
 						: entry,
 				),

@@ -3,12 +3,15 @@ import { fireEvent, screen, within } from "@testing-library/react-native";
 import { useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
 import type { ReactElement } from "react";
+import { Text } from "react-native";
 import { useActiveSession } from "../../../data/session-data";
 import { LocaleProvider } from "../../../i18n";
 import { renderScreen } from "../../../test-support/render-screen";
 import { renderThemed } from "../../../test-support/render-themed";
+import * as textSize from "../../../ui/use-large-text";
 import { activityWeek } from "../activity/activity-week";
 import { useActivityPages } from "../activity/use-activity-pages";
+import { NextUpCard } from "../rotation/next-up-card";
 import { HomeScreen, weekDelta } from "./home-screen";
 
 const mockPush = jest.fn();
@@ -23,7 +26,9 @@ jest.mock("../../../data/session-data", () => ({
 	useActiveSession: jest.fn(),
 }));
 // Next up has its own tests (rotation/next-up-card.test.tsx).
-jest.mock("../rotation/next-up-card", () => ({ NextUpCard: () => null }));
+jest.mock("../rotation/next-up-card", () => ({
+	NextUpCard: jest.fn(() => null),
+}));
 
 const render = (ui: ReactElement) =>
 	renderThemed(ui, { wrapper: LocaleProvider });
@@ -126,6 +131,27 @@ it("puts the active session first, then this week, then recent activities", asyn
 	});
 });
 
+it.each([
+	[false, ["Next up", "This week"]],
+	[true, ["This week", "Next up"]],
+] as const)(
+	"orders idle Home with large text set to %s",
+	async (large, order) => {
+		const size = jest.spyOn(textSize, "useLargeText").mockReturnValue(large);
+		jest.mocked(NextUpCard).mockReturnValue(<Text>Next up</Text>);
+		try {
+			pages([lift, run]);
+			await render(<HomeScreen />);
+			const texts = textsInOrder(screen.toJSON() as Node);
+			const cards = ["Start activity", ...order, "Recent activities"];
+			expect(texts.filter((text) => cards.includes(text))).toEqual(cards);
+		} finally {
+			size.mockRestore();
+			jest.mocked(NextUpCard).mockReturnValue(null);
+		}
+	},
+);
+
 it("compares this week with last week", async () => {
 	pages([lift, run], [lift, run], [run]);
 	await render(<HomeScreen />);
@@ -199,4 +225,22 @@ it("offers today's weigh-in on the week card only while it is missing (APP-1221)
 	await renderScreen(<HomeScreen />);
 	expect(screen.queryByTestId("home-week")).toBeNull();
 	expect(screen.getByTestId("home-weigh-in")).toBeTruthy();
+});
+
+it("identifies a WOD independently of its title and opens the session summary", async () => {
+	pages([
+		{ ...lift, hasWodResult: true },
+		{ ...lift, id: "other", title: "WOD prep" },
+	]);
+	await renderScreen(<HomeScreen />);
+	const row = screen.getByTestId("activity-row-wod");
+	expect(row.props.accessibilityLabel).toContain("Push A, WOD,");
+	expect(
+		screen.getByTestId("activity-row-strength").props.accessibilityLabel,
+	).toContain("WOD prep, Strength session,");
+	await fireEvent.press(row);
+	expect(mockPush).toHaveBeenCalledWith({
+		pathname: "/summary",
+		params: { id: lift.id },
+	});
 });

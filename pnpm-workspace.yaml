@@ -168,3 +168,9 @@ allowBuilds:
 
 patchedDependencies:
   convex-helpers@0.1.138: patches/convex-helpers@0.1.138.patch
+
+# The widget plugin requires this devDependency while loading the Expo config.
+packageExtensions:
+  "@bacons/apple-targets@5.0.0":
+    dependencies:
+      "@expo/image-utils": "^0.12.7"

@@ -75,7 +75,7 @@ async function pendingOriginals(ctx: QueryCtx, userId: string) {
 		.order("desc")) {
 		rows.push(row);
 		bytes += getDocumentSize(row);
-		if (rows.length >= 5000 || bytes >= 2 * 1024 * 1024) break;
+		if (rows.length >= 8000 || bytes >= 4 * 1024 * 1024) break;
 	}
 	return rows;
 }
@@ -287,30 +287,23 @@ export const list = query({
 		const missing = new Set<Id<"bodyMetrics">>();
 		const needWeight = !page.some(countsAsWeight);
 		const needFat = !page.some((row) => row.bodyFatPct !== undefined);
-		if (originals) {
-			const counted = markUncountedWeights(originals, utcOffsetMinutes);
-			const weight = counted.find(countsAsWeight);
-			const fat = counted.find((row) => row.bodyFatPct !== undefined);
-			if (needWeight && weight) missing.add(weight._id);
-			if (needFat && fat) missing.add(fat._id);
-		} else {
-			if (needWeight) {
-				const newest = await ctx.db
-					.query("bodyWeights")
-					.withIndex("by_user_date", (q) => q.eq("userId", userId))
-					.order("desc")
-					.first();
-				if (newest) {
-					const manual = newest.source
-						? await manualOnDay(ctx, userId, newest.date, utcOffsetMinutes)
-						: null;
-					missing.add((manual ?? newest).metricId);
-				}
+		if (originals) return markUncountedWeights(originals, utcOffsetMinutes);
+		if (needWeight) {
+			const newest = await ctx.db
+				.query("bodyWeights")
+				.withIndex("by_user_date", (q) => q.eq("userId", userId))
+				.order("desc")
+				.first();
+			if (newest) {
+				const manual = newest.source
+					? await manualOnDay(ctx, userId, newest.date, utcOffsetMinutes)
+					: null;
+				missing.add((manual ?? newest).metricId);
 			}
-			if (needFat) {
-				const fat = await newestBodyFat(ctx, userId);
-				if (fat) missing.add(fat.metricId);
-			}
+		}
+		if (needFat) {
+			const fat = await newestBodyFat(ctx, userId);
+			if (fat) missing.add(fat.metricId);
 		}
 		for (const id of missing) {
 			const row = await ctx.db.get(id);
@@ -387,8 +380,10 @@ export const add = mutation({
 			ctx,
 			userId,
 			{ operationId, kind: "bodyMetric", payload: args },
-			() =>
-				insertMetric(ctx, {
+			() => {
+				if (args.notes && args.notes.length > 16_384)
+					throw appError("invalid", "notes");
+				return insertMetric(ctx, {
 					userId,
 					date: args.date ?? Date.now(),
 					weight: args.weight,
@@ -396,7 +391,8 @@ export const add = mutation({
 					bodyFatPct: args.bodyFatPct,
 					measurements: args.measurements,
 					notes: args.notes,
-				}),
+				});
+			},
 		);
 	},
 });

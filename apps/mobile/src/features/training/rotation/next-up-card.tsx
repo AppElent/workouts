@@ -13,6 +13,7 @@ import { Card, Eyebrow } from "../../../ui/coach";
 import { TextAction } from "../../../ui/form";
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
+import { useLargeText } from "../../../ui/use-large-text";
 import { useWriteFailureMessage } from "../../../ui/use-screen-write";
 import { useStartStrengthSession } from "../use-start-strength-session";
 import { formatTopSet } from "./rotation-format";
@@ -27,6 +28,7 @@ const SKIP_REPEAT_MS = 800;
  */
 export function NextUpCard() {
 	const router = useRouter();
+	const large = useLargeText();
 	const errorMessage = useWriteFailureMessage();
 	const toast = useToast();
 	const { locale, t } = useI18n();
@@ -98,7 +100,11 @@ export function NextUpCard() {
 				</View>
 			) : null}
 			<View
-				style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+				style={{
+					flexDirection: large ? "column" : "row",
+					alignItems: large ? "stretch" : "center",
+					gap: spacing.sm,
+				}}
 			>
 				<PrimaryButton
 					label={copy.start}
@@ -106,7 +112,7 @@ export function NextUpCard() {
 					onPress={() => void play()}
 					loading={pending}
 					disabled={pending || busy}
-					style={{ flex: 1 }}
+					style={large ? undefined : { flex: 1 }}
 					testID="next-up-start"
 				/>
 				<TextAction

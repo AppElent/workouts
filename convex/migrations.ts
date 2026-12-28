@@ -13,7 +13,7 @@ export const migrations = new Migrations<DataModel, typeof schema>(
 	{ schema },
 );
 
-// Retire once all deployments have completed the APP-2049 backfill.
+// Retire after the narrow PR merges and all deployments confirm completion.
 export const backfillBodyReadings = migrations.define({
 	table: "bodyMetrics",
 	batchSize: 8,

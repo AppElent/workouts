@@ -403,6 +403,9 @@ export const applyOperation = mutation({
 		...operationArgs,
 		version: legacyEnvelopeVersion,
 		includeDays: legacyIncludeDays,
+		checkedCombo: v.optional(
+			v.object({ revision: v.number(), request: v.string() }),
+		),
 	},
 	returns: v.object({
 		entryIds: v.array(v.id("nutritionDiaryEntries")),
@@ -411,15 +414,47 @@ export const applyOperation = mutation({
 		// still hold its day snapshots. Current results never carry it.
 		days: v.optional(v.array(v.any())),
 	}),
-	handler: async (ctx, { operationId, includeDays, ...envelope }) => {
+	handler: async (
+		ctx,
+		{ operationId, includeDays, checkedCombo, ...envelope },
+	) => {
 		const userId = await requireSubject(ctx, envelope.expectedSubject);
 		// The receipt keeps a legacy `version`, as the previous server did, so a
 		// retry that spans the deploy still matches its first attempt.
+		if (checkedCombo && checkedCombo.request.length > 4096)
+			throw appError("tooLarge", "request");
 		const result = await withOperationReceipt(
 			ctx,
 			"nutritionDiaryOperationReceipts",
-			{ userId, operationId, payload: envelope },
+			{
+				userId,
+				operationId,
+				payload: checkedCombo
+					? { comboRequest: checkedCombo.request }
+					: envelope,
+			},
 			async () => {
+				if (checkedCombo) {
+					const op = envelope.operation;
+					if (op.kind !== "createBatch" || op.replaces)
+						throw appError("invalid", "operation");
+					const id = op.entries[0]?.comboGroup?.comboId;
+					if (
+						!id ||
+						op.entries.some((entry) => entry.comboGroup?.comboId !== id)
+					)
+						throw appError("invalid", "comboGroup");
+					const combo = await ctx.db
+						.query("nutritionLibraryRecords")
+						.withIndex("by_user_and_record", (q) =>
+							q.eq("userId", userId).eq("recordId", id),
+						)
+						.unique();
+					if (!combo || combo.deleted || combo.recordKind !== "combo")
+						throw appError("notFound");
+					if (combo.revision !== checkedCombo.revision)
+						throw appError("operationConflict");
+				}
 				const { dates, ...entries } = await apply(
 					ctx,
 					userId,
