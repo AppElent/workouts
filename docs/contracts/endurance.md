@@ -28,7 +28,10 @@ distance and speed for a ride. At large text sizes the metric moves under the
 title. A strength row with new records wears the trophy badge with their count;
 a run or ride keeps its best-effort badges. VoiceOver reads a row as one
 sentence. `activities.list` derives `setCount`, `volumeKg` and `recordCount` for
-strength rows (records as `/summary` counts them); no schema change.
+strength rows (records as `/summary` counts them); no schema change. Each row
+reads at most 200 Sets (APP-2053): a larger session stays listed without its
+work rather than with a partial total. Web History and Home's recent sessions
+(`workoutSessions.listHistory`, `listRecentFinished`) follow the same bound.
 On enriched pages, a session with a linked WOD result uses the WOD flame
 and spoken type while keeping the Strength filter and summary route.
 At large text sizes Home omits the introductory date and greeting, caps

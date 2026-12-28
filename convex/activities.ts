@@ -241,7 +241,8 @@ export const list = query({
 		limit: v.optional(v.number()),
 		/**
 		 * Sets, volume and records per strength row, for typed rows. It reads
-		 * every Set on the page, so it is opt-in and caps `limit` at
+		 * up to `WORK_SET_LIMIT` Sets per row (a larger session's row comes
+		 * without its work), so it is opt-in and caps `limit` at
 		 * {@link WORK_LIMIT}.
 		 */
 		work: v.optional(v.boolean()),

@@ -10,9 +10,19 @@ export const sessionSummaryValidator = v.object({
 	date: v.number(),
 	name: v.optional(v.string()),
 	durationSeconds: v.number(),
-	setCount: v.number(),
-	volumeKg: v.number(),
+	/** Absent when the session has more Sets than {@link WORK_SET_LIMIT}. */
+	setCount: v.optional(v.number()),
+	/** Absent when the session has more Sets than {@link WORK_SET_LIMIT}. */
+	volumeKg: v.optional(v.number()),
 });
+
+/**
+ * The most Sets a list reads per Strength Session for its work (APP-2053). A
+ * 50-row page then reads at most about 10,000 Sets, well inside Convex's
+ * document and byte read limits. A session with more Sets stays listed
+ * without its work, so a partial total never reads as the whole.
+ */
+export const WORK_SET_LIMIT = 200;
 
 type ResolvedExercise = Awaited<ReturnType<typeof resolveExercise>>;
 
@@ -26,7 +36,8 @@ export type ExerciseCache = Map<string, Promise<ResolvedExercise>>;
  * A Strength Session's logged work: working Sets, work volume, and how many of
  * its exercises set a new record against the references the session started
  * with (as `/summary` counts them with `pastRecord`). Pass `records: false`
- * to skip the record count.
+ * to skip the record count. Reads at most {@link WORK_SET_LIMIT} Sets: a
+ * session with more returns no work at all, as `{}`.
  */
 export async function strengthWork(
 	ctx: QueryCtx,
@@ -38,7 +49,8 @@ export async function strengthWork(
 	const sets = await ctx.db
 		.query("sets")
 		.withIndex("by_session", (q) => q.eq("sessionId", session._id))
-		.collect();
+		.take(WORK_SET_LIMIT + 1);
+	if (sets.length > WORK_SET_LIMIT) return {};
 	const ids = [...new Set(sets.map((set) => set.exerciseId))];
 	for (const id of ids)
 		if (!exercises.has(id)) exercises.set(id, resolveExercise(ctx, id, userId));
@@ -68,7 +80,8 @@ export async function strengthWork(
 
 /**
  * A finished Strength Session as Home and History list it (APP-1227): its
- * name (the routine's when unnamed), duration, logged Sets and work volume.
+ * name (the routine's when unnamed), duration, logged Sets and work volume
+ * (both absent for a session past {@link WORK_SET_LIMIT}).
  */
 export async function sessionSummary(
 	ctx: QueryCtx,
