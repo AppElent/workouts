@@ -1,5 +1,6 @@
 import {
 	countsAsWeight,
+	dailyWeights,
 	type EnergyBalance,
 	energyBalanceWindow,
 	estimateEnergyBalance,
@@ -140,6 +141,10 @@ async function readEstimate(
 		goalRate,
 		checkInAppliedFrom: preference?.checkInAppliedFrom,
 		weighedInToday: weighIns.some((row) => row.date === today),
+		// Today's weight never counts until tomorrow; the card confirms it.
+		todayWeight:
+			dailyWeights(weighIns.filter((row) => row.date === today))[0]?.weight ??
+			null,
 	};
 }
 
@@ -196,6 +201,8 @@ export const checkIn = query({
 		),
 		goalRate: v.number(),
 		weighedInToday: v.boolean(),
+		/** Today's weight in kg, which counts from tomorrow; null before a weigh-in. */
+		todayWeight: v.union(v.number(), v.null()),
 		/** Where an accepted proposal starts. */
 		effectiveFrom: v.string(),
 		/** The calorie goal in force on `effectiveFrom` today, if any. */
@@ -223,6 +230,7 @@ export const checkIn = query({
 		return {
 			goalRate: result.goalRate,
 			weighedInToday: result.weighedInToday,
+			todayWeight: result.todayWeight,
 			estimate: copyEstimate(result.estimate),
 			effectiveFrom,
 			currentTarget: current ?? null,

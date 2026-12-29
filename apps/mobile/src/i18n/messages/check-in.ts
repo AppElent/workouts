@@ -1,7 +1,7 @@
 /** The weekly check-in and the one-tap weigh-in (APP-1221, ADR 0021). */
 export const checkInEn = {
 	title: "Weekly check-in",
-	window: "last 3 weeks",
+	window: "{from} – {to}",
 	expenditure: "Your expenditure",
 	perDay: "kcal a day",
 	trend: "Weight trend",
@@ -40,6 +40,14 @@ export const checkInEn = {
 		"A recent weigh-in or day looks off, so there is no new goal this week. Check your latest weights and logged days.",
 	sparseTitle: "Not enough data yet",
 	sparseBody: "{missing} needed to estimate your expenditure.",
+	sparseBodyAfterToday:
+		"After today's weigh-in, {missing} needed to estimate your expenditure.",
+	sparseBodyTomorrow: "Check back tomorrow, when today's weigh-in counts.",
+	savedToday: "Today's weight is saved: {value} kg",
+	savedTodayNoValue: "Today's weight is saved",
+	countsTomorrow:
+		"It counts from tomorrow. The check-in uses full days only, up to yesterday.",
+	pendingTomorrow: "+1 tomorrow",
 	moreDays: { one: "1 more complete day", other: "{count} more complete days" },
 	moreWeighIns: { one: "1 more weigh-in", other: "{count} more weigh-ins" },
 	and: "{first} and {second}",
@@ -60,7 +68,7 @@ export const checkInEn = {
 
 export const checkInNl: typeof checkInEn = {
 	title: "Wekelijkse check-in",
-	window: "laatste 3 weken",
+	window: "{from} – {to}",
 	expenditure: "Je verbruik",
 	perDay: "kcal per dag",
 	trend: "Gewicht (trend)",
@@ -99,6 +107,15 @@ export const checkInNl: typeof checkInEn = {
 		"Een recent weegmoment of een dag lijkt niet te kloppen, dus deze week komt er geen nieuw doel. Controleer je laatste gewichten en gelogde dagen.",
 	sparseTitle: "Nog niet genoeg gegevens",
 	sparseBody: "Nog {missing} nodig om je verbruik te schatten.",
+	sparseBodyAfterToday:
+		"Na het weegmoment van vandaag nog {missing} nodig om je verbruik te schatten.",
+	sparseBodyTomorrow:
+		"Kijk morgen weer, dan telt het weegmoment van vandaag mee.",
+	savedToday: "Gewicht van vandaag opgeslagen: {value} kg",
+	savedTodayNoValue: "Gewicht van vandaag opgeslagen",
+	countsTomorrow:
+		"Het telt vanaf morgen mee. De check-in gebruikt alleen hele dagen, tot en met gisteren.",
+	pendingTomorrow: "+1 morgen",
 	moreDays: { one: "1 complete dag", other: "{count} complete dagen" },
 	moreWeighIns: { one: "1 weegmoment", other: "{count} weegmomenten" },
 	and: "{first} en {second}",

@@ -65,3 +65,40 @@ export function shortDate(date: IsoDate, locale: Locale): string {
 		month: "short",
 	});
 }
+
+/** "11 dec. – 31 dec." / "11 Dec – 31 Dec": the days the estimate reads. */
+export function windowText(
+	from: IsoDate,
+	to: IsoDate,
+	locale: Locale,
+	copy: Copy,
+): string {
+	const day = (date: IsoDate) =>
+		isoDateToLocalDate(date).toLocaleDateString(dateLocale(locale), {
+			day: "numeric",
+			month: "short",
+		});
+	return fmt(copy.window, { from: day(from), to: day(to) });
+}
+
+/**
+ * What the sparse check-in still needs once today's weigh-in counts, which
+ * is tomorrow: the estimate reads full days only, up to yesterday.
+ */
+export function sparseText(
+	missing: { completeDays: number; weighIns: number },
+	weighedInToday: boolean,
+	locale: string,
+	copy: Copy,
+): string {
+	if (!weighedInToday || missing.weighIns === 0)
+		return fmt(copy.sparseBody, {
+			missing: missingText(missing, locale, copy),
+		});
+	const after = { ...missing, weighIns: missing.weighIns - 1 };
+	if (after.completeDays === 0 && after.weighIns === 0)
+		return copy.sparseBodyTomorrow;
+	return fmt(copy.sparseBodyAfterToday, {
+		missing: missingText(after, locale, copy),
+	});
+}
