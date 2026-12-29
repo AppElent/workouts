@@ -2698,6 +2698,36 @@ describe("planned sets that arrive for an open exercise", () => {
 		const next = reconcilePlan(typed, planned([target(5, 100)]), [], lookup);
 		expect(shown(next)).toEqual([[5, 60, false]]);
 	});
+	describe("when history answers after the exercise was added", () => {
+		const withLast = { ...SQUAT, last: { kg: 80, reps: 6 } } as ExerciseFacts;
+		const addedThenFilled = () =>
+			fillFromLast(
+				addExerciseToPlan(emptyPlan(), "squat", SQUAT).plan,
+				"squat",
+				withLast,
+			);
+		it("take over the set filled from history", () => {
+			const filled = addedThenFilled();
+			expect(shown(filled)).toEqual([[6, 80, false]]);
+			const next = reconcilePlan(filled, planned([target(5, 100)]), [], lookup);
+			expect(shown(next)).toEqual([[5, 100, false]]);
+		});
+		it("keep what was typed into the filled set", () => {
+			const filled = addedThenFilled();
+			const row = rowsOf(filled, "squat")[0] as PlanSet;
+			const typed = updateRow(filled, row.id, { ...row, reps: 8 });
+			const next = reconcilePlan(typed, planned([target(5, 100)]), [], lookup);
+			expect(shown(next)).toEqual([[8, 80, false]]);
+		});
+		it("keep reps typed before history answered", () => {
+			const added = addExerciseToPlan(emptyPlan(), "squat", SQUAT).plan;
+			const row = rowsOf(added, "squat")[0] as PlanSet;
+			const typed = updateRow(added, row.id, { ...row, reps: 8 });
+			const filled = fillFromLast(typed, "squat", withLast);
+			const next = reconcilePlan(filled, planned([target(5, 100)]), [], lookup);
+			expect(shown(next)).toEqual([[8, 80, false]]);
+		});
+	});
 	it("leave the plan alone once a set was added here", () => {
 		const plan = seedPlan(planned([target(5, 100)]), [], lookup);
 		const warm = addWarmup(plan, "squat", SQUAT).plan;
