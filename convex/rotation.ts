@@ -185,18 +185,22 @@ export const save = mutation({
 });
 
 /**
- * Skips the next routine. `fromIndex` is the position the client showed, so a
- * double tap or a screen that missed an advance skips once. Returns the next
+ * Skips the next routine. `fromIndex` is the position the client showed, and
+ * `routineId` the routine it showed there, so a double tap, a screen that
+ * missed an advance, or one still showing a routine deleted elsewhere skips
+ * nothing. Builds before APP-2212 send only `fromIndex`. Returns the next
  * index after the call.
  */
 export const skip = mutation({
-	args: { fromIndex: v.number() },
+	args: { fromIndex: v.number(), routineId: v.optional(v.id("routines")) },
 	returns: v.number(),
-	handler: async (ctx, { fromIndex }) => {
+	handler: async (ctx, { fromIndex, routineId }) => {
 		const userId = await requireUserId(ctx);
 		const rotation = await getRotation(ctx, userId);
 		if (!rotation) throw appError("notFound");
 		if (rotation.nextIndex !== fromIndex) return rotation.nextIndex;
+		if (routineId && rotation.routineIds[fromIndex] !== routineId)
+			return rotation.nextIndex;
 		const nextIndex = following(fromIndex, rotation.routineIds.length);
 		await ctx.db.patch(rotation._id, { nextIndex });
 		return nextIndex;

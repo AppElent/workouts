@@ -54,6 +54,7 @@ export function NextUpCard() {
 	async function skip() {
 		if (
 			!rotation ||
+			!next ||
 			skipping.current ||
 			Date.now() - settledAt.current < SKIP_REPEAT_MS
 		)
@@ -65,7 +66,10 @@ export function NextUpCard() {
 		skipping.current = true;
 		setBusy(true);
 		try {
-			await skipRotation({ fromIndex: rotation.nextIndex });
+			await skipRotation({
+				fromIndex: rotation.nextIndex,
+				routineId: next.routineId,
+			});
 			// Only a skip that went through holds off the next tap.
 			settledAt.current = Date.now();
 		} catch (error) {

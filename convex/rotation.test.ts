@@ -254,6 +254,33 @@ describe("rotation", () => {
 		expect(await alice.mutation(api.rotation.skip, { fromIndex: 2 })).toBe(0);
 	});
 
+	it("skips nothing when the shown routine was deleted elsewhere", async () => {
+		const { alice } = setup();
+		const [push, pull, legs] = await threeDay(alice);
+		// The phone still shows Push at position 0; another device deletes it,
+		// so Pull is now next at that same position.
+		await alice.mutation(api.routines.remove, { id: push });
+		expect(
+			await alice.mutation(api.rotation.skip, {
+				fromIndex: 0,
+				routineId: push,
+			}),
+		).toBe(0);
+		expect((await alice.query(api.rotation.get, {}))?.next?.routineId).toBe(
+			pull,
+		);
+		// The matching routine skips as before.
+		expect(
+			await alice.mutation(api.rotation.skip, {
+				fromIndex: 0,
+				routineId: pull,
+			}),
+		).toBe(1);
+		expect((await alice.query(api.rotation.get, {}))?.next?.routineId).toBe(
+			legs,
+		);
+	});
+
 	it("refuses to skip without a rotation", async () => {
 		const { alice } = setup();
 		await expect(

@@ -56,8 +56,9 @@ and edit it, the watch shows and starts the next routine, and MCP reads it
 - Train shows a Rotation row under the routines when there are routines: "{n}
   routines ›", or "Train your routines in order · Set up ›" without one. It
   opens the rotation editor: numbered rows (repeats allowed, up to 20), the next
-  one marked, row menu and swipe for Move up, Move down, Make next and Remove,
-  an Add list of the person's routines, and Clear rotation (confirms). Save sends
+  one marked, a row menu for Move up, Move down, Make next and Remove, swipe for
+  Remove, an Add list of the person's routines (at 20 its rows are not buttons
+  and its footer names the limit), and Clear rotation (confirms). Save sends
   the whole list and needs a connection; while it runs the list and the sheet
   are held, and a failed save keeps the edits. Cancel, swipe and Back close a
   clean editor at once and ask before discarding edits. Until the first edit,
@@ -72,7 +73,8 @@ and edit it, the watch shows and starts the next routine, and MCP reads it
   from suggestions a session could plan (within the set limits, at least one
   rep, above zero load for a loaded exercise).
   Start begins a session from the routine; Skip needs a connection and moves
-  one on, wrapping; a second tap right after a skip counts once, and a retry
+  one on, wrapping; a second tap right after a skip counts once, a card still
+  showing a routine deleted elsewhere skips nothing, and a retry
   after a failed skip goes straight through.
 - **Web** (APP-2210): Home (under Start session) and Train (under New session)
   show the same Next up card, with the same rules: hidden without a rotation and
