@@ -78,15 +78,15 @@ it("shows the order with the next routine marked, and saves an added routine", a
 
 it("moves, makes next and removes, and undoing an edit cleans the editor", () => {
 	setup();
-	fireEvent.click(button("Move Push A down"));
+	fireEvent.click(button("Move 1. Push A down"));
 	expect(screen.getByText("1. Pull A")).toBeTruthy();
 	expect(button("Save").disabled).toBe(false);
-	fireEvent.click(button("Move Push A up"));
+	fireEvent.click(button("Move 2. Push A up"));
 	expect(screen.getByText("1. Push A")).toBeTruthy();
 	expect(button("Save").disabled).toBe(true);
-	fireEvent.click(button("Make Push A next"));
-	expect(button("Make Push A next").disabled).toBe(true);
-	fireEvent.click(button("Remove Pull A"));
+	fireEvent.click(button("Make 1. Push A next"));
+	expect(button("Make 1. Push A next").disabled).toBe(true);
+	fireEvent.click(button("Remove 2. Pull A"));
 	expect(screen.queryByText("2. Pull A")).toBeNull();
 });
 
@@ -102,7 +102,7 @@ it("follows the live rotation until the first edit", () => {
 			</ToastHost>
 		</LocaleProvider>,
 	);
-	expect(button("Make Push A next").disabled).toBe(true);
+	expect(button("Make 1. Push A next").disabled).toBe(true);
 });
 
 it("shows the current rotation after a save over one changed elsewhere", async () => {
@@ -190,4 +190,63 @@ it("holds Save offline", () => {
 	fireEvent.click(button("Add Legs"));
 	expect(button("Save").disabled).toBe(true);
 	expect(screen.getByText("Connect to change the rotation.")).toBeTruthy();
+});
+
+it("keeps keyboard focus on the moved row, and names repeats by position", () => {
+	mocks.rotation = { ...live, routineIds: ["push", "pull", "push"] };
+	setup();
+	expect(button("Remove 1. Push A")).not.toBe(button("Remove 3. Push A"));
+	const down = button("Move 1. Push A down");
+	down.focus();
+	fireEvent.click(down);
+	expect(document.activeElement).toBe(button("Move 2. Push A down"));
+	// At the bottom Move down turns disabled; focus stays on the row.
+	fireEvent.click(button("Move 2. Push A down"));
+	expect(document.activeElement).toBe(button("Move 3. Push A up"));
+});
+
+it("asks before saving an emptied list, which deletes the rotation", async () => {
+	const { onClose } = setup();
+	fireEvent.click(button("Remove 2. Pull A"));
+	fireEvent.click(button("Remove 1. Push A"));
+	fireEvent.click(button("Save"));
+	const dialog = await screen.findByRole("alertdialog");
+	fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+	await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+	expect(mocks.save).not.toHaveBeenCalled();
+	expect(onClose).not.toHaveBeenCalled();
+
+	fireEvent.click(button("Save"));
+	fireEvent.click(
+		within(await screen.findByRole("alertdialog")).getByRole("button", {
+			name: "Clear rotation",
+		}),
+	);
+	await waitFor(() => expect(onClose).toHaveBeenCalled());
+	expect(mocks.save).toHaveBeenCalledWith({
+		routineIds: [],
+		nextIndex: 0,
+		base: { routineIds: ["push", "pull"], nextIndex: 1 },
+	});
+});
+
+it("does not clear when the connection drops while the dialog is open", async () => {
+	const { rerender } = setup();
+	fireEvent.click(button("Clear rotation"));
+	const dialog = await screen.findByRole("alertdialog");
+	mocks.online = false;
+	rerender(
+		<LocaleProvider initialLocale="en">
+			<ToastHost>
+				<ConfirmDialogProvider>
+					<RotationEditorModal open onClose={vi.fn()} />
+				</ConfirmDialogProvider>
+			</ToastHost>
+		</LocaleProvider>,
+	);
+	fireEvent.click(
+		within(dialog).getByRole("button", { name: "Clear rotation" }),
+	);
+	await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+	expect(mocks.save).not.toHaveBeenCalled();
 });

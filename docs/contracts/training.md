@@ -80,7 +80,10 @@ and edit it, the watch shows and starts the next routine, and MCP reads it
   one on from the position it showed (held while offline). Train's routine list
   ends with the same Rotation row; it opens the editor as a dialog: numbered rows
   with Move up, Move down, Make next and Remove buttons, an Add routine list (up
-  to 20), Clear rotation (confirms), Cancel and Save. Save sends the whole list
+  to 20), Clear rotation (confirms), Cancel and Save. Saving an emptied list
+  deletes the rotation, so it confirms like Clear, on the web and the phone.
+  Row buttons name the position ("Move 2. Push A up") and keep keyboard focus
+  on the row after a move. Save sends the whole list
   with its base and is held offline; a failed save keeps the edits, a save over a
   rotation that changed elsewhere shows the current one. Cancel, Escape and a
   click outside close a clean editor at once and ask before discarding edits.

@@ -50,7 +50,7 @@ describe("appendEntry", () => {
 describe("sameAsBase", () => {
 	it("compares order and next", () => {
 		const base = { routineIds: ids, nextIndex: 1 };
-		expect(sameAsBase({ ids, next: 1, base })).toBe(true);
+		expect(sameAsBase({ ids: [...ids], next: 1, base })).toBe(true);
 		expect(sameAsBase({ ids, next: 2, base })).toBe(false);
 		expect(sameAsBase({ ids: [], next: 0, base: null })).toBe(true);
 		expect(sameAsBase({ ids: [...ids].reverse(), next: 1, base })).toBe(false);

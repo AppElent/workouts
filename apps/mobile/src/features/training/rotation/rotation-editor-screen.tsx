@@ -175,7 +175,8 @@ function RotationEditorForm({
 			avoidKeyboard={false}
 			primaryAction={{
 				label: busy ? copy.saving : copy.save,
-				onPress: () => void write(shown, next),
+				// An emptied list deletes the rotation, so it confirms like Clear.
+				onPress: () => void (shown.length === 0 ? clear() : write(shown, next)),
 				loading: busy,
 				disabled: busy || !dirty,
 			}}

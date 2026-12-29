@@ -84,6 +84,31 @@ it("clears the rotation after confirming", async () => {
 	expect(onClose).toHaveBeenCalled();
 });
 
+it("asks before saving an emptied list, which deletes the rotation", async () => {
+	mockRotation({ routineIds: ["push"], nextIndex: 0, next: null });
+	const onClose = jest.fn();
+	await renderScreen(<RotationEditorScreen onClose={onClose} />);
+	await fireEvent.press(
+		screen.getByRole("button", { name: "Actions for Push A" }),
+	);
+	await fireEvent.press(screen.getAllByText("Remove").at(-1) as never);
+	expect(
+		screen.getByText("Add the routines you train, in order."),
+	).toBeTruthy();
+	await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+	expect(save).not.toHaveBeenCalled();
+	const buttons = screen.getAllByText("Clear rotation");
+	await fireEvent.press(buttons[buttons.length - 1]);
+	await waitFor(() =>
+		expect(save).toHaveBeenCalledWith({
+			routineIds: [],
+			nextIndex: 0,
+			base: { routineIds: ["push"], nextIndex: 0 },
+		}),
+	);
+	expect(onClose).toHaveBeenCalled();
+});
+
 it("keeps the edits and stays open when saving fails", async () => {
 	mockRotation(rotation);
 	save.mockRejectedValue(new Error("offline"));

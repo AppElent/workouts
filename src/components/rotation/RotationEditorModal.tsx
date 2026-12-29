@@ -24,7 +24,7 @@ import {
 } from "@foundry/core";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ArrowDown, ArrowUp, Flag, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { useConfirm } from "#/components/ui/confirm-dialog";
 import { Modal, ModalHeader } from "#/components/ui/Modal";
@@ -36,6 +36,9 @@ import type { Rotation } from "./rotationFormat";
 type RoutineId = Id<"routines">;
 type Base = RotationBase<RoutineId>;
 type Draft = RotationEdit<RoutineId> & { base: Base };
+type RowAction = "up" | "down" | "next" | "remove";
+/** Where focus goes when the button that had it moves or turns disabled. */
+const FOCUS_ORDER: RowAction[] = ["up", "down", "next", "remove"];
 
 export function RotationEditorModal({
 	open,
@@ -131,6 +134,9 @@ export function RotationEditorForm({
 	const toast = useToast();
 	const confirm = useConfirm();
 	const online = useConvexConnectionState().isWebSocketConnected;
+	// Read at send time: a confirm dialog can outlive the render it opened in.
+	const onlineNow = useRef(online);
+	onlineNow.current = online;
 	const save = useMutation(api.rotation.save);
 	const live: Base = rotation
 		? { routineIds: rotation.routineIds, nextIndex: rotation.nextIndex }
@@ -153,6 +159,29 @@ export function RotationEditorForm({
 	// A draft exists only while it differs from the rotation it started from.
 	const dirty = draft !== null;
 
+	// Moving a row remounts it, and a used-up button turns disabled; either way
+	// keyboard focus would drop to the page, so put it back on the row.
+	const list = useRef<HTMLOListElement>(null);
+	const heading = useRef<HTMLHeadingElement>(null);
+	const pendingFocus = useRef<{ index: number; action: RowAction } | null>(
+		null,
+	);
+	useEffect(() => {
+		const target = pendingFocus.current;
+		if (!target) return;
+		pendingFocus.current = null;
+		for (const action of [target.action, ...FOCUS_ORDER]) {
+			const button = list.current?.querySelector<HTMLButtonElement>(
+				`[data-row="${target.index}"][data-action="${action}"]`,
+			);
+			if (button && !button.disabled) {
+				button.focus();
+				return;
+			}
+		}
+		heading.current?.focus();
+	});
+
 	/** Edits the draft, taking one from the live rotation on the first edit. */
 	function edit(
 		change: (
@@ -172,7 +201,7 @@ export function RotationEditorForm({
 	}
 
 	async function write(ids: readonly RoutineId[], nextIndex: number) {
-		if (writing.current || !online) return;
+		if (writing.current || !onlineNow.current) return;
 		setBusy(true);
 		try {
 			await save({
@@ -204,6 +233,11 @@ export function RotationEditorForm({
 		)
 			await write([], 0);
 	}
+	/** An emptied list deletes the rotation, so it confirms like Clear. */
+	function submit() {
+		if (shown.length === 0) void clear();
+		else void write(shown, next);
+	}
 
 	const full = shown.length >= MAX_ROTATION_LENGTH;
 	return (
@@ -211,6 +245,8 @@ export function RotationEditorForm({
 			<section aria-labelledby="rotation-order">
 				<h3
 					id="rotation-order"
+					ref={heading}
+					tabIndex={-1}
 					className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted"
 				>
 					{copy.order}
@@ -218,13 +254,25 @@ export function RotationEditorForm({
 				{shown.length === 0 ? (
 					<p className="text-sm text-text-muted">{copy.orderEmpty}</p>
 				) : (
-					<ol className="divide-y divide-border rounded-lg border border-border">
+					<ol
+						ref={list}
+						className="divide-y divide-border rounded-lg border border-border"
+					>
 						{shown.map((id, index) => {
 							// A routine deleted elsewhere is pruned server-side; until the
 							// list catches up it has no name here.
 							const name = names.get(id) ?? "…";
-							const move = (to: number) =>
-								edit((ids, at) => moveEntry(ids, at, index, to));
+							const label = { name, position: index + 1 };
+							const act = (
+								action: RowAction,
+								focusIndex: number,
+								change: Parameters<typeof edit>[0],
+							) => {
+								pendingFocus.current = { index: focusIndex, action };
+								edit(change);
+							};
+							const move = (to: number, action: RowAction) =>
+								act(action, to, (ids, at) => moveEntry(ids, at, index, to));
 							return (
 								<li
 									// biome-ignore lint/suspicious/noArrayIndexKey: repeats are allowed, so the position is part of the identity.
@@ -242,31 +290,45 @@ export function RotationEditorForm({
 										)}
 									</div>
 									<RowButton
-										label={fmt(copy.moveUp, { name })}
+										row={index}
+										action="up"
+										label={fmt(copy.moveUp, label)}
 										disabled={busy || index === 0}
-										onClick={() => move(index - 1)}
+										onClick={() => move(index - 1, "up")}
 									>
 										<ArrowUp size={16} />
 									</RowButton>
 									<RowButton
-										label={fmt(copy.moveDown, { name })}
+										row={index}
+										action="down"
+										label={fmt(copy.moveDown, label)}
 										disabled={busy || index === shown.length - 1}
-										onClick={() => move(index + 1)}
+										onClick={() => move(index + 1, "down")}
 									>
 										<ArrowDown size={16} />
 									</RowButton>
 									<RowButton
-										label={fmt(copy.makeNext, { name })}
+										row={index}
+										action="next"
+										label={fmt(copy.makeNext, label)}
 										disabled={busy || index === next}
-										onClick={() => edit((ids) => ({ ids, next: index }))}
+										onClick={() =>
+											act("next", index, (ids) => ({ ids, next: index }))
+										}
 									>
 										<Flag size={16} />
 									</RowButton>
 									<RowButton
-										label={fmt(copy.remove, { name })}
+										row={index}
+										action="remove"
+										label={fmt(copy.remove, label)}
 										disabled={busy}
 										onClick={() =>
-											edit((ids, at) => removeEntry(ids, at, index))
+											act(
+												"remove",
+												Math.min(index, shown.length - 2),
+												(ids, at) => removeEntry(ids, at, index),
+											)
 										}
 									>
 										<X size={16} />
@@ -350,11 +412,7 @@ export function RotationEditorForm({
 				>
 					{copy.cancel}
 				</Button>
-				<Button
-					loading={busy}
-					disabled={!dirty || !online}
-					onClick={() => void write(shown, next)}
-				>
+				<Button loading={busy} disabled={!dirty || !online} onClick={submit}>
 					{busy ? copy.saving : copy.save}
 				</Button>
 			</div>
@@ -363,11 +421,15 @@ export function RotationEditorForm({
 }
 
 function RowButton({
+	row,
+	action,
 	label,
 	disabled,
 	onClick,
 	children,
 }: {
+	row: number;
+	action: RowAction;
 	label: string;
 	disabled: boolean;
 	onClick: () => void;
@@ -376,6 +438,8 @@ function RowButton({
 	return (
 		<button
 			type="button"
+			data-row={row}
+			data-action={action}
 			aria-label={label}
 			title={label}
 			disabled={disabled}
