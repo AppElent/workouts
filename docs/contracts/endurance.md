@@ -36,9 +36,14 @@ no longer fits, the remaining rows come without work and the page still loads. W
 (`workoutSessions.listHistory`, `listRecentFinished`) follow the same rules.
 On enriched pages, a session with a linked WOD result uses the WOD flame
 and spoken type while keeping the Strength filter and summary route. The WOD
-result lookup shares the work budget, row by row before its work (APP-2283):
-past the budget a row has no `hasWodResult` and shows as plain strength, never
-a wrong "no WOD".
+result lookups share the work budget, in page order before any work
+(APP-2283): past the budget a row has no `hasWodResult` and shows as plain
+strength, never a wrong "no WOD"; work then uses what is left. Session
+documents are read within Convex's reported headroom, keeping 2 MiB back:
+`activities.list` and `listRecentFinished` return fewer rows when older,
+very large plans fill it (pagination continues without skipping), and
+`listHistory` reads at most 14 MiB a page, past which the backend has the
+client split the page.
 At large text sizes Home omits the introductory date and greeting, caps
 Start at 1.75× and the week comparison and recent rows at 2×, and places
 Save below the weight field. With no active session, the week comparison

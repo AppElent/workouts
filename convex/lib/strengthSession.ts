@@ -49,7 +49,7 @@ export function validatePrescriptions(
 		0,
 	);
 	if (checkTotal && plannedSets > MAX_SESSION_PLANNED_SETS)
-		throw appError("tooLarge", "plannedSets");
+		throw appError("sessionTooLarge", "plannedSets");
 	for (const item of prescriptions) {
 		if ("targets" in item) {
 			if (item.targets.length > SET_LIMITS.plannedSets.max)
@@ -96,10 +96,10 @@ const plannedSetCount = (exercises: SessionExercises) =>
  */
 function checkSessionPlan(before: SessionExercises, after: SessionExercises) {
 	if (after.length > MAX_SESSION_EXERCISES && after.length > before.length)
-		throw appError("tooLarge", "exercises");
+		throw appError("sessionTooLarge", "exercises");
 	const sets = plannedSetCount(after);
 	if (sets > MAX_SESSION_PLANNED_SETS && sets > plannedSetCount(before))
-		throw appError("tooLarge", "plannedSets");
+		throw appError("sessionTooLarge", "plannedSets");
 }
 
 /** Writes a session's exercises within {@link checkSessionPlan}'s caps. */

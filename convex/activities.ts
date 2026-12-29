@@ -5,7 +5,12 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
-import { hasWodResult, strengthWork, workBudget } from "./lib/sessionHistory";
+import {
+	hasWodResults,
+	readFinishedSessions,
+	strengthWork,
+	workBudget,
+} from "./lib/sessionHistory";
 import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
@@ -109,49 +114,29 @@ async function fetchStrength(
 	from: number | undefined,
 	to: number | undefined,
 	limit: number,
-): Promise<Entry[]> {
-	const same = key
-		? await ctx.db
-				.query("workoutSessions")
-				.withIndex("by_user_status_date", (q) =>
-					q
-						.eq("userId", userId)
-						.eq("status", "completed")
-						.eq("date", key.at)
-						.lt("_creationTime", key.creationTime),
-				)
-				.order("desc")
-				.take(limit)
-		: [];
-	const older =
-		same.length < limit
-			? await ctx.db
-					.query("workoutSessions")
-					.withIndex("by_user_status_date", (q) => {
-						const base = q.eq("userId", userId).eq("status", "completed");
-						const upper = key ? key.at : to;
-						if (from !== undefined && upper !== undefined)
-							return base.gte("date", from).lt("date", upper);
-						if (from !== undefined) return base.gte("date", from);
-						if (upper !== undefined) return base.lt("date", upper);
-						return base;
-					})
-					.order("desc")
-					.take(limit - same.length)
-			: [];
-	const rows = [...same, ...older];
-	return rows.map((session: Doc<"workoutSessions">) => ({
-		id: session._id,
-		sport: "strength" as const,
-		occurredAt: session.date,
-		durationSeconds:
-			session.endTime === undefined
-				? 0
-				: Math.max(0, (session.endTime - session.startTime) / 1000),
-		title: session.name,
-		creationTime: session._creationTime,
-		session,
-	}));
+): Promise<{ entries: Entry[]; exhausted: boolean }> {
+	// Within a byte budget: older sessions can carry very large plans (APP-2283).
+	const { sessions, exhausted } = await readFinishedSessions(ctx, userId, {
+		key,
+		from,
+		to,
+		limit,
+	});
+	return {
+		exhausted,
+		entries: sessions.map((session) => ({
+			id: session._id,
+			sport: "strength" as const,
+			occurredAt: session.date,
+			durationSeconds:
+				session.endTime === undefined
+					? 0
+					: Math.max(0, (session.endTime - session.startTime) / 1000),
+			title: session.name,
+			creationTime: session._creationTime,
+			session,
+		})),
+	};
 }
 
 async function fetchEndurance(
@@ -270,14 +255,19 @@ export const list = query({
 		)
 			throw appError("invalid", "limit");
 		const state = decodeCursor(cursor, userId, sport, from, to);
-		const [strength, endurance] = await Promise.all([
+		const [strengthRead, endurance] = await Promise.all([
 			sport === undefined || sport === "strength"
 				? fetchStrength(ctx, userId, state.strength, from, to, limit)
-				: Promise.resolve([]),
+				: Promise.resolve({ entries: [], exhausted: true }),
 			sport === "strength"
 				? Promise.resolve([])
 				: fetchEndurance(ctx, userId, sport, state.endurance, from, to, limit),
 		]);
+		const strength = strengthRead.entries;
+		// A short strength read with more left stops the page where it ends, so
+		// no older row of either source is listed ahead of it.
+		const strengthDone = strengthRead.exhausted;
+		const enduranceDone = endurance.length < limit;
 		const items: Entry[] = [];
 		let strengthIndex = 0;
 		let enduranceIndex = 0;
@@ -285,6 +275,7 @@ export const list = query({
 			const nextStrength = strength[strengthIndex];
 			const nextEndurance = endurance[enduranceIndex];
 			if (!nextStrength && !nextEndurance) break;
+			if (!nextStrength && !strengthDone) break;
 			if (
 				nextStrength &&
 				(!nextEndurance || compareEntries(nextStrength, nextEndurance) <= 0)
@@ -307,8 +298,8 @@ export const list = query({
 		const isDone =
 			strengthIndex === strength.length &&
 			enduranceIndex === endurance.length &&
-			strength.length < limit &&
-			endurance.length < limit;
+			strengthDone &&
+			enduranceDone;
 		if (!work)
 			return {
 				items: items.map(
@@ -318,22 +309,29 @@ export const list = query({
 				cursor: isDone ? null : JSON.stringify(state),
 				isDone,
 			};
-		// WOD results and work last, one row at a time in page order, from what
-		// the page left of Convex's read limits (APP-2053, APP-2283).
+		// WOD results, then work, row by row in page order, from what the page
+		// left of Convex's read limits (APP-2053, APP-2283).
 		const budget = await workBudget(ctx);
+		const wodResults = await hasWodResults(
+			ctx,
+			userId,
+			items.map(({ session }) => session),
+			budget,
+		);
 		const enriched = [];
-		for (const { creationTime: _creationTime, session, ...entry } of items) {
-			if (!session) {
-				enriched.push(entry);
-				continue;
-			}
-			const hasWod = await hasWodResult(ctx, userId, session, budget);
-			enriched.push({
-				...entry,
-				...(await strengthWork(ctx, userId, session, budget)),
-				hasWodResult: hasWod,
-			});
-		}
+		for (const [
+			index,
+			{ creationTime: _creationTime, session, ...entry },
+		] of items.entries())
+			enriched.push(
+				session
+					? {
+							...entry,
+							...(await strengthWork(ctx, userId, session, budget)),
+							hasWodResult: wodResults[index],
+						}
+					: entry,
+			);
 		return {
 			items: enriched,
 			cursor: isDone ? null : JSON.stringify(state),

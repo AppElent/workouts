@@ -41,6 +41,113 @@ const MAX_SET_BYTES = 4 * 1024;
 const MARGIN = { bytes: 256 * 1024, lookups: 32, documents: 256 };
 
 /**
+ * What a list keeps back from Convex's 16 MiB read limit while it reads
+ * Strength Session documents (APP-2283), for WOD results and work: a session
+ * from before the plan caps can be up to 1 MiB, so a page of them could pass
+ * the limit on its own.
+ */
+const SESSION_READ_RESERVE = 2 * MiB;
+/** The most a paginated list reads in session documents (APP-2283). */
+export const SESSION_READ_BYTES = 16 * MiB - SESSION_READ_RESERVE;
+/** The share used when the backend cannot report its usage. */
+const SESSION_READ_FALLBACK = 8 * MiB;
+
+/** Bytes this query may still read in session documents. */
+async function sessionBytesLeft(ctx: QueryCtx, used: number) {
+	try {
+		const { bytesRead } = await ctx.meta.getTransactionMetrics();
+		const left = bytesRead.remaining - SESSION_READ_RESERVE;
+		if (Number.isFinite(left)) return left;
+	} catch {
+		// Fall back to a fixed share.
+	}
+	return SESSION_READ_FALLBACK - used;
+}
+
+/** Where a newest-first list of finished sessions continues: after this one. */
+export type SessionKey = { at: number; creationTime: number };
+
+/** Up to `limit` finished sessions newest first, after `key`, in [from, to). */
+async function takeFinished(
+	ctx: QueryCtx,
+	userId: string,
+	key: SessionKey | null,
+	from: number | undefined,
+	to: number | undefined,
+	limit: number,
+) {
+	const same = key
+		? await ctx.db
+				.query("workoutSessions")
+				.withIndex("by_user_status_date", (q) =>
+					q
+						.eq("userId", userId)
+						.eq("status", "completed")
+						.eq("date", key.at)
+						.lt("_creationTime", key.creationTime),
+				)
+				.order("desc")
+				.take(limit)
+		: [];
+	if (same.length === limit) return same;
+	const older = await ctx.db
+		.query("workoutSessions")
+		.withIndex("by_user_status_date", (q) => {
+			const base = q.eq("userId", userId).eq("status", "completed");
+			const upper = key ? key.at : to;
+			if (from !== undefined && upper !== undefined)
+				return base.gte("date", from).lt("date", upper);
+			if (from !== undefined) return base.gte("date", from);
+			if (upper !== undefined) return base.lt("date", upper);
+			return base;
+		})
+		.order("desc")
+		.take(limit - same.length);
+	return [...same, ...older];
+}
+
+/**
+ * Finished Strength Sessions newest first, after `key` and in [from, to), up
+ * to `limit` of them, leaving {@link SESSION_READ_RESERVE} of the query's
+ * read limit (APP-2283). It reads in batches no larger than the worst case
+ * still fits, so it may return fewer than `limit` while more exist. `exhausted` says none is left; a full
+ * page leaves it false.
+ */
+export async function readFinishedSessions(
+	ctx: QueryCtx,
+	userId: string,
+	{
+		key = null,
+		from,
+		to,
+		limit,
+	}: {
+		key?: SessionKey | null;
+		from?: number;
+		to?: number;
+		limit: number;
+	},
+): Promise<{ sessions: Doc<"workoutSessions">[]; exhausted: boolean }> {
+	const sessions: Doc<"workoutSessions">[] = [];
+	let bytes = 0;
+	let after = key;
+	while (sessions.length < limit) {
+		const batch = Math.min(
+			limit - sessions.length,
+			Math.floor((await sessionBytesLeft(ctx, bytes)) / MAX_DOCUMENT_BYTES),
+		);
+		if (batch < 1) return { sessions, exhausted: false };
+		const rows = await takeFinished(ctx, userId, after, from, to, batch);
+		for (const row of rows) bytes += getDocumentSize(row);
+		sessions.push(...rows);
+		const last = rows[rows.length - 1];
+		if (rows.length < batch || !last) return { sessions, exhausted: true };
+		after = { at: last.date, creationTime: last._creationTime };
+	}
+	return { sessions, exhausted: false };
+}
+
+/**
  * One query's allowance for strength work, shared by its rows in page order
  * (APP-2053), with the Exercises it resolved. It starts from what the query
  * has left of Convex's read limits, so take it after every other read the
@@ -99,25 +206,37 @@ function spend(budget: WorkBudget, docs: readonly Record<string, Value>[]) {
 }
 
 /**
- * Whether a Strength Session has a WOD result, read against `budget` like its
- * work (APP-2283): a result's notes can make it large, so once the read no
- * longer fits this row and every later one come without the answer
- * (`undefined`). Results on a session are always its owner's: both writers
- * require the session to be theirs.
+ * Whether each Strength Session has a WOD result (`undefined` for rows
+ * without a session), read against `budget` in page order before any work
+ * (APP-2283): a result's notes can make it large, so once a read no longer
+ * fits, that row and every later one come without the answer (`undefined`),
+ * never a wrong "no". Work then starts from what is left. Results on a
+ * session are always its owner's: both writers require the session to be
+ * theirs.
  */
-export async function hasWodResult(
+export async function hasWodResults(
 	ctx: QueryCtx,
 	userId: string,
-	session: Doc<"workoutSessions">,
+	sessions: readonly (Doc<"workoutSessions"> | undefined)[],
 	budget: WorkBudget,
-): Promise<boolean | undefined> {
-	if (!reserve(budget, 1, MAX_DOCUMENT_BYTES)) return undefined;
-	const results = await ctx.db
-		.query("wodResults")
-		.withIndex("by_session", (q) => q.eq("sessionId", session._id))
-		.take(1);
-	spend(budget, results);
-	return results[0]?.userId === userId;
+): Promise<(boolean | undefined)[]> {
+	const exhausted = budget.exhausted;
+	const answers: (boolean | undefined)[] = [];
+	for (const session of sessions) {
+		if (!session || !reserve(budget, 1, MAX_DOCUMENT_BYTES)) {
+			answers.push(undefined);
+			continue;
+		}
+		const results = await ctx.db
+			.query("wodResults")
+			.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+			.take(1);
+		spend(budget, results);
+		answers.push(results[0]?.userId === userId);
+	}
+	// Work keeps its own page-order cut: it fits or not on what is left.
+	budget.exhausted = exhausted;
+	return answers;
 }
 
 export type StrengthWork = {

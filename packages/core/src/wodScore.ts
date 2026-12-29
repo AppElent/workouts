@@ -114,10 +114,10 @@ export const WOD_NOTES_LENGTH = 10_000;
 /** A WOD result's note within {@link WOD_NOTES_LENGTH}. */
 export function validateWodNotes(
 	notes: string | undefined,
-): RuleResult<string | undefined, "notes", "tooLong"> {
-	const found = ruleIssues<"notes", "tooLong">();
+): RuleResult<string | undefined, "notes", "notesTooLong"> {
+	const found = ruleIssues<"notes", "notesTooLong">();
 	if (notes !== undefined && notes.length > WOD_NOTES_LENGTH)
-		found.add("notes", "tooLong");
+		found.add("notes", "notesTooLong");
 	return found.result(notes);
 }
 

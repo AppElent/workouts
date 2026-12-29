@@ -111,7 +111,7 @@ describe("WOD result notes (APP-2283)", () => {
 			});
 		await expect(log("x".repeat(WOD_NOTES_LENGTH))).resolves.toBeDefined();
 		await expect(log("x".repeat(WOD_NOTES_LENGTH + 1))).rejects.toMatchObject({
-			data: { code: "tooLong", field: "notes" },
+			data: { code: "notesTooLong", field: "notes" },
 		});
 		expect(
 			await athlete.query(api.wodResults.listForSession, { sessionId }),

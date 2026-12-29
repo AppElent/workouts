@@ -437,12 +437,7 @@ describe("a page's work budget (APP-2053)", SEEDED, () => {
 			setCount: 10,
 			hasWodResult: true,
 		});
-		// WOD results share the work budget (APP-2283): the answer stops where
-		// the budget does, and is never a wrong "no".
-		const known = items.findIndex((item) => item.hasWodResult !== true);
-		expect(known === -1 ? items.length : known).toBeGreaterThan(1);
-		for (const item of items.slice(known === -1 ? items.length : known))
-			expect(item.hasWodResult).toBeUndefined();
+		expect(items.every((item) => item.hasWodResult)).toBe(true);
 	});
 
 	it("leaves room for large session plans in both 50-row lists", async () => {
@@ -592,17 +587,14 @@ describe("non-Set reads stay bounded (APP-2283)", SEEDED, () => {
 		expect(pages.map((page) => page.length)).toEqual([30, 1]);
 		expect(pages.flat().map((item) => item.id)).toEqual(expected);
 		// The newest rows know their WOD result; once the budget runs out the
-		// rest come without the answer and without work, never as "no WOD".
+		// rest come without the answer, never as "no WOD".
 		const strength = pages[0]?.filter((item) => item.sport === "strength");
 		const known = strength?.filter((item) => item.hasWodResult === true) ?? [];
 		expect(known.length).toBeGreaterThan(0);
 		expect(strength?.slice(0, known.length)).toEqual(known);
-		for (const item of strength?.slice(known.length) ?? []) {
+		for (const item of strength?.slice(known.length) ?? [])
 			expect(item.hasWodResult).toBeUndefined();
-			expect(item.setCount).toBeUndefined();
-		}
-		for (const item of known)
-			expect(item).toMatchObject({ setCount: 1, volumeKg: 500 });
+		expectCompleteWork(strength ?? []);
 	});
 
 	it("keeps both 50-row strength lists loading at the largest accepted plan", async () => {
@@ -658,3 +650,172 @@ describe("non-Set reads stay bounded (APP-2283)", SEEDED, () => {
 			expect(item).toMatchObject({ setCount: 1, hasWodResult: false });
 	});
 });
+
+/**
+ * The largest plan sessions accepted before the caps (APP-2283): 90 exercises
+ * of 100 Planned Sets, each with full references, about 560 KB a document.
+ */
+function legacyPlan() {
+	return Array.from({ length: 90 }, (_, index) => ({
+		exerciseId: `${exerciseId}-${index}`,
+		references: { measured: snapshot, estimated: snapshot, manual: snapshot },
+		plannedSets: Array.from({ length: 100 }, () => ({
+			reps: 1000,
+			weight: 1999.75,
+			unit: "kg" as const,
+			percentOfOneRepMax: 87.5,
+		})),
+	}));
+}
+
+describe("sessions planned before the caps (APP-2283)", SEEDED, () => {
+	async function seedLegacy(count: number) {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const exercises = legacyPlan();
+		const sessions: Id<"workoutSessions">[] = [];
+		for (let day = 0; day < count; day++)
+			sessions.unshift(
+				await t.run(async (ctx) => {
+					const at = start + day * DAY;
+					const id = await ctx.db.insert("workoutSessions", {
+						userId: "alice",
+						date: at,
+						startTime: at,
+						endTime: at + 45 * 60_000,
+						status: "completed",
+						exercises,
+					});
+					await ctx.db.insert("sets", {
+						userId: "alice",
+						sessionId: id,
+						exerciseId,
+						setNumber: 1,
+						reps: 5,
+						weight: 100,
+						unit: "kg",
+						setType: "working",
+						loggedAt: at + 60_000,
+					});
+					return id;
+				}),
+			);
+		const doc = await t.run((ctx) => ctx.db.get(sessions[0]));
+		// 30 of them alone pass Convex's 16 MiB read limit.
+		expect(30 * getDocumentSize(doc ?? {})).toBeGreaterThan(16 * (1 << 20));
+		return { athlete: t.withIdentity({ subject: "alice" }), sessions };
+	}
+
+	it("listRecentFinished returns the newest that fit, with their work", async () => {
+		const { athlete, sessions } = await seedLegacy(50);
+		const recent = await athlete.query(api.workoutSessions.listRecentFinished, {
+			limit: 50,
+		});
+		expect(recent.length).toBeGreaterThanOrEqual(8);
+		expect(recent.map((row) => row._id)).toEqual(
+			sessions.slice(0, recent.length),
+		);
+		for (const row of recent) expect(row).toMatchObject({ setCount: 1 });
+	});
+
+	it("listHistory pages through all of them once, splitting as the client does", async () => {
+		const { athlete, sessions } = await seedLegacy(50);
+		type Page = FunctionReturnType<typeof api.workoutSessions.listHistory>;
+		const read = (cursor: string | null, endCursor?: string) =>
+			athlete.query(api.workoutSessions.listHistory, {
+				paginationOpts: { numItems: 50, cursor, endCursor },
+			}) as Promise<Page>;
+		const seen: string[] = [];
+		let splits = 0;
+		let cursor: string | null = null;
+		for (;;) {
+			const page: Page = await read(cursor);
+			if (page.pageStatus === "SplitRequired" && page.splitCursor) {
+				// usePaginatedQuery drops the page and loads its two halves.
+				splits++;
+				const first = await read(cursor, page.splitCursor);
+				const second = await read(page.splitCursor, page.continueCursor);
+				seen.push(...[...first.page, ...second.page].map((row) => row._id));
+			} else seen.push(...page.page.map((row) => row._id));
+			if (page.isDone) break;
+			cursor = page.continueCursor;
+		}
+		expect(splits).toBeGreaterThan(0);
+		expect(seen).toEqual(sessions);
+	});
+
+	it("activities.list pages through all of them once, mixed with a run", async () => {
+		const { athlete, sessions } = await seedLegacy(40);
+		const run = await athlete.run(async (ctx) => {
+			const occurredAt = start + 29.5 * DAY;
+			const run = await ctx.db.insert("activities", {
+				userId: "alice",
+				clientEntryId: "run-1",
+				sport: "running",
+				occurredAt,
+				durationSeconds: 1800,
+				createdAt: start,
+				updatedAt: start,
+			});
+			await ctx.db.insert("enduranceActivityDetails", {
+				activityId: run,
+				userId: "alice",
+				distanceMeters: 5000,
+				sport: "running",
+				occurredAt,
+			});
+			return run;
+		});
+		for (const work of [true, false]) {
+			const seen: string[] = [];
+			let cursor: string | null = null;
+			for (;;) {
+				const page: FunctionReturnType<typeof api.activities.list> =
+					await athlete.query(api.activities.list, {
+						work,
+						limit: 30,
+						cursor,
+					});
+				expect(page.items.length).toBeGreaterThan(0);
+				seen.push(...page.items.map((item) => item.id));
+				if (page.isDone) break;
+				cursor = page.cursor;
+			}
+			const expected: string[] = [...sessions];
+			expected.splice(10, 0, run);
+			expect(seen).toEqual(expected);
+		}
+	});
+});
+
+it(
+	"activities.list fills a strength-only page past the WOD marker budget (APP-2283)",
+	SEEDED,
+	async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const sessions: Id<"workoutSessions">[] = [];
+		for (let day = 0; day < 30; day++)
+			sessions.unshift(
+				await insertSession(t, start + day * DAY, [{ exerciseId }], {
+					wodNotes: "x".repeat(600_000),
+				}),
+			);
+		const { items, isDone } = await t
+			.withIdentity({ subject: "alice" })
+			.query(api.activities.list, { sport: "strength", work: true, limit: 30 });
+		expect(items.map((item) => item.id)).toEqual(sessions);
+		expect(isDone).toBe(false);
+		const known = items.findIndex((item) => item.hasWodResult !== true);
+		// 30 results of 600,000 bytes don't fit: the budget runs out mid-page.
+		expect(known).toBeGreaterThan(0);
+		for (const item of items.slice(known))
+			expect(item.hasWodResult).toBeUndefined();
+		expectCompleteWork(items);
+	},
+);
+
+/** Work, where a row has it, is whole; once a row has none, no later row has. */
+function expectCompleteWork(rows: readonly { setCount?: number }[]) {
+	const cut = rows.findIndex((row) => row.setCount === undefined);
+	for (const [index, row] of rows.entries())
+		expect(row.setCount).toBe(cut === -1 || index < cut ? 1 : undefined);
+}

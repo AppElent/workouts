@@ -19,6 +19,8 @@ import { appError } from "./lib/errors";
 import { resolveExercise } from "./lib/exerciseCatalog";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
 import {
+	readFinishedSessions,
+	SESSION_READ_BYTES,
 	sessionSummaries,
 	sessionSummaryValidator,
 } from "./lib/sessionHistory";
@@ -64,13 +66,10 @@ export const listRecentFinished = query({
 	returns: v.array(sessionSummaryValidator),
 	handler: async (ctx, { limit = 5 }) => {
 		const userId = await requireUserId(ctx);
-		const sessions = await ctx.db
-			.query("workoutSessions")
-			.withIndex("by_user_status_date", (q) =>
-				q.eq("userId", userId).eq("status", "completed"),
-			)
-			.order("desc")
-			.take(Math.max(1, Math.min(limit, 50)));
+		// Within a byte budget, so older very large plans can't fail Home (APP-2283).
+		const { sessions } = await readFinishedSessions(ctx, userId, {
+			limit: Math.max(1, Math.min(limit, 50)),
+		});
 		return sessionSummaries(ctx, userId, sessions);
 	},
 });
@@ -90,6 +89,9 @@ export const listHistory = query({
 			.paginate({
 				...paginationOpts,
 				numItems: Math.max(1, Math.min(paginationOpts.numItems, 50)),
+				// Older sessions can carry very large plans (APP-2283): past this
+				// the backend asks the client to split the page.
+				maximumBytesRead: SESSION_READ_BYTES,
 			});
 		return { ...page, page: await sessionSummaries(ctx, userId, page.page) };
 	},

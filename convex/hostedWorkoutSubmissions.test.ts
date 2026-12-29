@@ -463,6 +463,37 @@ it("refuses score notes past the WOD result cap (APP-2283)", async () => {
 			...score(80),
 			notes: "x".repeat(WOD_NOTES_LENGTH + 1),
 		}),
-	).rejects.toMatchObject({ data: { code: "tooLong", field: "notes" } });
+	).rejects.toMatchObject({ data: { code: "notesTooLong", field: "notes" } });
 	expect(await board(t, token)).toEqual([]);
+});
+
+it("still claims a guest score with notes past the cap from before it (APP-2283)", async () => {
+	const { t, token } = await openWorkout();
+	await t.mutation(api.hostedWorkoutSubmissions.submitGuest, {
+		token,
+		guestName: "Sam",
+		guestKey: SAM_KEY,
+		...score(80),
+	});
+	const notes = "x".repeat(WOD_NOTES_LENGTH + 1);
+	// Stored before the cap existed.
+	await t.run(async (ctx) => {
+		const [row] = await ctx.db.query("hostedWorkoutSubmissions").collect();
+		if (row) await ctx.db.patch(row._id, { notes });
+	});
+	const sam = t.withIdentity({ subject: "sam" });
+	expect(
+		await sam.mutation(api.hostedWorkoutSubmissions.claimGuestSubmissions, {
+			token,
+			guestKey: SAM_KEY,
+			guestName: "Sam",
+		}),
+	).toMatchObject({ claimed: 1, skipped: 0 });
+	const results = await t.run((ctx) =>
+		ctx.db
+			.query("wodResults")
+			.withIndex("by_user", (q) => q.eq("userId", "sam"))
+			.collect(),
+	);
+	expect(results.map((row) => row.notes)).toEqual([notes]);
 });

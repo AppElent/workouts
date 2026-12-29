@@ -618,7 +618,9 @@ describe("Strength Session plan caps (APP-2283)", () => {
 				sessionId,
 				exerciseId: last,
 			}),
-		).rejects.toMatchObject({ data: { code: "tooLarge", field: "exercises" } });
+		).rejects.toMatchObject({
+			data: { code: "sessionTooLarge", field: "exercises" },
+		});
 		await expect(
 			athlete.mutation(api.workoutSessions.planExercise, {
 				sessionId,
@@ -626,7 +628,9 @@ describe("Strength Session plan caps (APP-2283)", () => {
 				unit: "kg",
 				plannedSets: [{ reps: 5, weight: 60 }],
 			}),
-		).rejects.toMatchObject({ data: { code: "tooLarge", field: "exercises" } });
+		).rejects.toMatchObject({
+			data: { code: "sessionTooLarge", field: "exercises" },
+		});
 		// Logging a Set for an exercise already in the session still works.
 		await athlete.mutation(api.sets.add, {
 			operationId: crypto.randomUUID(),
@@ -657,7 +661,7 @@ describe("Strength Session plan caps (APP-2283)", () => {
 		await expect(
 			plan(exercises[full] ?? "", [{ reps: 5, weight: 60 }]),
 		).rejects.toMatchObject({
-			data: { code: "tooLarge", field: "plannedSets" },
+			data: { code: "sessionTooLarge", field: "plannedSets" },
 		});
 		// Replanning within the cap still works.
 		await plan(exercises[0] ?? "", fullPlan.slice(0, 50));
@@ -716,7 +720,7 @@ describe("Strength Session plan caps (APP-2283)", () => {
 				plannedSets: fullPlan.slice(0, 11),
 			}),
 		).rejects.toMatchObject({
-			data: { code: "tooLarge", field: "plannedSets" },
+			data: { code: "sessionTooLarge", field: "plannedSets" },
 		});
 		await athlete.mutation(api.workoutSessions.finish, { id: sessionId });
 		const session = await athlete.query(api.workoutSessions.getById, {

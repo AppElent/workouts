@@ -368,6 +368,6 @@ it("refuses a template with more Planned Sets than a session holds (APP-2283)", 
 	const full = Array.from({ length: 5 }, (_, index) => block(index, 100));
 	await expect(draft(full)).resolves.toBeDefined();
 	await expect(draft([...full, block(5, 1)])).rejects.toMatchObject({
-		data: { code: "tooLarge", field: "plannedSets" },
+		data: { code: "sessionTooLarge", field: "plannedSets" },
 	});
 });
