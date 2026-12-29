@@ -140,6 +140,7 @@ function RotationEditorForm({
 	const names = new Map(routines.map((routine) => [routine._id, routine.name]));
 	const shown = draft?.ids ?? live?.routineIds ?? [];
 	const next = draft?.next ?? live?.nextIndex ?? 0;
+	const full = shown.length >= MAX_ROTATION_LENGTH;
 	// A draft exists only while it differs from the rotation it started from.
 	const dirty = draft !== null;
 	useEffect(() => {
@@ -292,16 +293,25 @@ function RotationEditorForm({
 			{routines.length === 0 ? (
 				<AppText variant="secondary">{copy.noRoutines}</AppText>
 			) : (
-				<InsetList compact header={copy.add}>
+				<InsetList
+					compact
+					header={copy.add}
+					footer={
+						full ? fmt(copy.full, { max: MAX_ROTATION_LENGTH }) : undefined
+					}
+				>
 					{routines.map((routine) => (
 						<InsetRow
 							key={routine._id}
 							id={routine._id}
 							title={routine.name}
-							value="+"
-							accessibilityLabel={fmt(copy.addFor, { name: routine.name })}
+							// Full: the rows stay as a list, but are not buttons; the footer says why.
+							value={full ? undefined : "+"}
+							accessibilityLabel={
+								full ? undefined : fmt(copy.addFor, { name: routine.name })
+							}
 							onPress={
-								busy
+								busy || full
 									? undefined
 									: () =>
 											edit((ids, at) => ({
