@@ -109,10 +109,10 @@ function ScoreBox({
 	const draft = useWodScoreDraft(block.type);
 	const [level, setLevel] = useState<HostedLevel>("rx");
 	const chosen = block.levels.find((l) => l.level === level);
-	const complete = draft.complete;
+	const canSubmit = draft.complete && writable && !busy;
 
 	const send = async () => {
-		if (busy || !writable || !complete) return;
+		if (!canSubmit) return;
 		try {
 			const saved = await write(() =>
 				submit({
@@ -155,10 +155,10 @@ function ScoreBox({
 
 			<Pressable
 				accessibilityRole="button"
-				accessibilityState={{ disabled: busy || !writable }}
+				accessibilityState={{ disabled: !canSubmit }}
 				onPress={() => void send()}
-				disabled={busy || !writable || !complete}
-				style={[styles.submit, busy && styles.dimmed]}
+				disabled={!canSubmit}
+				style={[styles.submit, !canSubmit && styles.dimmed]}
 			>
 				<AppText style={styles.submitText}>
 					{busy ? copy.submitting : copy.submit}
