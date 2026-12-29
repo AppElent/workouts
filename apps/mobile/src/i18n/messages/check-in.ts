@@ -111,7 +111,7 @@ export const checkInNl: typeof checkInEn = {
 	sparseBodyAfterToday:
 		"Na het weegmoment van vandaag nog {missing} nodig om je verbruik te schatten.",
 	sparseBodyTomorrow:
-		"Kijk morgen weer, dan telt het weegmoment van vandaag mee.",
+		"Je schatting kan morgen klaar zijn, zodra het weegmoment van vandaag meetelt.",
 	savedToday: "Gewicht van vandaag opgeslagen: {value} kg",
 	savedTodayNoValue: "Gewicht van vandaag opgeslagen",
 	countsTomorrow:

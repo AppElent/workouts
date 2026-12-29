@@ -265,9 +265,9 @@ describe("CheckInCard", () => {
 		answer({ ...sparse, weighedInToday: true });
 		await renderScreen(<CheckInCard place="week" />);
 		expect(screen.getByText("Today's weight is saved")).toBeTruthy();
-		expect(
-			screen.getByLabelText("Weigh-ins, 2 of 4 · +1 tomorrow"),
-		).toBeTruthy();
+		// Without tomorrow's count a weight leaving the window could cancel
+		// today's, so no gain is promised.
+		expect(screen.getByLabelText("Weigh-ins, 2 of 4")).toBeTruthy();
 	});
 
 	it("on Home shows only a proposal that is not applied yet", async () => {

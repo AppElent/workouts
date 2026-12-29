@@ -106,16 +106,12 @@ export function sparseText(
 }
 
 /**
- * Weigh-in days tomorrow's window reads, if nothing else is logged. An older
- * server leaves it out: then today's weight simply adds one.
+ * Weigh-in days tomorrow's window reads, if nothing else is logged, or null
+ * when unknown: an older server leaves it out, and a weight leaving the window
+ * could cancel today's, so the card then promises no gain.
  */
 export function weighInDaysTomorrow(checkIn: {
-	weighedInToday: boolean;
 	weighInDaysTomorrow?: number;
-	estimate: { weighInDays: number };
-}): number {
-	return (
-		checkIn.weighInDaysTomorrow ??
-		checkIn.estimate.weighInDays + (checkIn.weighedInToday ? 1 : 0)
-	);
+}): number | null {
+	return checkIn.weighInDaysTomorrow ?? null;
 }

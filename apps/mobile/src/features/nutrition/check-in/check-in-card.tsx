@@ -122,7 +122,7 @@ function CheckInBody({
 						<AppText variant="caption">
 							{sparseText(
 								estimate.missing,
-								checkIn.weighedInToday
+								checkIn.weighedInToday && tomorrowWeighIns !== null
 									? Math.max(0, weighInsNeeded - tomorrowWeighIns)
 									: null,
 								locale,
@@ -143,6 +143,7 @@ function CheckInBody({
 							// Only a real gain: a weight leaving the window can cancel it.
 							checkIn.weighedInToday &&
 							estimate.missing.weighIns > 0 &&
+							tomorrowWeighIns !== null &&
 							tomorrowWeighIns > estimate.weighInDays
 								? copy.pendingTomorrow
 								: undefined
