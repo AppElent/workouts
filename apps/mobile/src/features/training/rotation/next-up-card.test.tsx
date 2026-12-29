@@ -77,12 +77,12 @@ it("shows the next routine with its suggested top set, and starts it", async () 
 	});
 });
 
-it("skips from the position it shows", async () => {
+it("skips from the position and routine it shows", async () => {
 	mockData(rotation);
 	const { skip } = mockMutations();
 	await renderScreen(<NextUpCard />);
 	await fireEvent.press(screen.getByRole("button", { name: "Skip" }));
-	expect(skip).toHaveBeenCalledWith({ fromIndex: 1 });
+	expect(skip).toHaveBeenCalledWith({ fromIndex: 1, routineId: "pull" });
 });
 
 it("labels a planned top set without a load by its reps", async () => {

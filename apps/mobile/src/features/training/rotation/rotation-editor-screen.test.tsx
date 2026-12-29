@@ -232,3 +232,16 @@ it("checks the connection when Clear is confirmed, not when it opened", async ()
 	);
 	expect(save).not.toHaveBeenCalled();
 });
+
+it("explains the 20-routine limit and stops offering Add rows when full", async () => {
+	const twenty = Array.from({ length: 20 }, (_, index) => ids[index % 3]);
+	mockRotation({ routineIds: twenty, nextIndex: 0, next: null });
+	await renderScreen(<RotationEditorScreen onClose={jest.fn()} />);
+	expect(
+		screen.getByText(
+			"A rotation holds up to 20 routines. Remove one to add another.",
+		),
+	).toBeTruthy();
+	expect(screen.queryByLabelText("Add Push A")).toBeNull();
+	expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});

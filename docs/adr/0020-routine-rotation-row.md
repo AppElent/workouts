@@ -28,8 +28,10 @@ hard to reverse.
   session that was already completed returns early and never advances twice.
   Cancelling, another routine, or no routine leaves the rotation alone.
 - **Skip by position.** `rotation.skip` takes the index the client showed and
-  does nothing when the rotation has moved on, so a double tap or a stale
-  screen skips once.
+  the routine it showed there, and does nothing when the rotation has moved on
+  or another routine now sits at that index (one deleted elsewhere), so a
+  double tap or a stale screen skips once and never the wrong routine. The
+  routine is optional for builds that send only the index (APP-2212).
 - **Deleting a routine prunes.** `routines.remove` removes every occurrence and
   keeps `nextIndex` on the same next routine, or on the one after a removed
   next routine, wrapping. An emptied rotation's row is deleted.
