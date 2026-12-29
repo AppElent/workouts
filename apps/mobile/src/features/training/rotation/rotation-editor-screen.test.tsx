@@ -243,5 +243,17 @@ it("explains the 20-routine limit and stops offering Add rows when full", async 
 		),
 	).toBeTruthy();
 	expect(screen.queryByLabelText("Add Push A")).toBeNull();
+	expect(screen.queryByRole("button", { name: "Push A" })).toBeNull();
 	expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+	// Removing one entry offers Add again.
+	const menus = screen.getAllByRole("button", { name: "Actions for Pull A" });
+	await fireEvent.press(menus[menus.length - 1] ?? menus[0]);
+	const removes = screen.getAllByText("Remove");
+	await fireEvent.press(removes[removes.length - 1] ?? removes[0]);
+	expect(
+		screen.queryByText(
+			"A rotation holds up to 20 routines. Remove one to add another.",
+		),
+	).toBeNull();
+	expect(screen.getByLabelText("Add Push A")).toBeTruthy();
 });
