@@ -42,8 +42,8 @@ strength, never a wrong "no WOD"; work then uses what is left. Session
 documents are read within Convex's reported headroom, keeping 2 MiB back:
 `activities.list` and `listRecentFinished` return fewer rows when older,
 very large plans fill it (pagination continues without skipping), and
-`listHistory` reads at most 14 MiB a page, past which the backend has the
-client split the page; a split page reads nothing more, and a page without
+`listHistory` asks the backend to have the client split a page once it has
+read 14 MiB (a threshold: the read can pass it before the split); a split page reads nothing more, and a page without
 room left for its routine names is split too. Activity cursors accept the
 stored dates as they are, fractional milliseconds included.
 At large text sizes Home omits the introductory date and greeting, caps

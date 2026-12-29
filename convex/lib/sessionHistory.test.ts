@@ -860,8 +860,14 @@ it(
 );
 
 /** Work, where a row has it, is whole; once a row has none, no later row has. */
-function expectCompleteWork(rows: readonly { setCount?: number }[]) {
+function expectCompleteWork(
+	rows: readonly { setCount?: number; volumeKg?: number }[],
+) {
 	const cut = rows.findIndex((row) => row.setCount === undefined);
-	for (const [index, row] of rows.entries())
-		expect(row.setCount).toBe(cut === -1 || index < cut ? 1 : undefined);
+	for (const [index, row] of rows.entries()) {
+		const whole = cut === -1 || index < cut;
+		expect(row.setCount).toBe(whole ? 1 : undefined);
+		// One working Set of 5 × 100 kg.
+		expect(row.volumeKg).toBe(whole ? 500 : undefined);
+	}
 }
