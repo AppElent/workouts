@@ -266,6 +266,37 @@ describe("energyBalance", () => {
 		expect(after.applied).toBe(true);
 	});
 
+	it("a second Accept for the same week, from another device, writes nothing", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 14, weighIns: 6 });
+		const { estimate } = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		if (estimate.status !== "ready") throw new Error("expected a proposal");
+		const first = await alice.mutation(api.energyBalance.accept, {
+			today,
+			utcOffsetMinutes: offset,
+			proposedTarget: estimate.proposedTarget,
+		});
+		// The phone logs more, so the web's open card holds an old proposal.
+		await alice.mutation(
+			api.nutritionDiary.applyOperation,
+			entry(shiftIsoDate(today, -20), 1850),
+		);
+		const versions = () =>
+			t.run((ctx) => ctx.db.query("nutritionGoalVersions").collect());
+		const before = await versions();
+		expect(
+			await alice.mutation(api.energyBalance.accept, {
+				today,
+				utcOffsetMinutes: offset,
+				proposedTarget: estimate.proposedTarget,
+			}),
+		).toEqual(first);
+		expect(await versions()).toEqual(before);
+	});
+
 	it("Accept refuses a card left open past midnight", async () => {
 		const t = convexTest(schema, modules);
 		const alice = await seed(t, { days: 14, weighIns: 6 });

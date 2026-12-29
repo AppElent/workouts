@@ -184,6 +184,44 @@ function copyEstimate(estimate: EnergyBalance) {
 	}
 }
 
+/**
+ * The calorie goal of the check-in accepted for `effectiveFrom`, while its
+ * goal version still starts then: null when that version has no calorie
+ * goal any more, undefined when that week is not applied.
+ */
+async function appliedTarget(
+	ctx: QueryCtx,
+	userId: string,
+	effectiveFrom: IsoDate,
+) {
+	const [preference, version] = await Promise.all([
+		ctx.db
+			.query("nutritionGoalPreferences")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.unique(),
+		ctx.db
+			.query("nutritionGoalVersions")
+			.withIndex("by_user_effectiveFrom", (q) =>
+				q.eq("userId", userId).eq("effectiveFrom", effectiveFrom),
+			)
+			.first(),
+	]);
+	if (version === null || preference?.checkInAppliedFrom !== effectiveFrom)
+		return undefined;
+	const goalsOn = await readGoalHistory(
+		ctx,
+		userId,
+		effectiveFrom,
+		effectiveFrom,
+	);
+	const resolved = goalsOn(effectiveFrom);
+	return (
+		(resolved.basis === "effective"
+			? energyTarget(resolved.goals)
+			: undefined) ?? null
+	);
+}
+
 export const checkIn = query({
 	args: { today: v.string(), utcOffsetMinutes: v.number() },
 	returns: v.object({
@@ -314,6 +352,12 @@ export const accept = mutation({
 		// a goal from an old Monday, possibly today's.
 		if (today !== isoDateAt(Date.now(), utcOffsetMinutes))
 			throw appError("operationConflict", "today");
+		const effectiveFrom = nextMonday(today);
+		// The same check-in on another device, or a second tap: report the
+		// saved goal instead of writing it again from a moved estimate.
+		const applied = await appliedTarget(ctx, userId, effectiveFrom);
+		if (applied === null) throw appError("operationConflict", "applied");
+		if (applied !== undefined) return { effectiveFrom, target: applied };
 		const { estimate } = await readEstimate(
 			ctx,
 			userId,
@@ -323,7 +367,6 @@ export const accept = mutation({
 		if (estimate.status !== "ready") throw appError("invalid", "estimate");
 		if (estimate.proposedTarget !== proposedTarget)
 			throw appError("operationConflict", "proposedTarget");
-		const effectiveFrom = nextMonday(today);
 		const goalsOn = await readGoalHistory(
 			ctx,
 			userId,

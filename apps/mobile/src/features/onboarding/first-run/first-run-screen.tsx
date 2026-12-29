@@ -10,7 +10,13 @@ import {
 	FormSection,
 	TextAction,
 } from "../../../ui/form";
+import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
+import {
+	RATE_KEYS,
+	type RateKey,
+} from "../../nutrition/check-in/check-in-format";
+import { useGoalRateChoice } from "../../nutrition/check-in/use-goal-rate-choice";
 
 /**
  * The first-run sheet for an empty account (`use-first-run-prompt.ts`). It
@@ -19,8 +25,9 @@ import { AppText } from "../../../ui/text";
  * is: goals stay reachable from Profile.
  *
  * Optional steps (APP-1225) sit below, each skippable and each still in
- * Profile afterwards: the Apple Health import where the phone has it. A goal
- * rate (APP-1221) and a starting rotation (APP-1224) join once they exist.
+ * Profile afterwards: the goal per week for the first check-in (APP-2238)
+ * and the Apple Health import where the phone has it. A starting rotation
+ * (APP-1224) joins once it exists.
  */
 export function FirstRunScreen() {
 	const { t } = useI18n();
@@ -61,6 +68,7 @@ export function FirstRunScreen() {
 					<Step number={1} title={copy.goalsStep} hint={copy.goalsHint} />
 					<Step number={2} title={copy.logStep} hint={copy.logHint} />
 				</FormSection>
+				<GoalRateStep />
 				{healthAvailable ? (
 					<FormSection title={copy.optional} footer={copy.healthLater}>
 						<DisclosureRow
@@ -130,6 +138,37 @@ function Step({
 					{hint}
 				</AppText>
 			</View>
+		</View>
+	);
+}
+
+/**
+ * The pace the first weekly check-in proposes for. Untouched, nothing is
+ * saved and the account keeps Maintain, the check-in's default.
+ */
+function GoalRateStep() {
+	const { t } = useI18n();
+	const copy = t.checkIn;
+	const { chosen, choose } = useGoalRateChoice();
+	// Saved choices stay shown; untouched, the account's default is Maintain.
+	const [shown, setShown] = useState<RateKey>("maintain");
+	return (
+		<View testID="first-run-goal-rate" style={{ gap: spacing.sm }}>
+			<AppText variant="label">{copy.goalRate}</AppText>
+			<Segmented
+				maxSegments={4}
+				value={chosen ?? shown}
+				options={RATE_KEYS.map((key) => ({
+					value: key,
+					label: copy.rates[key],
+					accessibilityLabel: copy.ratesSpoken[key],
+				}))}
+				onChange={(key) => {
+					setShown(key);
+					void choose(key);
+				}}
+			/>
+			<AppText variant="caption">{t.firstRun.rateLater}</AppText>
 		</View>
 	);
 }

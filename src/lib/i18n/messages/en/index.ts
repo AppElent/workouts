@@ -1,5 +1,6 @@
 import { account } from "./account";
 import { auth } from "./auth";
+import { checkIn } from "./check-in";
 import { common } from "./common";
 import { errors } from "./errors";
 import { exercise } from "./exercise";
@@ -21,6 +22,7 @@ import { wods } from "./wods";
 export const en = {
 	account,
 	auth,
+	checkIn,
 	common,
 	errors,
 	exercise,

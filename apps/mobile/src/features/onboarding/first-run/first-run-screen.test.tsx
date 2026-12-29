@@ -52,6 +52,34 @@ describe("first run sheet", () => {
 		expect(screen.getByText("Train tab")).toBeTruthy();
 	});
 
+	it("saves a goal per week for the first check-in (APP-2238)", async () => {
+		const save = jest.fn().mockResolvedValue(null);
+		mockUseMutation.mockReturnValue(
+			save as unknown as ReturnType<typeof useMutation>,
+		);
+		await renderApp("/first-run", routes);
+
+		await fireEvent.press(
+			await screen.findByLabelText("Lose a quarter kilo a week"),
+		);
+		await waitFor(() => expect(save).toHaveBeenCalledWith({ goalRate: -0.25 }));
+	});
+
+	it("leaves the goal per week at Maintain when skipped", async () => {
+		const save = jest.fn().mockResolvedValue(null);
+		mockUseMutation.mockReturnValue(
+			save as unknown as ReturnType<typeof useMutation>,
+		);
+		const app = await renderApp("/first-run", routes);
+
+		expect(
+			await screen.findByLabelText("Stay at the same weight"),
+		).toBeTruthy();
+		await fireEvent.press(screen.getByRole("button", { name: "Skip" }));
+		await waitFor(() => expect(app.getPathname()).toBe("/"));
+		expect(save).not.toHaveBeenCalled();
+	});
+
 	it("skips to a usable app", async () => {
 		const app = await renderApp("/first-run", routes);
 

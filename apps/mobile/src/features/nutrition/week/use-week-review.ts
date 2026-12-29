@@ -8,20 +8,26 @@ import { useState } from "react";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { useStalledOffline } from "../../../convex/stalled-offline";
-import { todayIsoDate } from "../../../dates/calendar-day";
+import { useToday } from "../../../dates/use-today";
 import type { WeeklyReviewDay } from "./weekly-review";
 
-/** The chosen week's acknowledged account data. */
+/**
+ * The chosen week's acknowledged account data. The current week follows the
+ * clock: left open over Sunday midnight, or back from the background, it
+ * shows the new week (APP-2238). An older week the person chose stays.
+ */
 export function useWeekReview(startDate: string | undefined) {
-	const [today] = useState(() => todayIsoDate());
+	const today = useToday();
 	const current = weekStartMonday(today);
-	const requested =
-		startDate && isRealIsoDate(startDate)
-			? weekStartMonday(startDate)
-			: current;
-	const [week, setWeek] = useState<IsoDate>(
-		[requested, current].sort()[0] ?? current,
-	);
+	// null follows the current week.
+	const [chosen, setChosen] = useState<IsoDate | null>(() => {
+		const requested =
+			startDate && isRealIsoDate(startDate)
+				? weekStartMonday(startDate)
+				: undefined;
+		return requested !== undefined && requested < current ? requested : null;
+	});
+	const week = chosen !== null && chosen < current ? chosen : current;
 	const result = useQuery(api.nutritionReview.week, {
 		startDate: week,
 		today,
@@ -43,7 +49,7 @@ export function useWeekReview(startDate: string | undefined) {
 	return {
 		today,
 		week,
-		setWeek: (next: IsoDate) => setWeek(next > current ? current : next),
+		setWeek: (next: IsoDate) => setChosen(next >= current ? null : next),
 		days,
 		previousDays,
 		previousStalledOffline,

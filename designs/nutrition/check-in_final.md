@@ -9,6 +9,13 @@ one field and one tap.
   from `apps/mobile/src/theme/palette.ts`; card, delta and accent rules from
   [cards-charts_final](../app/cards-charts_final.md). Example data: Friday
   1 January 2027.
+- **APP-2238 evidence:** [web, Dutch, dark](check-in_final/app-2238/web-nl-desktop.png),
+  [web, English](check-in_final/app-2238/web-en-desktop.png),
+  [web, sparse and unsteady](check-in_final/app-2238/web-nl-states.png),
+  [web at phone width](check-in_final/app-2238/web-nl-phone.png),
+  [iOS Home weigh-in](check-in_final/app-2238/ios-nl-home.png),
+  [iOS weekly review at large text](check-in_final/app-2238/ios-nl-week-large.png),
+  [iOS First Run](check-in_final/app-2238/ios-nl-first-run.png).
 - **Decided by:** the owner under the factory's Decisions rule (one clear
   direction; no choice that is hard to change later), 25 December 2026.
 - **Data model:** see [ADR 0021](../../docs/adr/0021-energy-balance-from-intake-and-weight.md).
@@ -23,6 +30,9 @@ one field and one tap.
 | 4 | Accept | One pill, "Apply from Mon 4 Jan". It writes a goal version from next Monday with the energy goal replaced and every other goal kept. |
 | 5 | Weigh-in | An inline number field with Save, in the "This week" card on Home while today's weigh-in is missing, and in the check-in card while weigh-ins are missing. No sheet. |
 | 6 | Complete days | In the weekly review's day rows: "· not counted" on an unmarked day, and a long-press action "Don't count in expenditure" / "Count in expenditure". |
+| 7 | Web (APP-2238) | The same card on the web dashboard, above the training sections, in every state. Native radios for the rate; the weigh-in accepts a comma. No new study: it follows this one with web tokens. |
+| 8 | First Run (APP-2238) | An optional "Goal per week" segmented control on the first-run sheet, Maintain shown by default; a choice saves at once, skipping saves nothing. |
+| 9 | Narrow phones (APP-2238) | The weigh-in label sits above the field, not in it. At large text the overline stacks "Weekly check-in" over "last 3 weeks". |
 
 ## Rules
 

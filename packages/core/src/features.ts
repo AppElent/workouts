@@ -325,7 +325,7 @@ export const FEATURES = defineFeatures([
 		kind: "product",
 		status: "exclusive",
 		platforms: ["mobile"],
-		reason: `Phone goal: the Diary, Goals, food library, Combos, photos and AI assistance are logged where you eat (${ADR}).`,
+		reason: `Phone goal: the Diary, Goals, food library, Combos, photos and AI assistance are logged where you eat; only the Weekly Check-in also shows on the web dashboard (APP-2238) (${ADR}).`,
 		routes: {
 			mobile: [
 				"(app)/(coach)/nutrition/index",

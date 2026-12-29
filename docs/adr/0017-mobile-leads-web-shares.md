@@ -50,7 +50,10 @@ guests with the same name overwrite each other's scores ([APP-38](https://linear
 
 - **Mobile:** nutrition (Diary, Goals, food library, Combos, photos, AI
   assistance), Personal Measures, runs and rides, first-run setup, and the local
-  database tools. They follow from the phone goal.
+  database tools. They follow from the phone goal. One exception: the web
+  dashboard also shows the Weekly Check-in, because people review the week at
+  a computer after logging on the phone (APP-2238). Logging and the Diary stay
+  on the phone.
 - **Web:** Hosted Workout authoring, because every WOD needs four scaling levels,
   which is desk work before a class. Also the MCP server, which follows from the
   integration goal, and the public landing page.
