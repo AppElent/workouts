@@ -2,6 +2,7 @@ import {
 	formatMovement,
 	type HostedLevel,
 	hostedLevelLabel,
+	WOD_NOTES_LENGTH,
 	type WodScoreInput,
 } from "@foundry/core";
 import { useState } from "react";
@@ -145,6 +146,7 @@ export function HostedScoreForm({ wodBlocks, submitLabel, onSubmit }: Props) {
 				placeholder={t.notes}
 				value={notes}
 				onChange={(event) => setNotes(event.target.value)}
+				maxLength={WOD_NOTES_LENGTH}
 				rows={2}
 				className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-text placeholder:text-text-muted"
 			/>

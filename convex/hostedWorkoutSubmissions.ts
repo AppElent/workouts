@@ -1,4 +1,4 @@
-import { validateWodScore } from "@foundry/core";
+import { validateWodNotes, validateWodScore } from "@foundry/core";
 import { type ObjectType, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -28,6 +28,7 @@ function scoredLevel(
 	const level = block.levels.find((item) => item.level === score.level);
 	if (!level) throw appError("notFound", "level");
 	checked(validateWodScore(block.type, score));
+	checked(validateWodNotes(score.notes));
 	return { block, level };
 }
 

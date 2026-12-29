@@ -105,6 +105,22 @@ export function validateWodScore<T extends WodScoreInput>(
 	return found.result(score);
 }
 
+/**
+ * Longest note on a logged WOD result (APP-2283): keeps a page of results
+ * well inside a query's read limits.
+ */
+export const WOD_NOTES_LENGTH = 10_000;
+
+/** A WOD result's note within {@link WOD_NOTES_LENGTH}. */
+export function validateWodNotes(
+	notes: string | undefined,
+): RuleResult<string | undefined, "notes", "notesTooLong"> {
+	const found = ruleIssues<"notes", "notesTooLong">();
+	if (notes !== undefined && notes.length > WOD_NOTES_LENGTH)
+		found.add("notes", "notesTooLong");
+	return found.result(notes);
+}
+
 export type WodTiming = { timeCapSeconds?: number; durationSeconds?: number };
 export type WodTimingField = keyof WodTiming;
 
