@@ -34,7 +34,7 @@ function checkOffset(utcOffsetMinutes: number) {
 }
 
 /**
- * Work volume in kg per ISO week, oldest first. Weeks follow the caller's
+ * Work volume in kg per ISO week of completed sessions, oldest first. Weeks follow the caller's
  * calendar: `utcOffsetMinutes` is minutes east of UTC. Builds older than
  * #194 omit it and get UTC weeks, as the previous server gave them.
  */
@@ -51,7 +51,17 @@ export const weeklyVolume = query({
 			await resolveExercise(ctx, exerciseId, userId),
 		);
 		const weeks = new Map<string, Doc<"sets">[]>();
+		// Completed sessions only, as the 1RM trend and the overview count them
+		// (APP-2072): an active, cancelled or deleted session adds no volume.
+		const completed = new Map<string, boolean>();
 		for (const set of await exerciseSets(ctx, userId, exerciseId)) {
+			let counts = completed.get(set.sessionId);
+			if (counts === undefined) {
+				const session = await ctx.db.get(set.sessionId);
+				counts = session?.status === "completed";
+				completed.set(set.sessionId, counts);
+			}
+			if (!counts) continue;
 			const week = isoWeekKey(isoDateAt(set.loggedAt, utcOffsetMinutes));
 			const sets = weeks.get(week);
 			if (sets) sets.push(set);

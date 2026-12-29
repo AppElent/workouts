@@ -29,6 +29,8 @@ type HistorySet = {
 	notes?: string;
 	setType: SetType;
 	performanceVerified?: boolean;
+	/** Absent when the session is gone. */
+	sessionStatus?: "active" | "completed" | "cancelled";
 };
 type OneRepMax = { value: number; unit: LoadUnit; date: number };
 
@@ -121,10 +123,13 @@ export function exerciseInsight(
 				best = { kg, reps: set.reps, date: set.sessionDate };
 		}
 
+	// Completed sessions only, as the 1RM trend and the web's weekly volume
+	// count them (APP-2072).
+	const counted = working.filter((set) => set.sessionStatus === "completed");
 	const volumeBetween = (from: number, to: number) =>
 		timed
 			? 0
-			: working
+			: counted
 					.filter((set) => set.sessionDate >= from && set.sessionDate < to)
 					.reduce((sum, set) => sum + Math.max(0, kgOf(set)) * set.reps, 0);
 	const volume = volumeBetween(now - VOLUME_DAYS * DAY, now + DAY);
