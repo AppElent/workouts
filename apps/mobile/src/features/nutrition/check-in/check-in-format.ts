@@ -85,7 +85,9 @@ export function windowText(
  * What the sparse check-in still needs once today's weigh-in counts, which
  * is tomorrow: the estimate reads full days only, up to yesterday.
  * `weighInsTomorrow` is how many more weigh-ins tomorrow's window still
- * needs, or null without a weigh-in today.
+ * needs, or null without a weigh-in today. Complete days are not projected
+ * (today's log may or may not be complete), so nothing promises the estimate
+ * is ready tomorrow.
  */
 export function sparseText(
 	missing: { completeDays: number; weighIns: number },
@@ -99,7 +101,7 @@ export function sparseText(
 		});
 	const after = { ...missing, weighIns: weighInsTomorrow };
 	if (after.completeDays === 0 && after.weighIns === 0)
-		return copy.sparseBodyTomorrow;
+		return copy.sparseBodyWeighInsDone;
 	return fmt(copy.sparseBodyAfterToday, {
 		missing: missingText(after, locale, copy),
 	});

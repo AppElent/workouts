@@ -339,7 +339,7 @@ describe("check-in format", () => {
 			...(copy as object),
 			sparseBody: "{missing} needed.",
 			sparseBodyAfterToday: "After today's weigh-in, {missing} needed.",
-			sparseBodyTomorrow: "Ready tomorrow.",
+			sparseBodyWeighInsDone: "Enough weigh-ins.",
 		} as never;
 		expect(
 			sparseText({ completeDays: 2, weighIns: 1 }, null, "en", words),
@@ -348,7 +348,7 @@ describe("check-in format", () => {
 			"After today's weigh-in, 2 more complete days needed.",
 		);
 		expect(sparseText({ completeDays: 0, weighIns: 1 }, 0, "en", words)).toBe(
-			"Ready tomorrow.",
+			"Enough weigh-ins.",
 		);
 		// A weight leaving the window cancels today's.
 		expect(sparseText({ completeDays: 0, weighIns: 1 }, 1, "en", words)).toBe(

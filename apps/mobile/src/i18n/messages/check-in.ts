@@ -42,8 +42,8 @@ export const checkInEn = {
 	sparseBody: "{missing} needed to estimate your expenditure.",
 	sparseBodyAfterToday:
 		"After today's weigh-in, {missing} needed to estimate your expenditure.",
-	sparseBodyTomorrow:
-		"Your estimate can be ready tomorrow, once today's weigh-in counts.",
+	sparseBodyWeighInsDone:
+		"After today's weigh-in you have enough weigh-ins. Keep logging full days.",
 	savedToday: "Today's weight is saved: {value} kg",
 	savedTodayNoValue: "Today's weight is saved",
 	countsTomorrow:
@@ -110,8 +110,8 @@ export const checkInNl: typeof checkInEn = {
 	sparseBody: "Nog {missing} nodig om je verbruik te schatten.",
 	sparseBodyAfterToday:
 		"Na het weegmoment van vandaag nog {missing} nodig om je verbruik te schatten.",
-	sparseBodyTomorrow:
-		"Je schatting kan morgen klaar zijn, zodra het weegmoment van vandaag meetelt.",
+	sparseBodyWeighInsDone:
+		"Na het weegmoment van vandaag heb je genoeg weegmomenten. Blijf hele dagen loggen.",
 	savedToday: "Gewicht van vandaag opgeslagen: {value} kg",
 	savedTodayNoValue: "Gewicht van vandaag opgeslagen",
 	countsTomorrow:
