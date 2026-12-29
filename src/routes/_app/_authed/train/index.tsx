@@ -5,6 +5,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { ChevronRight, Play } from "lucide-react";
 import { useId, useState } from "react";
+import { NextUpCard } from "#/components/rotation/NextUpCard";
+import { RotationRow } from "#/components/rotation/RotationRow";
 import { useStartRoutine } from "#/components/routines/useStartRoutine";
 import { formatLastDay, sessionName } from "#/components/train/sessionFormat";
 import { useConvexErrorMessage } from "#/lib/convexError";
@@ -112,6 +114,8 @@ function TrainPage() {
 				{error && <p className="text-xs text-danger">{error}</p>}
 			</form>
 
+			<NextUpCard />
+
 			<section className="rounded-xl border border-border bg-surface px-3 pt-4 pb-1.5">
 				<h2 className="mx-1 mb-1.5 text-base font-semibold text-text">
 					{t.fromRoutine}
@@ -131,6 +135,7 @@ function TrainPage() {
 								disabled={!!activeSession}
 							/>
 						))}
+						<RotationRow />
 					</ul>
 				) : (
 					<p className="mx-1 mb-3 text-sm text-text-muted">

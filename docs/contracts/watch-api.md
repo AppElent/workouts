@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing what a paired Apple Watch may call, its key, pairing, or the /watch/v1 routes.
-version: 1.3.0
+version: 1.4.0
 status: current
 ---
 
@@ -81,7 +81,7 @@ local day; default the day at `utcOffsetMinutes`) and `utcOffsetMinutes` (minute
     "protein": { "goal": 160, "direction": "min", "eaten": 48, "left": 112, "approximate": false, "incomplete": false } | null
   },
   "week": { "from": "2026-12-07", "sessions": 2, "volumeKg": 18240, "runs": 1, "runMeters": 8200, "rides": 0, "rideMeters": 0 },
-  "nextRoutine": { "id": "…", "name": "Push A", "exerciseCount": 4, "lastDoneAt": 1764900000000 | null, "doneToday": false } | null,
+  "nextRoutine": { "id": "…", "name": "Push A", "exerciseCount": 4, "lastDoneAt": 1764900000000 | null, "doneToday": false, "rotation": { "position": 2, "total": 3 } } | null,
   "doneRoutine": { "id": "…", "name": "Benen", "minutes": 52 | null } | null
 }
 ```
@@ -90,8 +90,10 @@ local day; default the day at `utcOffsetMinutes`) and `utcOffsetMinutes` (minute
 minimum and a maximum, `goal` is the maximum, as in the phone's diary.
 `direction` is `min` only without a maximum. `left` may be
 negative (over goal). `approximate`: estimates are in the total (the phone's
-`~`); `incomplete`: a logged food lacks the figure (the phone's `≥`). `nextRoutine` is the routine not done longest (never
-done first); `null` without routines. `doneRoutine` is the routine of the last
+`~`); `incomplete`: a logged food lacks the figure (the phone's `≥`). `nextRoutine` is the Rotation's next routine, with
+`rotation` (its position from one, and the Rotation's length; APP-2210), or
+without a Rotation the routine not done longest (never done first) and no
+`rotation`; `null` without routines. Older watches ignore `rotation`. `doneRoutine` is the routine of the last
 session finished on `date`, with its length; the watch shows it instead of the
 start row. `null` when none was.
 

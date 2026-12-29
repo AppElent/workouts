@@ -1250,6 +1250,24 @@
           }
         }
       }
+    },
+    "Next up %lld of %lld": {
+      "comment": "Vandaag, start row: the next routine's place in the rotation, \"Next up 2 of 3\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next up %1$lld of %2$lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volgende %1$lld van %2$lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

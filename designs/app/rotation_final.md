@@ -10,7 +10,7 @@ Issue: [APP-1224](https://linear.app/appelent/issue/APP-1224). Status: settled b
 | Repeats | Allowed (A, B, A) | Common split patterns repeat a day; the advance works by position, so repeats cost nothing. |
 | Next up while a session is active | Hidden | The active session is what the person is doing; Next up returns when it ends. |
 | Suggested top set | The routine's first exercise: the heaviest set of its next-load suggestion, or else its planned load and reps | The first exercise is the main lift; the session offers the same suggestion. |
-| Platforms | Phone (iOS and Android). Finishing on the web, the watch or through MCP advances too | [ADR 0017](../../docs/adr/0017-mobile-leads-web-shares.md): new training features land on mobile; the advance is in the shared `finishSession`. |
+| Platforms | Phone (iOS and Android) first. APP-2210 added the web (Next up and the editor as a dialog on Train), the watch's start row and MCP's `get_rotation`. Finishing anywhere advances | [ADR 0017](../../docs/adr/0017-mobile-leads-web-shares.md): new training features land on mobile; the advance is in the shared `finishSession`. |
 | First Run step | Not added | First Run shows only to an empty account, which has no routines to rotate. |
 
 ## Screens

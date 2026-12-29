@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when connecting to, operating, or changing the Foundry MCP server.
-version: 3.9.0
+version: 3.10.0
 ---
 
 # Foundry MCP
@@ -59,7 +59,7 @@ own origin, and localhost against a local server. Server-side clients send none.
 Read (`foundry:read`): `get_current_user`, `list_activities`, `get_run_or_ride`,
 `list_body_metrics`, `list_wods`, `get_wod_results`, `list_exercises`,
 `get_exercise_history`, `get_exercise_volume`, `list_one_rep_maxes`,
-`list_routines`, `get_active_strength_session`, `get_strength_session`,
+`list_routines`, `get_rotation`, `get_active_strength_session`, `get_strength_session`,
 `get_nutrition_day`, `get_nutrition_week`, `get_nutrition_goals`,
 `search_foods`, `list_combos`, and the view tools `open_foundry`, `show_week_overview`,
 `review_food_log`, and `show_exercise_progress` (see [Views](#views)).

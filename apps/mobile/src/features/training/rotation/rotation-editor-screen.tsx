@@ -9,7 +9,15 @@
  * rotation it started from; the server refuses the save when that has changed
  * since, and the editor then drops the draft and follows the live one again.
  */
-import { parseConvexError } from "@foundry/core";
+import {
+	appendEntry,
+	moveEntry,
+	parseConvexError,
+	type RotationBase,
+	type RotationEdit,
+	removeEntry,
+	sameAsBase,
+} from "@foundry/core";
 import { useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -31,9 +39,6 @@ import { EditorStatus } from "../components/editor-status";
 import type { Rotation } from "./rotation-format";
 
 type Routines = NonNullable<ReturnType<typeof useRoutines>>;
-
-/** Matches `MAX_ROTATION_LENGTH` in `convex/lib/rotation.ts`. */
-const MAX_ROTATION_LENGTH = 20;
 
 export function RotationEditorScreen({
 	onClose,
@@ -62,46 +67,8 @@ export function RotationEditorScreen({
 	);
 }
 
-/** Moves the entry at `from` to `to`, keeping which entry is next. */
-export function moveEntry(
-	ids: readonly Id<"routines">[],
-	next: number,
-	from: number,
-	to: number,
-) {
-	const moved = [...ids];
-	const [entry] = moved.splice(from, 1);
-	if (entry === undefined) return { ids: moved, next };
-	moved.splice(to, 0, entry);
-	const order = ids.map((_, index) => index);
-	const [index] = order.splice(from, 1);
-	order.splice(to, 0, index ?? from);
-	return { ids: moved, next: Math.max(0, order.indexOf(next)) };
-}
-
-/** Removes the entry at `at`; the next one stays, or becomes the following, wrapping. */
-export function removeEntry(
-	ids: readonly Id<"routines">[],
-	next: number,
-	at: number,
-) {
-	const left = ids.filter((_, index) => index !== at);
-	const shifted = at < next ? next - 1 : next;
-	return { ids: left, next: shifted < left.length ? shifted : 0 };
-}
-
-type Base = { routineIds: Id<"routines">[]; nextIndex: number } | null;
-type Draft = { ids: readonly Id<"routines">[]; next: number; base: Base };
-
-/** Whether a draft is back to the rotation it started from. */
-export function sameAsBase({ ids, next, base }: Draft) {
-	const baseIds = base?.routineIds ?? [];
-	return (
-		ids.length === baseIds.length &&
-		ids.every((id, index) => id === baseIds[index]) &&
-		(ids.length === 0 || next === (base?.nextIndex ?? 0))
-	);
-}
+type Base = RotationBase<Id<"routines">>;
+type Draft = RotationEdit<Id<"routines">> & { base: Base };
 
 function RotationEditorForm({
 	rotation,
@@ -303,14 +270,7 @@ function RotationEditorForm({
 							onPress={
 								busy
 									? undefined
-									: () =>
-											edit((ids, at) => ({
-												ids:
-													ids.length >= MAX_ROTATION_LENGTH
-														? ids
-														: [...ids, routine._id],
-												next: at,
-											}))
+									: () => edit((ids, at) => appendEntry(ids, at, routine._id))
 							}
 						/>
 					))}

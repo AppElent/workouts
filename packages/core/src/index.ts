@@ -88,6 +88,7 @@ export * from "./nutrition/week";
 export * from "./observability";
 export * from "./oneRepMax";
 export * from "./plates";
+export * from "./rotation";
 export * from "./rules";
 export * from "./sessionRecap";
 export * from "./strength";

@@ -365,6 +365,41 @@ export const strengthTools = [
 		},
 	}),
 	defineTool({
+		name: "get_rotation",
+		title: "Get rotation",
+		description:
+			'Return the user\'s Rotation: their Routines in the order they train them (repeats allowed) and which one is next up, with its suggested top set. Use it to answer "what do I train today?"; start_strength_session with the next routineId starts it. Finishing a session of the next Routine moves the Rotation on. rotation is null when the user has not set one up; the order is edited in the app.',
+		access: "read",
+		input: {},
+		async run(_, { backend }) {
+			const [rotation, routines] = await Promise.all([
+				backend.query(api.rotation.get, {}),
+				backend.query(api.routines.list, {}),
+			]);
+			if (!rotation) return { rotation: null };
+			const names = new Map<string, string>(
+				routines.map((routine) => [routine._id, routine.name]),
+			);
+			return {
+				rotation: {
+					order: rotation.routineIds.map((routineId, index) => ({
+						position: index + 1,
+						routineId,
+						name: names.get(routineId) ?? "Unknown",
+						next: index === rotation.nextIndex,
+					})),
+					next: rotation.next && {
+						position: rotation.nextIndex + 1,
+						of: rotation.routineIds.length,
+						routineId: rotation.next.routineId,
+						name: rotation.next.name,
+						topSet: rotation.next.topSet,
+					},
+				},
+			};
+		},
+	}),
+	defineTool({
 		name: "create_routine",
 		title: "Create routine",
 		description:

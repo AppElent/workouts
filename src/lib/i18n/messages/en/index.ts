@@ -9,6 +9,7 @@ import { legal } from "./legal";
 import { mcpViews } from "./mcp-views";
 import { nav } from "./nav";
 import { progress } from "./progress";
+import { rotation } from "./rotation";
 import { routines } from "./routines";
 import { session } from "./session";
 import { shell } from "./shell";
@@ -29,6 +30,7 @@ export const en = {
 	mcpViews,
 	nav,
 	progress,
+	rotation,
 	routines,
 	session,
 	shell,
