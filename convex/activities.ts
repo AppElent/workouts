@@ -61,7 +61,8 @@ function validKey(key: unknown): key is SourceKey | null {
 			key !== null &&
 			"at" in key &&
 			typeof key.at === "number" &&
-			Number.isSafeInteger(key.at) &&
+			// Stored dates may carry fractional milliseconds.
+			Number.isFinite(key.at) &&
 			key.at >= 0 &&
 			"creationTime" in key &&
 			typeof key.creationTime === "number" &&

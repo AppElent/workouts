@@ -42,7 +42,7 @@ export function validatePrescriptions(
 	} = {},
 ) {
 	if (prescriptions.length > SET_LIMITS.exercisesPerPrescription.max)
-		throw appError("tooLarge", "exercises");
+		throw appError(checkTotal ? "sessionTooLarge" : "tooLarge", "exercises");
 	const plannedSets = prescriptions.reduce(
 		(total, item) =>
 			total + ("targets" in item ? item.targets.length : item.sets),

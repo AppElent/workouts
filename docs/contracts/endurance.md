@@ -43,7 +43,9 @@ documents are read within Convex's reported headroom, keeping 2 MiB back:
 `activities.list` and `listRecentFinished` return fewer rows when older,
 very large plans fill it (pagination continues without skipping), and
 `listHistory` reads at most 14 MiB a page, past which the backend has the
-client split the page.
+client split the page; a split page reads nothing more, and a page without
+room left for its routine names is split too. Activity cursors accept the
+stored dates as they are, fractional milliseconds included.
 At large text sizes Home omits the introductory date and greeting, caps
 Start at 1.75× and the week comparison and recent rows at 2×, and places
 Save below the weight field. With no active session, the week comparison

@@ -669,14 +669,29 @@ function legacyPlan() {
 }
 
 describe("sessions planned before the caps (APP-2283)", SEEDED, () => {
-	async function seedLegacy(count: number) {
+	async function seedLegacy(
+		count: number,
+		{
+			routine = false,
+			offset = 0,
+		}: { routine?: boolean; offset?: number } = {},
+	) {
 		const t = convexTest({ schema, modules, transactionLimits: true });
 		const exercises = legacyPlan();
+		const routineId = routine
+			? await t.run((ctx) =>
+					ctx.db.insert("routines", {
+						userId: "alice",
+						name: "Legacy",
+						exercises: [{ exerciseId, defaultSets: 1, defaultReps: 5 }],
+					}),
+				)
+			: undefined;
 		const sessions: Id<"workoutSessions">[] = [];
 		for (let day = 0; day < count; day++)
 			sessions.unshift(
 				await t.run(async (ctx) => {
-					const at = start + day * DAY;
+					const at = start + day * DAY + offset;
 					const id = await ctx.db.insert("workoutSessions", {
 						userId: "alice",
 						date: at,
@@ -684,6 +699,7 @@ describe("sessions planned before the caps (APP-2283)", SEEDED, () => {
 						endTime: at + 45 * 60_000,
 						status: "completed",
 						exercises,
+						...(routineId ? { routineId } : {}),
 					});
 					await ctx.db.insert("sets", {
 						userId: "alice",
@@ -718,28 +734,58 @@ describe("sessions planned before the caps (APP-2283)", SEEDED, () => {
 	});
 
 	it("listHistory pages through all of them once, splitting as the client does", async () => {
-		const { athlete, sessions } = await seedLegacy(50);
+		// Unnamed, so each row also reads its routine's name.
+		const { athlete, sessions } = await seedLegacy(50, { routine: true });
 		type Page = FunctionReturnType<typeof api.workoutSessions.listHistory>;
+		type Row = Page["page"][number];
 		const read = (cursor: string | null, endCursor?: string) =>
 			athlete.query(api.workoutSessions.listHistory, {
 				paginationOpts: { numItems: 50, cursor, endCursor },
 			}) as Promise<Page>;
-		const seen: string[] = [];
 		let splits = 0;
+		// usePaginatedQuery drops a split page and loads its two halves.
+		async function rows(
+			cursor: string | null,
+			endCursor?: string,
+		): Promise<{ rows: Row[]; page: Page }> {
+			const page = await read(cursor, endCursor);
+			if (page.pageStatus !== "SplitRequired" || !page.splitCursor)
+				return { rows: page.page, page };
+			splits++;
+			expect(page.page).toEqual([]);
+			const first = await rows(cursor, page.splitCursor);
+			const second = await rows(page.splitCursor, page.continueCursor);
+			return { rows: [...first.rows, ...second.rows], page };
+		}
+		const seen: Row[] = [];
 		let cursor: string | null = null;
 		for (;;) {
-			const page: Page = await read(cursor);
-			if (page.pageStatus === "SplitRequired" && page.splitCursor) {
-				// usePaginatedQuery drops the page and loads its two halves.
-				splits++;
-				const first = await read(cursor, page.splitCursor);
-				const second = await read(page.splitCursor, page.continueCursor);
-				seen.push(...[...first.page, ...second.page].map((row) => row._id));
-			} else seen.push(...page.page.map((row) => row._id));
+			const { rows: found, page } = await rows(cursor);
+			seen.push(...found);
 			if (page.isDone) break;
 			cursor = page.continueCursor;
 		}
 		expect(splits).toBeGreaterThan(0);
+		expect(seen.map((row) => row._id)).toEqual(sessions);
+		for (const row of seen) expect(row.name).toBe("Legacy");
+	});
+
+	it("activities.list continues after a short page of fractional dates", async () => {
+		const { athlete, sessions } = await seedLegacy(29, { offset: 0.5 });
+		const seen: string[] = [];
+		let cursor: string | null = null;
+		for (;;) {
+			const page: FunctionReturnType<typeof api.activities.list> =
+				await athlete.query(api.activities.list, {
+					work: true,
+					limit: 30,
+					cursor,
+				});
+			seen.push(...page.items.map((item) => item.id));
+			if (page.isDone) break;
+			expect(page.items.length).toBeGreaterThan(0);
+			cursor = page.cursor;
+		}
 		expect(seen).toEqual(sessions);
 	});
 

@@ -1,7 +1,7 @@
 import { isTimedExercise, pastRecord, workingVolume } from "@foundry/core";
 import { getShippedExercise } from "@foundry/core/exercises";
 import { getDocumentSize, type Infer, type Value, v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { resolveExercise } from "./exerciseCatalog";
 
@@ -313,17 +313,35 @@ export async function sessionSummaries(
 	ctx: QueryCtx,
 	userId: string,
 	sessions: readonly Doc<"workoutSessions">[],
-): Promise<Infer<typeof sessionSummaryValidator>[]> {
-	const names = await Promise.all(
-		sessions.map(async (session) => {
-			if (session.name !== undefined) return session.name;
-			const routine = session.routineId
-				? await ctx.db.get(session.routineId)
-				: null;
-			return routine?.userId === userId ? routine.name : undefined;
-		}),
-	);
+): Promise<{
+	summaries: Infer<typeof sessionSummaryValidator>[];
+	/** False when a routine name did not fit the read budget (APP-2283). */
+	complete: boolean;
+}> {
 	const budget = await workBudget(ctx);
+	const wasExhausted = budget.exhausted;
+	const routineNames = new Map<Id<"routines">, string | undefined>();
+	let complete = true;
+	for (const session of sessions) {
+		const id = session.routineId;
+		if (session.name !== undefined || !id || routineNames.has(id)) continue;
+		if (!reserve(budget, 1, MAX_DOCUMENT_BYTES)) {
+			complete = false;
+			continue;
+		}
+		const routine = await ctx.db.get(id);
+		if (routine) spend(budget, [routine]);
+		routineNames.set(id, routine?.userId === userId ? routine.name : undefined);
+	}
+	// Names first; work uses what is left.
+	budget.exhausted = wasExhausted;
+	const names = sessions.map((session) =>
+		session.name !== undefined
+			? session.name
+			: session.routineId
+				? routineNames.get(session.routineId)
+				: undefined,
+	);
 	const summaries = [];
 	for (const [index, session] of sessions.entries()) {
 		const { setCount, volumeKg } = await strengthWork(
@@ -348,5 +366,5 @@ export async function sessionSummaries(
 			volumeKg,
 		});
 	}
-	return summaries;
+	return { summaries, complete };
 }

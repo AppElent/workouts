@@ -588,7 +588,7 @@ it.each([
 		});
 		await expect(
 			athlete.mutation(api.workoutSessions.repeat, { id }),
-		).rejects.toMatchObject({ data: { code: "tooLarge" } });
+		).rejects.toMatchObject({ data: { code: "sessionTooLarge" } });
 		expect(await athlete.query(api.workoutSessions.getActive, {})).toBeNull();
 	},
 );
