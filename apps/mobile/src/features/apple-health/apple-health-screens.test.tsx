@@ -92,12 +92,18 @@ function run(uuid: string, start: number, over: Partial<HealthWorkout> = {}) {
 	};
 }
 
+/**
+ * One weight at local noon on each of the `days` days before today. Stepping
+ * by calendar day, not by 24 hours, keeps every sample on its own local date
+ * when the window crosses a clock change (APP-2250).
+ */
 function weights(days: number): HealthWeight[] {
-	return Array.from({ length: days }, (_, i) => ({
-		uuid: `w${i}`,
-		at: NOW - i * DAY - 60 * 60 * 1000,
-		kg: 80 + i / 10,
-	}));
+	return Array.from({ length: days }, (_, i) => {
+		const at = new Date(NOW);
+		at.setHours(12, 0, 0, 0);
+		at.setDate(at.getDate() - (i + 1));
+		return { uuid: `w${i}`, at: at.getTime(), kg: 80 + i / 10 };
+	});
 }
 
 it("explains the import while off and asks for access before the review", async () => {
