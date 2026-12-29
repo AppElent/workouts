@@ -136,7 +136,8 @@ accepts means dev is behind; to compare a function's arguments, run
 - `This run deploys …, but main has the newer commit … with its own run #…`: a re-run of an
   older Deploy run. Re-run the named newest run, or **Run workflow** on `main`. To roll back,
   revert on `main`. `Could not list the runs of deploy.yml`: the job or its caller in
-  `deploy.yml` lacks `actions: read`.
+  `deploy.yml` lacks `actions: read`. `GitHub returned no push runs on main for deploy.yml`:
+  freshness cannot be checked, so the re-run deploys nothing; **Run workflow** on `main`.
 - `Built Worker is foundry, expected foundry-staging`: the build ran without
   `CLOUDFLARE_ENV=staging`.
 - Sign-in fails on staging: the production Clerk instance does not accept the origin;
