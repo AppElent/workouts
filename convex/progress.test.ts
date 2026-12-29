@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import migrations from "@convex-dev/migrations/test";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -40,7 +41,7 @@ async function setup() {
 				...set,
 			});
 	});
-	return { alice, exerciseId };
+	return { t, alice, exerciseId };
 }
 
 it("sums work volume in kg per week, without warm-ups", async () => {
@@ -48,6 +49,38 @@ it("sums work volume in kg per week, without warm-ups", async () => {
 	expect(
 		await alice.query(api.progress.weeklyVolume, {
 			exerciseId,
+			utcOffsetMinutes: 0,
+		}),
+	).toEqual([{ week: "2026-W45", volume: 500 + 227 }]);
+});
+
+it("counts only completed sessions, as the 1RM trend does (APP-2072)", async () => {
+	const { t, alice, exerciseId } = await setup();
+	await t.run(async (ctx) => {
+		for (const status of ["cancelled", "active"] as const) {
+			const sessionId = await ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				date: TUESDAY_W45,
+				startTime: TUESDAY_W45,
+				status,
+			});
+			await ctx.db.insert("sets", {
+				userId: "alice",
+				sessionId,
+				exerciseId,
+				setNumber: 1,
+				reps: 10,
+				weight: 100,
+				unit: "kg",
+				setType: "working",
+				loggedAt: TUESDAY_W45,
+			});
+		}
+	});
+	expect(
+		await alice.query(api.progress.weeklyVolume, {
+			exerciseId,
+			timeZone: "UTC",
 			utcOffsetMinutes: 0,
 		}),
 	).toEqual([{ week: "2026-W45", volume: 500 + 227 }]);
@@ -119,6 +152,7 @@ describe("overview", () => {
 
 	async function account() {
 		const t = convexTest(schema, modules);
+		migrations.register(t);
 		const alice = t.withIdentity({ subject: "alice" });
 		const make = (name: string, muscleGroups: string[]) =>
 			alice.mutation(api.exercises.create, {
@@ -369,6 +403,8 @@ describe("overview", () => {
 				"2026-11-10",
 				"calculated",
 			);
+			// An equal later attempt must not move this best ahead of the squat.
+			await record(ids.press, press, 116.7, "2026-11-16", "calculated");
 			await record(
 				ids.squat,
 				squat as typeof press,
@@ -540,7 +576,7 @@ describe("overview", () => {
 				source: "calculated",
 				sourceSetId: press,
 			});
-			for (let row = 0; row < 250; row++)
+			for (let row = 0; row < 4100; row++)
 				await ctx.db.insert("oneRepMaxes", {
 					userId: "alice",
 					exerciseId: ids.press,
@@ -560,7 +596,12 @@ describe("overview", () => {
 					sourceSetId: squat,
 				});
 		});
-		expect((await overview()).records[0]).toMatchObject({
+		const { records } = await overview();
+		expect(records[1]).toMatchObject({
+			exerciseId: ids.squat,
+			valueKg: 110.99,
+		});
+		expect(records[0]).toMatchObject({
 			exerciseId: ids.press,
 			valueKg: 116.7,
 		});

@@ -50,10 +50,12 @@ export function formatDuration(t: Summary, seconds: number) {
 		: fmt(t.minutes, { minutes });
 }
 
-/** "8,420 kg" / "8.420 kg". */
-/** "8.420 kg", or "—" when no weight was moved (timed or bodyweight sets). */
-export function formatVolume(locale: Locale, kg: number) {
-	if (kg <= 0) return "—";
+/**
+ * "8.420 kg", or "—" when no weight was moved (timed or bodyweight sets) or
+ * the volume is unavailable (a session too large to sum, APP-2053).
+ */
+export function formatVolume(locale: Locale, kg: number | undefined) {
+	if (kg === undefined || kg <= 0) return "—";
 	return `${new Intl.NumberFormat(locale).format(Math.round(kg))} kg`;
 }
 
@@ -74,16 +76,18 @@ export function sessionName(
 	);
 }
 
-/** "ma 7 dec · 58 min · 18 sets". */
+/** "ma 7 dec · 58 min · 18 sets"; without the sets when they are unavailable. */
 export function sessionMeta(
 	locale: Locale,
 	t: Summary,
-	session: { date: number; durationSeconds: number; setCount: number },
+	session: { date: number; durationSeconds: number; setCount?: number },
 ) {
 	return [
 		formatSessionDay(locale, session.date),
 		formatDuration(t, session.durationSeconds),
-		plural(locale, session.setCount, t.sets),
+		...(session.setCount === undefined
+			? []
+			: [plural(locale, session.setCount, t.sets)]),
 	].join(" · ");
 }
 

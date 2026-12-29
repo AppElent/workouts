@@ -111,12 +111,19 @@ export function SessionRecap({
 	const records = recap.heroes;
 	const scoreText = (rounds: number, sets: number) =>
 		formatScore(groupCopy, locale, { rounds, sets });
+	// A free session can beat an exercise best without a matching session name.
+	const hasPriorBest =
+		!session.routineId &&
+		recap.exercises.some(({ exerciseId }) => {
+			const { measured, estimated } = getFacts(exerciseId);
+			return measured !== null || estimated !== null;
+		});
 	const subtitle = [
 		formatSessionDate(session.startTime, locale),
 		records.length > 0
 			? plural(locale, records.length, copy.recordsCount)
 			: null,
-		before ? null : copy.firstTime,
+		before || hasPriorBest ? null : copy.firstTime,
 	]
 		.filter(Boolean)
 		.join(" · ");

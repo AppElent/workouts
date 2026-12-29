@@ -5,6 +5,10 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import {
+	MAX_SESSION_EXERCISES,
+	MAX_SESSION_PLANNED_SETS,
+} from "./lib/strengthSession";
 import schema from "./schema";
 import { TRAIN_HUB_SCAN_LIMIT } from "./workoutSessions";
 
@@ -584,7 +588,147 @@ it.each([
 		});
 		await expect(
 			athlete.mutation(api.workoutSessions.repeat, { id }),
-		).rejects.toMatchObject({ data: { code: "tooLarge" } });
+		).rejects.toMatchObject({ data: { code: "sessionTooLarge" } });
 		expect(await athlete.query(api.workoutSessions.getActive, {})).toBeNull();
 	},
 );
+
+describe("Strength Session plan caps (APP-2283)", () => {
+	const exercises = SHIPPED_EXERCISES.slice(0, MAX_SESSION_EXERCISES + 1).map(
+		(exercise) => exercise._id,
+	);
+	const fullPlan = Array.from({ length: 100 }, () => ({
+		reps: 5,
+		weight: 60,
+	}));
+
+	it("refuses an exercise past the session's exercise cap", async () => {
+		const t = convexTest(schema, modules);
+		const athlete = t.withIdentity({ subject: "alice" });
+		expect(exercises).toHaveLength(MAX_SESSION_EXERCISES + 1);
+		const sessionId = await athlete.mutation(api.workoutSessions.create, {});
+		for (const exerciseId of exercises.slice(0, MAX_SESSION_EXERCISES))
+			await athlete.mutation(api.workoutSessions.addExercise, {
+				sessionId,
+				exerciseId,
+			});
+		const last = exercises[MAX_SESSION_EXERCISES] ?? "";
+		await expect(
+			athlete.mutation(api.workoutSessions.addExercise, {
+				sessionId,
+				exerciseId: last,
+			}),
+		).rejects.toMatchObject({
+			data: { code: "sessionTooLarge", field: "exercises" },
+		});
+		await expect(
+			athlete.mutation(api.workoutSessions.planExercise, {
+				sessionId,
+				exerciseId: last,
+				unit: "kg",
+				plannedSets: [{ reps: 5, weight: 60 }],
+			}),
+		).rejects.toMatchObject({
+			data: { code: "sessionTooLarge", field: "exercises" },
+		});
+		// Logging a Set for an exercise already in the session still works.
+		await athlete.mutation(api.sets.add, {
+			operationId: crypto.randomUUID(),
+			sessionId,
+			exerciseId: exercises[0] ?? "",
+			setNumber: 1,
+			reps: 5,
+			weight: 60,
+			unit: "kg",
+			setType: "working",
+		});
+	});
+
+	it("refuses a plan past the session's Planned Set cap", async () => {
+		const t = convexTest(schema, modules);
+		const athlete = t.withIdentity({ subject: "alice" });
+		const sessionId = await athlete.mutation(api.workoutSessions.create, {});
+		const plan = (exerciseId: string, plannedSets = fullPlan) =>
+			athlete.mutation(api.workoutSessions.planExercise, {
+				sessionId,
+				exerciseId,
+				unit: "kg",
+				plannedSets,
+			});
+		const perExercise = fullPlan.length;
+		const full = MAX_SESSION_PLANNED_SETS / perExercise;
+		for (const exerciseId of exercises.slice(0, full)) await plan(exerciseId);
+		await expect(
+			plan(exercises[full] ?? "", [{ reps: 5, weight: 60 }]),
+		).rejects.toMatchObject({
+			data: { code: "sessionTooLarge", field: "plannedSets" },
+		});
+		// Replanning within the cap still works.
+		await plan(exercises[0] ?? "", fullPlan.slice(0, 50));
+		await plan(exercises[full] ?? "", fullPlan.slice(0, 50));
+		const session = await athlete.query(api.workoutSessions.getById, {
+			id: sessionId,
+		});
+		expect(
+			session?.exercises?.reduce(
+				(total, entry) => total + entry.plannedSets.length,
+				0,
+			),
+		).toBe(MAX_SESSION_PLANNED_SETS);
+	});
+
+	it("keeps a session planned past the caps before them readable and writable", async () => {
+		const t = convexTest(schema, modules);
+		const athlete = t.withIdentity({ subject: "alice" });
+		const sessionId = await athlete.mutation(api.workoutSessions.create, {});
+		// The largest plan accepted before the caps: 90 exercises × 100 Sets.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(sessionId, {
+				exercises: exercises.slice(0, 90).map((exerciseId) => ({
+					exerciseId,
+					plannedSets: fullPlan.map((set) => ({
+						...set,
+						unit: "kg" as const,
+						percentOfOneRepMax: null,
+					})),
+				})),
+			});
+		});
+		const first = exercises[0] ?? "";
+		// Replanning without growing the plan, and logging, still work.
+		await athlete.mutation(api.workoutSessions.planExercise, {
+			sessionId,
+			exerciseId: first,
+			unit: "kg",
+			plannedSets: fullPlan.slice(0, 10),
+		});
+		await athlete.mutation(api.sets.add, {
+			operationId: crypto.randomUUID(),
+			sessionId,
+			exerciseId: first,
+			setNumber: 1,
+			reps: 5,
+			weight: 60,
+			unit: "kg",
+			setType: "working",
+		});
+		await expect(
+			athlete.mutation(api.workoutSessions.planExercise, {
+				sessionId,
+				exerciseId: first,
+				unit: "kg",
+				plannedSets: fullPlan.slice(0, 11),
+			}),
+		).rejects.toMatchObject({
+			data: { code: "sessionTooLarge", field: "plannedSets" },
+		});
+		await athlete.mutation(api.workoutSessions.finish, { id: sessionId });
+		const session = await athlete.query(api.workoutSessions.getById, {
+			id: sessionId,
+		});
+		expect(session?.exercises).toHaveLength(90);
+		expect(
+			await athlete.query(api.workoutSessions.listRecentFinished, {}),
+		).toMatchObject([{ _id: sessionId, setCount: 1 }]);
+	});
+});

@@ -38,12 +38,16 @@ export function ActivityRow({
 	const copy = t.activity;
 	const badges = useBestEffortBadges();
 	const badgeLabels = useBestEffortLabels();
+	const sport =
+		item.sport === "strength" && item.hasWodResult ? "wod" : item.sport;
 	const kind =
-		item.sport === "running"
-			? copy.run
-			: item.sport === "cycling"
-				? copy.ride
-				: copy.session;
+		sport === "wod"
+			? t.training.wod
+			: item.sport === "running"
+				? copy.run
+				: item.sport === "cycling"
+					? copy.ride
+					: copy.session;
 	const title = item.title || kind;
 	const date = new Date(item.occurredAt).toLocaleDateString(
 		dateLocale(locale),
@@ -76,7 +80,11 @@ export function ActivityRow({
 	const metricBlock = primary ? (
 		<View
 			testID="activity-row-metric"
-			style={{ alignItems: large ? "flex-start" : "flex-end", gap: 2 }}
+			style={
+				large
+					? { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }
+					: { alignItems: "flex-end", gap: 2 }
+			}
 		>
 			<AppText variant="label" style={{ color: colors.text }}>
 				{primary}
@@ -89,7 +97,7 @@ export function ActivityRow({
 			accessible
 			accessibilityRole="button"
 			accessibilityLabel={sentence}
-			testID={`activity-row-${item.sport}`}
+			testID={`activity-row-${sport}`}
 			onPress={() =>
 				item.sport === "strength"
 					? router.push({ pathname: "/summary", params: { id: item.id } })
@@ -102,7 +110,7 @@ export function ActivityRow({
 				flexDirection: "row",
 				alignItems: "center",
 				gap: 12,
-				padding: spacing.md,
+				padding: large ? spacing.sm : spacing.md,
 				...(grouped
 					? {
 							borderTopWidth:
@@ -117,9 +125,12 @@ export function ActivityRow({
 				opacity: pressed ? 0.7 : 1,
 			})}
 		>
-			<SportIcon sport={item.sport} size={40} />
+			<SportIcon sport={sport} size={40} />
 			<View style={{ flex: 1, gap: 4 }}>
-				<AppText variant="heading" numberOfLines={large ? undefined : 1}>
+				<AppText
+					variant={large ? "body" : "heading"}
+					numberOfLines={large ? 2 : 1}
+				>
 					{title}
 				</AppText>
 				<AppText variant="caption">

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Run or Ride logging, Activity history, or endurance progress.
-version: 1.2.0
+version: 1.5.0
 status: current
 ---
 
@@ -28,7 +28,31 @@ distance and speed for a ride. At large text sizes the metric moves under the
 title. A strength row with new records wears the trophy badge with their count;
 a run or ride keeps its best-effort badges. VoiceOver reads a row as one
 sentence. `activities.list` derives `setCount`, `volumeKg` and `recordCount` for
-strength rows (records as `/summary` counts them); no schema change.
+strength rows (records as `/summary` counts them); no schema change. Work is
+bounded (APP-2053): a session with more than 200 Sets stays listed without its
+work rather than with a partial total. Each query reads its work last, row by
+row in page order, from what it has left of Convex's read limits; once a read
+no longer fits, the remaining rows come without work and the page still loads. Web History and Home's recent sessions
+(`workoutSessions.listHistory`, `listRecentFinished`) follow the same rules.
+On enriched pages, a session with a linked WOD result uses the WOD flame
+and spoken type while keeping the Strength filter and summary route. The WOD
+result lookups share the work budget, in page order before any work
+(APP-2283): past the budget a row has no `hasWodResult` and shows as plain
+strength, never a wrong "no WOD"; work then uses what is left. Session
+documents are read within Convex's reported headroom, keeping 2 MiB back:
+`activities.list` and `listRecentFinished` return fewer rows when older,
+very large plans fill it (pagination continues without skipping), and
+`listHistory` asks the backend to have the client split a page once it has
+read 14 MiB (a threshold: the read can pass it before the split); a split page reads nothing more, and a page without
+room left for its routine names is split too. Activity cursors accept the
+stored dates as they are, fractional milliseconds included.
+At large text sizes Home omits the introductory date and greeting, caps
+Start at 1.75× and the week comparison and recent rows at 2×, and places
+Save below the weight field. With no active session, the week comparison
+then comes directly after Start, ahead of Next up and the check-in. Next up
+stacks Start and Skip, and the check-in period wraps when needed.
+See the [iOS checks](../records/2026-12-26-app-2054/README.md) and
+[optional card checks](../records/2026-12-26-app-2249/README.md).
 
 ## States
 

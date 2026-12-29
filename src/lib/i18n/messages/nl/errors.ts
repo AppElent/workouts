@@ -8,6 +8,9 @@ export const errors = {
 	routineDuplicateExercise: "Verwijder dubbele oefeningen uit het schema.",
 	routineTooLarge:
 		"Dit schema is te groot. Verwijder oefeningen of verminder het aantal sets.",
+	sessionTooLarge:
+		"Deze training is te groot. Verwijder oefeningen of verminder het aantal geplande sets.",
+	notesTooLong: "Kort de notities in tot maximaal 10.000 tekens.",
 	operationConflict:
 		"Dit botst met een wijziging die al is opgeslagen. Ververs en probeer het opnieuw.",
 	recordDeleted: "Dit is op een ander toestel verwijderd.",

@@ -13,6 +13,7 @@ Before the task, read the matching project doc:
 | --- | --- |
 | Changing native code in `apps/mobile/` | [Mobile coding standards](apps/mobile/CODING_STANDARDS.md), and [its design system](apps/mobile/DESIGN_SYSTEM.md) for UI |
 | Changing data ownership, saving, caching, Convex usage, or local-data migration | [Account data](docs/contracts/account-data.md) |
+| Changing body measurements, historical readings, or their backfill | [Body history](docs/contracts/body-history.md) |
 | Changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references | [Training](docs/contracts/training.md) |
 | Changing Run or Ride logging, Activity history, or endurance progress | [Endurance](docs/contracts/endurance.md) |
 | Changing Log food, the Diary Entry editor, Servings, or One-off Entries | [Nutrition logging](docs/contracts/nutrition-logging.md) |

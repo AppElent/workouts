@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import { WOD_NOTES_LENGTH } from "@foundry/core";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -94,5 +95,45 @@ describe("WOD results", () => {
 			await bob.query(api.wodResults.listForSession, { sessionId }),
 		).toEqual([]);
 		await expect(bob.mutation(api.wodResults.remove, { id })).rejects.toThrow();
+	});
+});
+
+describe("WOD result notes (APP-2283)", () => {
+	it("accepts notes up to the cap and refuses longer ones", async () => {
+		const { athlete, wodId, sessionId } = await setup();
+		const log = (notes: string) =>
+			athlete.mutation(api.wodResults.log, {
+				wodId,
+				sessionId,
+				rxScaled: "rx",
+				timeSeconds: 200,
+				notes,
+			});
+		await expect(log("x".repeat(WOD_NOTES_LENGTH))).resolves.toBeDefined();
+		await expect(log("x".repeat(WOD_NOTES_LENGTH + 1))).rejects.toMatchObject({
+			data: { code: "notesTooLong", field: "notes" },
+		});
+		expect(
+			await athlete.query(api.wodResults.listForSession, { sessionId }),
+		).toHaveLength(1);
+	});
+
+	it("keeps an older result with longer notes readable", async () => {
+		const { t, athlete, wodId, sessionId } = await setup();
+		await t.run((ctx) =>
+			ctx.db.insert("wodResults", {
+				userId: "alice",
+				wodId,
+				sessionId,
+				date: Date.now(),
+				rxScaled: "rx",
+				timeSeconds: 200,
+				notes: "x".repeat(600_000),
+			}),
+		);
+		const [result] = await athlete.query(api.wodResults.listForSession, {
+			sessionId,
+		});
+		expect(result?.notes).toHaveLength(600_000);
 	});
 });

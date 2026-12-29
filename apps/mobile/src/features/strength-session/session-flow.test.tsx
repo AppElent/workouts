@@ -175,7 +175,7 @@ beforeEach(() => {
 		if (name === "workoutSessions:getActive")
 			return currentSession?.status === "active" ? currentSession : null;
 		if (name === "sets:getLogResult") return receipt;
-		if (name === "bodyMetrics:list") return bodyMetrics;
+		if (name === "bodyMetrics:weights") return bodyMetrics;
 		return null;
 	});
 	jest.mocked(useMutation).mockImplementation((reference) => {
@@ -1360,6 +1360,32 @@ it("asks before dropping a change to a logged set", async () => {
 	await fireEvent.press(await screen.findByRole("button", { name: "Discard" }));
 	expect(screen.queryByTestId("session-editor-load")).toBeNull();
 	expect(await screen.findAllByLabelText(/set 1, Logged/)).toBeTruthy();
+});
+
+it("shows a free session record without calling it the first time", async () => {
+	currentSession = {
+		...currentSession,
+		name: undefined,
+		exercises: [
+			{
+				exerciseId,
+				plannedSets: [],
+				references: {
+					measured: null,
+					manual: null,
+					estimated: { value: 88.67, unit: "kg", date: 1, source: "estimated" },
+				},
+			},
+		],
+	};
+	loggedSets = [
+		{ ...serverSet("set-1", 8, 1), weight: 80, performanceVerified: true },
+	];
+	await mount();
+	await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+	await screen.findByTestId("session-recap-confirm");
+	expect(screen.getByText(/1 record/)).toBeTruthy();
+	expect(screen.queryByText(/First time/)).toBeNull();
 });
 
 it("finishes through the recap, saving only at Save", async () => {

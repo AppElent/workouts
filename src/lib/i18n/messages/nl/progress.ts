@@ -102,6 +102,8 @@ export const progress: typeof progressEn = {
 		trendEmpty: "Log je gewicht op minstens twee dagen om het verloop te zien.",
 		historyTitle: "Geschiedenis",
 		sourceAppleHealth: "Apple Gezondheid",
+		older: "Oudere metingen",
+		newer: "Nieuwere metingen",
 		weightNotCounted: "telt niet mee, je eigen meting gaat voor",
 		bodyFatShort: "{value}% vet",
 		waistShort: "taille {value} cm",

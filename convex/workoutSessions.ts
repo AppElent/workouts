@@ -19,8 +19,9 @@ import { appError } from "./lib/errors";
 import { resolveExercise } from "./lib/exerciseCatalog";
 import { legacyDiscardUnfinished } from "./lib/legacyClients";
 import {
-	type ExerciseCache,
-	sessionSummary,
+	readFinishedSessions,
+	SESSION_READ_BYTES,
+	sessionSummaries,
 	sessionSummaryValidator,
 } from "./lib/sessionHistory";
 import { recalcStrengthReferences } from "./lib/strengthReferences";
@@ -65,19 +66,11 @@ export const listRecentFinished = query({
 	returns: v.array(sessionSummaryValidator),
 	handler: async (ctx, { limit = 5 }) => {
 		const userId = await requireUserId(ctx);
-		const sessions = await ctx.db
-			.query("workoutSessions")
-			.withIndex("by_user_status_date", (q) =>
-				q.eq("userId", userId).eq("status", "completed"),
-			)
-			.order("desc")
-			.take(Math.max(1, Math.min(limit, 50)));
-		const exercises: ExerciseCache = new Map();
-		return Promise.all(
-			sessions.map((session) =>
-				sessionSummary(ctx, userId, session, exercises),
-			),
-		);
+		// Within a byte budget, so older very large plans can't fail Home (APP-2283).
+		const { sessions } = await readFinishedSessions(ctx, userId, {
+			limit: Math.max(1, Math.min(limit, 50)),
+		});
+		return (await sessionSummaries(ctx, userId, sessions)).summaries;
 	},
 });
 
@@ -96,16 +89,22 @@ export const listHistory = query({
 			.paginate({
 				...paginationOpts,
 				numItems: Math.max(1, Math.min(paginationOpts.numItems, 50)),
+				// Older sessions can carry very large plans (APP-2283): past this
+				// the backend asks the client to split the page.
+				maximumBytesRead: SESSION_READ_BYTES,
 			});
-		const exercises: ExerciseCache = new Map();
-		return {
-			...page,
-			page: await Promise.all(
-				page.page.map((session) =>
-					sessionSummary(ctx, userId, session, exercises),
-				),
-			),
-		};
+		// Past the read limit the client splits and asks again: read nothing
+		// more (APP-2283).
+		if (page.pageStatus === "SplitRequired") return { ...page, page: [] };
+		const { summaries, complete } = await sessionSummaries(
+			ctx,
+			userId,
+			page.page,
+		);
+		// Too little headroom for the routine names: have the client split.
+		if (!complete && page.splitCursor)
+			return { ...page, page: [], pageStatus: "SplitRequired" as const };
+		return { ...page, page: summaries };
 	},
 });
 
@@ -379,7 +378,7 @@ export const repeat = mutation({
 			// Removing a personal exercise leaves its old membership in history.
 			if (!exercise) continue;
 			if (prescriptions.length >= MAX_ROUTINE_EXERCISES)
-				throw appError("tooLarge", "exercises");
+				throw appError("sessionTooLarge", "exercises");
 			const mine = work
 				.filter((s) => s.exerciseId === exerciseId)
 				.sort((a, b) => a.setNumber - b.setNumber);
@@ -388,7 +387,7 @@ export const repeat = mutation({
 				mine.length > SET_LIMITS.plannedSets.max ||
 				totalSets > MAX_ROUTINE_TOTAL_SETS
 			)
-				throw appError("tooLarge", "plannedSets");
+				throw appError("sessionTooLarge", "plannedSets");
 			const { sessions } = mine.some((s) => s.setType === "working")
 				? await loadSuggestionHistory(
 						ctx,

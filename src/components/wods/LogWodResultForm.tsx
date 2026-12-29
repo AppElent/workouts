@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
-import { RX_SCALED, type RxScaled } from "@foundry/core";
+import { RX_SCALED, type RxScaled, WOD_NOTES_LENGTH } from "@foundry/core";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import {
@@ -89,6 +89,7 @@ export function LogWodResultForm({ wodId, type, sessionId, onLogged }: Props) {
 				placeholder={t.logResult.notes}
 				value={notes}
 				onChange={(e) => setNotes(e.target.value)}
+				maxLength={WOD_NOTES_LENGTH}
 				rows={2}
 				className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-ink"
 			/>

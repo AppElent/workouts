@@ -365,7 +365,8 @@ describe("training with legacy clients", () => {
 
 	it("buckets weekly volume in UTC when no offset is sent, as the old server did", async () => {
 		const { t, alice } = setup();
-		await sessionWithSet(alice);
+		const sessionId = await sessionWithSet(alice);
+		await alice.mutation(api.workoutSessions.finish, { id: sessionId });
 		// Late Sunday of 2026-W45 in UTC, already Monday of W46 at UTC+1.
 		await t.run(async (ctx) => {
 			const set = await ctx.db.query("sets").unique();

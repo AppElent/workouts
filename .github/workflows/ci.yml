@@ -21,6 +21,7 @@ jobs:
       # foods), types (root, Convex, core, mobile) and tests (Vitest, mobile Jest).
       # Needs no credentials; see docs/runbooks/verification.md.
       - run: pnpm verify
+      - run: node apps/mobile/scripts/fingerprint.mjs check
       # Catches bundling, plugin and SSR-compile failures that types and tests
       # miss; preview.yml builds only labelled pull requests.
       # No SENTRY_AUTH_TOKEN: this artifact is never deployed, so uploading

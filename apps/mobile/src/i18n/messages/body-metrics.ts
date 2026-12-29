@@ -17,6 +17,8 @@ export const bodyMetricsEn = {
 	deleteTitle: "Delete this entry?",
 	deleteError: "Could not delete the entry.",
 	sourceAppleHealth: "Apple Health",
+	older: "Older entries",
+	newer: "Newer entries",
 	weightNotCounted: "not counted, your own entry comes first",
 };
 
@@ -39,5 +41,7 @@ export const bodyMetricsNl: typeof bodyMetricsEn = {
 	deleteTitle: "Deze meting verwijderen?",
 	deleteError: "Kon de meting niet verwijderen.",
 	sourceAppleHealth: "Apple Gezondheid",
+	older: "Oudere metingen",
+	newer: "Nieuwere metingen",
 	weightNotCounted: "telt niet mee, je eigen meting gaat voor",
 };

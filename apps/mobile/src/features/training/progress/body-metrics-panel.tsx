@@ -3,7 +3,7 @@
  * none, so Save stays disabled until something is filled in. Ranges are left
  * to the server.
  */
-import { countsAsWeight, deviceUtcOffsetMinutes } from "@foundry/core";
+import { deviceUtcOffsetMinutes } from "@foundry/core";
 import { useMutation } from "convex/react";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
@@ -22,6 +22,7 @@ import {
 	useThemedStyles,
 	useTokens,
 } from "../../../theme";
+import { GhostButton } from "../../../ui/button";
 import { TrendChart } from "../../../ui/chart";
 import { Eyebrow, StatBox } from "../../../ui/coach";
 import { useConfirm } from "../../../ui/confirm-dialog";
@@ -40,7 +41,18 @@ export function BodyMetricsPanel() {
 	// hand-logged one of the same day outranks.
 	const [utcOffsetMinutes] = useState(deviceUtcOffsetMinutes);
 	const [healthAvailable] = useState(appleHealthAvailable);
-	const entries = useQuery(api.bodyMetrics.list, { utcOffsetMinutes });
+	const weights = useQuery(api.bodyMetrics.weights, { utcOffsetMinutes });
+	const latestBodyFat = useQuery(api.bodyMetrics.latestBodyFat, {});
+	const [cursors, setCursors] = useState<string[]>([]);
+	const history = useQuery(api.bodyMetrics.history, {
+		utcOffsetMinutes,
+		cursor: cursors[cursors.length - 1] ?? null,
+	});
+	const older = () => {
+		if (history && !history.isDone)
+			setCursors([...cursors, history.continueCursor]);
+	};
+	const newer = () => setCursors(cursors.slice(0, -1));
 	const addEntry = useMutation(api.bodyMetrics.add);
 	const removeEntry = useMutation(api.bodyMetrics.remove);
 
@@ -49,29 +61,21 @@ export function BodyMetricsPanel() {
 	const [notes, setNotes] = useState("");
 	const busy = write.isPending("save");
 
-	// `list` comes back newest-first; a trend reads left-to-right in time.
 	const weightPoints = useMemo(
 		() =>
-			[...(entries ?? [])].reverse().flatMap((e) =>
-				countsAsWeight(e)
-					? [
-							{
-								value: e.weight,
-								label: new Date(e.date).toLocaleDateString(dateLocale(locale), {
-									day: "numeric",
-									month: "short",
-								}),
-							},
-						]
-					: [],
-			),
-		[entries, locale],
+			[...(weights ?? [])].reverse().map((e) => ({
+				value: e.weight,
+				label: new Date(e.date).toLocaleDateString(dateLocale(locale), {
+					day: "numeric",
+					month: "short",
+				}),
+			})),
+		[weights, locale],
 	);
-
 	// The card shows the latest counted weight and the latest body fat, which
 	// may come from different rows (a Health weight, a hand-logged body fat).
-	const latestWeight = entries?.find(countsAsWeight);
-	const latestBodyFat = entries?.find((e) => e.bodyFatPct !== undefined);
+	const latestWeight = weights?.[0];
+	const hasEntries = Boolean(history?.page.length || cursors.length);
 	const canSave =
 		!busy &&
 		(parseLocalizedDecimal(weight) !== undefined ||
@@ -93,6 +97,7 @@ export function BodyMetricsPanel() {
 			{ key: "save" },
 		);
 		if (!saved) return;
+		setCursors([]);
 		setWeight("");
 		setBodyFat("");
 		setNotes("");
@@ -111,7 +116,7 @@ export function BodyMetricsPanel() {
 
 	return (
 		<>
-			{entries && entries.length > 0 ? (
+			{hasEntries ? (
 				<View style={styles.statRow}>
 					<StatBox
 						value={latestWeight ? String(latestWeight.weight) : "—"}
@@ -119,12 +124,8 @@ export function BodyMetricsPanel() {
 						label={copy.weight}
 					/>
 					<StatBox
-						value={
-							latestBodyFat?.bodyFatPct !== undefined
-								? String(latestBodyFat.bodyFatPct)
-								: "—"
-						}
-						unit={latestBodyFat?.bodyFatPct !== undefined ? "%" : undefined}
+						value={latestBodyFat != null ? String(latestBodyFat) : "—"}
+						unit={latestBodyFat != null ? "%" : undefined}
 						label={copy.bodyFat}
 					/>
 				</View>
@@ -170,9 +171,9 @@ export function BodyMetricsPanel() {
 				</AppText>
 			</Pressable>
 
-			{entries === undefined ? (
+			{!history ? (
 				<AppText style={styles.muted}>{copy.loading}</AppText>
-			) : entries.length === 0 ? (
+			) : !hasEntries ? (
 				<View style={{ gap: spacing.sm }}>
 					<AppText style={styles.muted}>{copy.empty}</AppText>
 					{healthAvailable ? (
@@ -191,7 +192,7 @@ export function BodyMetricsPanel() {
 				<>
 					<Eyebrow>{copy.history}</Eyebrow>
 					<View style={styles.list}>
-						{entries.map((e) => (
+						{history?.page.map((e) => (
 							<View key={e._id} style={styles.row}>
 								<View style={styles.flex}>
 									<AppText variant="body" style={styles.rowTitle}>
@@ -220,6 +221,12 @@ export function BodyMetricsPanel() {
 							</View>
 						))}
 					</View>
+					{cursors.length > 0 ? (
+						<GhostButton label={copy.newer} onPress={newer} />
+					) : null}
+					{!history.isDone ? (
+						<GhostButton label={copy.older} onPress={older} />
+					) : null}
 				</>
 			)}
 		</>

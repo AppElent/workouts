@@ -24,6 +24,7 @@ describe("session summaries", () => {
 		expect(formatVolume("nl", 8420)).toBe("8.420 kg");
 		expect(formatVolume("en", 8420)).toBe("8,420 kg");
 		expect(formatVolume("en", 0)).toBe("—");
+		expect(formatVolume("en", undefined)).toBe("—");
 	});
 
 	it("names an unnamed session after its day", () => {
@@ -38,6 +39,12 @@ describe("session summaries", () => {
 		expect(
 			sessionMeta("en", en, { date: at, durationSeconds: 60, setCount: 1 }),
 		).toBe("Mon, Dec 7 · 1 min · 1 set");
+	});
+
+	it("leaves out sets a session too large to count has none of (APP-2053)", () => {
+		expect(sessionMeta("nl", nl, { date: at, durationSeconds: 3480 })).toBe(
+			"ma 7 dec · 58 min",
+		);
 	});
 
 	it("keys months in local time", () => {

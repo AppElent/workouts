@@ -5,6 +5,7 @@ import {
 } from "@foundry/core";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { insertMetric } from "./bodyMetrics";
 import { requireUserId } from "./lib/auth";
 import { BODY_METRIC_LIMITS } from "./lib/bodyMetricLimits";
 import { appError } from "./lib/errors";
@@ -170,7 +171,7 @@ export const importItems = mutation({
 					result.failed++;
 					continue;
 				}
-				await ctx.db.insert("bodyMetrics", {
+				await insertMetric(ctx, {
 					userId,
 					date: item.date,
 					weight: item.weightKg,

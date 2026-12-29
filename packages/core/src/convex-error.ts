@@ -16,6 +16,8 @@ const APP_ERROR_CODES = [
 	"routineNameTooLong",
 	"routineDuplicateExercise",
 	"routineTooLarge",
+	"sessionTooLarge",
+	"notesTooLong",
 	"accountChanged",
 	"operationConflict",
 	"partialCombo",

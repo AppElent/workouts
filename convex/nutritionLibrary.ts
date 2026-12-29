@@ -1,4 +1,5 @@
 import {
+	canonicalJson,
 	LIBRARY_GET_MANY_LIMIT,
 	normalizeCombo,
 	normalizePersonalFood,
@@ -20,7 +21,7 @@ import {
 	legacySchemaVersion,
 } from "./lib/legacyClients";
 import { libraryIndexFields } from "./lib/nutritionLibraryIndex";
-import { withOperationReceipt } from "./lib/operationReceipt";
+import { findReceipt, withOperationReceipt } from "./lib/operationReceipt";
 import { libraryCategory, libraryRecordKind } from "./lib/validators";
 
 const MAX_PAYLOAD_LENGTH = 200_000;
@@ -126,6 +127,8 @@ async function serveRecord(
 export const save = mutation({
 	args: {
 		version: legacyEnvelopeVersion,
+		// Connected clients edit a listed revision. Offline app saves retain last-write-wins.
+		comboRequest: v.optional(v.string()),
 		operationId: v.string(),
 		expectedSubject: v.string(),
 		operation: v.union(
@@ -149,15 +152,21 @@ export const save = mutation({
 		),
 	},
 	returns: v.object({ record: libraryRecord }),
-	handler: async (ctx, { operationId, ...envelope }) => {
+	handler: async (ctx, { operationId, comboRequest, ...envelope }) => {
 		const userId = await requireSubject(ctx, envelope.expectedSubject);
 		const { operation } = envelope;
+		if (comboRequest !== undefined && comboRequest.length > MAX_PAYLOAD_LENGTH)
+			throw appError("tooLarge", "comboRequest");
 		// The receipt keeps legacy fields, as the previous server did, so a retry
 		// that spans the deploy still matches its first attempt.
 		return withOperationReceipt(
 			ctx,
 			"nutritionLibraryOperationReceipts",
-			{ userId, operationId, payload: envelope },
+			{
+				userId,
+				operationId,
+				payload: comboRequest === undefined ? envelope : { comboRequest },
+			},
 			async () => {
 				const target =
 					operation.kind === "upsert"
@@ -191,8 +200,25 @@ export const save = mutation({
 					(current?.deleted || (!current && operation.expectedRevision > 0))
 				)
 					throw appError("recordDeleted");
-				const payload =
+				let payload =
 					operation.kind === "upsert" ? operation.record.payload : undefined;
+				if (comboRequest !== undefined) {
+					if (target.kind !== "combo" || !payload)
+						throw appError("invalid", "kind");
+					if ((current?.revision ?? 0) !== operation.expectedRevision)
+						throw appError("operationConflict");
+					// Stamp after receipt lookup so retries have a stable request.
+					const now = Date.now();
+					payload = JSON.stringify({
+						...normalizeCombo(JSON.parse(payload)),
+						createdAt: current?.payload
+							? JSON.parse(current.payload).createdAt
+							: now,
+						updatedAt: now,
+					});
+					if (payload.length > MAX_PAYLOAD_LENGTH)
+						throw appError("tooLarge", "payload");
+				}
 				const next: WithoutSystemFields<Doc<"nutritionLibraryRecords">> = {
 					userId,
 					recordId: target.id,
@@ -339,5 +365,39 @@ export const getMany = query({
 			...record,
 			subject: userId,
 		}));
+	},
+});
+
+/** Retry before resolving mutable foods or a combo that may since have changed. */
+export const comboReceipt = query({
+	args: {
+		operationId: v.string(),
+		comboRequest: v.string(),
+		diary: v.boolean(),
+	},
+	returns: v.union(
+		v.null(),
+		v.object({ record: libraryRecord }),
+		v.object({
+			entryIds: v.array(v.id("nutritionDiaryEntries")),
+			clientEntryIds: v.array(v.string()),
+		}),
+	),
+	handler: async (ctx, { operationId, comboRequest, diary }) => {
+		const userId = await requireUserId(ctx);
+		if (operationId.length > 200 || comboRequest.length > MAX_PAYLOAD_LENGTH)
+			throw appError("tooLarge", "comboRequest");
+		const receipt = await findReceipt(
+			ctx,
+			diary
+				? "nutritionDiaryOperationReceipts"
+				: "nutritionLibraryOperationReceipts",
+			userId,
+			operationId,
+		);
+		if (!receipt) return null;
+		if (receipt.payload !== canonicalJson({ comboRequest }))
+			throw appError("operationConflict");
+		return JSON.parse(receipt.result);
 	},
 });

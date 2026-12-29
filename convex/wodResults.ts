@@ -1,4 +1,4 @@
-import { bestScore, validateWodScore } from "@foundry/core";
+import { bestScore, validateWodNotes, validateWodScore } from "@foundry/core";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireOwned, requireUserId } from "./lib/auth";
@@ -27,6 +27,7 @@ export const log = mutation({
 		if (!wod || (!wod.isDefault && wod.userId !== userId))
 			throw appError("notFound", "wodId");
 		const score = checked(validateWodScore(wod.type, input));
+		checked(validateWodNotes(input.notes));
 		if (sessionId) await requireOwned(ctx, userId, sessionId);
 		return withCreateReceipt(
 			ctx,

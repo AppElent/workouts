@@ -65,3 +65,55 @@ export function shortDate(date: IsoDate, locale: Locale): string {
 		month: "short",
 	});
 }
+
+/** "11 dec. – 31 dec." / "11 Dec – 31 Dec": the days the estimate reads. */
+export function windowText(
+	from: IsoDate,
+	to: IsoDate,
+	locale: Locale,
+	copy: Copy,
+): string {
+	const day = (date: IsoDate) =>
+		isoDateToLocalDate(date).toLocaleDateString(dateLocale(locale), {
+			day: "numeric",
+			month: "short",
+		});
+	return fmt(copy.window, { from: day(from), to: day(to) });
+}
+
+/**
+ * What the sparse check-in still needs once today's weigh-in counts, which
+ * is tomorrow: the estimate reads full days only, up to yesterday.
+ * `weighInsTomorrow` is how many more weigh-ins tomorrow's window still
+ * needs, or null without a weigh-in today. Complete days are not projected
+ * (today's log may or may not be complete), so nothing promises the estimate
+ * is ready tomorrow.
+ */
+export function sparseText(
+	missing: { completeDays: number; weighIns: number },
+	weighInsTomorrow: number | null,
+	locale: string,
+	copy: Copy,
+): string {
+	if (weighInsTomorrow === null || missing.weighIns === 0)
+		return fmt(copy.sparseBody, {
+			missing: missingText(missing, locale, copy),
+		});
+	const after = { ...missing, weighIns: weighInsTomorrow };
+	if (after.completeDays === 0 && after.weighIns === 0)
+		return copy.sparseBodyWeighInsDone;
+	return fmt(copy.sparseBodyAfterToday, {
+		missing: missingText(after, locale, copy),
+	});
+}
+
+/**
+ * Weigh-in days tomorrow's window reads, if nothing else is logged, or null
+ * when unknown: an older server leaves it out, and a weight leaving the window
+ * could cancel today's, so the card then promises no gain.
+ */
+export function weighInDaysTomorrow(checkIn: {
+	weighInDaysTomorrow?: number;
+}): number | null {
+	return checkIn.weighInDaysTomorrow ?? null;
+}

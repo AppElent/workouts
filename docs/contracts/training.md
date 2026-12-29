@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 3.1.0
+version: 3.2.0
 status: current
 ---
 
@@ -27,6 +27,17 @@ references. Studies: [training](../../designs/app/training_final.html),
   at least one Exercise. Each Exercise may appear at most once (by resolved
   exercise id), up to 50 Exercises and 500 total Planned Sets, keeping session
   start well under Convex document limits.
+- A Strength Session holds at most 100 Exercises and 500 total Planned Sets
+  (APP-2283), so a 50-row history page stays inside Convex's read limits. A
+  write that grows a session past either cap is refused (`sessionTooLarge`,
+  field `exercises` or `plannedSets`) on every path: planning, adding an exercise,
+  logging a Set for a new exercise, Train now, repeat and starts. A session
+  already past them from before the caps stays readable and can still be
+  written as long as the write does not grow it.
+- A WOD result's notes hold at most 10,000 characters (`WOD_NOTES_LENGTH`,
+  APP-2283): `wodResults.log` and hosted score submissions refuse longer
+  notes (`notesTooLong`, field `notes`); older, longer results stay readable,
+  and a guest score stored before the cap stays claimable with its notes.
 - Deletion confirms and explains that past sessions remain; a failed deletion keeps
   the row.
 - The ActiveSessionBar stays in the shell accessory and shows only while the
@@ -118,7 +129,8 @@ MCP do not show it, but finishing there still advances it.
   with none, it offers to delete the session. Then a recap shows what was done: the
   session saves at "Klaar", "Terug naar sessie" reopens it, and closing the app there
   keeps it open behind the resume bar. Work volume excludes warm-ups. Cancel keeps
-  logged Sets but is not a completed Activity. Both clear drafts and wait for pending
+  logged Sets but is not a completed Activity: exercise trends and volume, on web
+  and phone, count completed sessions only (APP-2072). Both clear drafts and wait for pending
   set writes.
 - Legacy history stays as recorded; never present prefilled targets as measured.
 - **Next-load suggestion** (APP-1223): from the exercise's last two other
