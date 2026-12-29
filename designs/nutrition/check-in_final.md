@@ -36,7 +36,7 @@ one field and one tap.
 
 | Key | NL | EN |
 | --- | --- | --- |
-| Overline | Wekelijkse check-in · laatste 3 weken | Weekly check-in · last 3 weeks |
+| Overline | Wekelijkse check-in · 11 dec – 31 dec (the window's dates, APP-2241) | Weekly check-in · 11 Dec – 31 Dec |
 | Estimate | Je verbruik · 2.540 kcal per dag | Your expenditure · 2,540 kcal a day |
 | Trend | Gewicht (trend) 81,2 kg · ▼ 0,4 kg per week | Weight trend 81.2 kg · ▼ 0.4 kg a week |
 | Basis | Op basis van 14 complete dagen en 9 weegmomenten. | Based on 14 complete days and 9 weigh-ins. |
@@ -47,6 +47,7 @@ one field and one tap.
 | Promise | Je doelen veranderen pas als je op Toepassen tikt. | Your goals only change when you tap Apply. |
 | Applied | ✓ Nieuw doel vanaf ma 4 jan · 2.270 kcal | ✓ New goal from Mon 4 Jan · 2,270 kcal |
 | Sparse | Nog niet genoeg gegevens · Nog 4 complete dagen en 2 weegmomenten nodig om je verbruik te schatten. · Complete dagen 6 van 10 · Weegmomenten 2 van 4 | Not enough data yet · 4 more complete days and 2 more weigh-ins needed to estimate your expenditure. · Complete days 6 of 10 · Weigh-ins 2 of 4 |
+| Sparse, weighed in today (APP-2241) | ✓ Gewicht van vandaag opgeslagen: 82,4 kg · Het telt vanaf morgen mee. De check-in gebruikt alleen hele dagen, tot en met gisteren. · Na het weegmoment van vandaag nog 10 complete dagen en 3 weegmomenten nodig om je verbruik te schatten. · Weegmomenten 0 van 4 · +1 morgen · when the weigh-ins are then enough: Na het weegmoment van vandaag heb je genoeg weegmomenten. Blijf hele dagen loggen. (+1 morgen only when tomorrow's window really gains a weigh-in day; the latest saved reading is shown) | ✓ Today's weight is saved: 82.4 kg · It counts from tomorrow. The check-in uses full days only, up to yesterday. · After today's weigh-in, 10 more complete days and 3 more weigh-ins needed to estimate your expenditure. · Weigh-ins 0 of 4 · +1 tomorrow · when the weigh-ins are then enough: After today's weigh-in you have enough weigh-ins. Keep logging full days. (Complete days are not projected, so nothing promises a ready estimate tomorrow.) |
 | Unsteady (trend over 1.5 kg a week or expenditure over 6000 kcal) | Je gewicht springt te veel · Een recent weegmoment of een dag lijkt niet te kloppen, dus deze week komt er geen nieuw doel. Controleer je laatste gewichten en gelogde dagen. | Your weights jump too much · A recent weigh-in or day looks off, so there is no new goal this week. Check your latest weights and logged days. |
 | Weigh-in | Gewicht vandaag · kg · Opslaan | Weight today · kg · Save |
 | Day row | telt niet mee · Niet meetellen in verbruik · Wel meetellen in verbruik | not counted · Don't count in expenditure · Count in expenditure |

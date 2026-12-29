@@ -103,6 +103,7 @@ describe("energyBalance", () => {
 				missing: { completeDays: 4, weighIns: 2 },
 			},
 			weighedInToday: false,
+			todayWeight: null,
 			effectiveFrom: "2027-01-04",
 			currentTarget: null,
 			applied: false,
@@ -367,6 +368,97 @@ describe("energyBalance", () => {
 				today,
 				utcOffsetMinutes: offset,
 			}),
-		).toMatchObject({ weighedInToday: true });
+		).toMatchObject({ weighedInToday: true, todayWeight: 80 });
+	});
+
+	it("confirms today's latest hand-logged weight, not an average (APP-2241)", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		await alice.mutation(api.bodyMetrics.add, {
+			date: noon(today) - 60_000,
+			weight: 80,
+			unit: "kg",
+		});
+		await alice.mutation(api.bodyMetrics.add, {
+			date: noon(today),
+			weight: 82,
+			unit: "kg",
+		});
+		expect(
+			await alice.query(api.energyBalance.checkIn, {
+				today,
+				utcOffsetMinutes: offset,
+			}),
+		).toMatchObject({ weighedInToday: true, todayWeight: 82 });
+	});
+
+	it("projects no gain tomorrow when the oldest weight leaves the window (APP-2241)", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		for (const date of [
+			shiftIsoDate(today, -21),
+			shiftIsoDate(today, -4),
+			shiftIsoDate(today, -3),
+			today,
+		])
+			await alice.mutation(api.bodyMetrics.add, {
+				date: noon(date),
+				weight: 80,
+				unit: "kg",
+			});
+		expect(
+			await alice.query(api.energyBalance.checkIn, {
+				today,
+				utcOffsetMinutes: offset,
+			}),
+		).toMatchObject({
+			estimate: { weighInDays: 3 },
+			weighInDaysTomorrow: 3,
+		});
+	});
+
+	it("counts today's weigh-in from the next local day (APP-2241)", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		// 23:30 local: the last half hour of `today`.
+		await alice.mutation(api.bodyMetrics.add, {
+			date: Date.parse(`${today}T23:30:00Z`) - offset * 60_000,
+			weight: 82.4,
+			unit: "kg",
+		});
+		const before = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		expect(before).toMatchObject({
+			estimate: {
+				status: "notEnoughData",
+				to: shiftIsoDate(today, -1),
+				weighInDays: 0,
+				missing: { completeDays: 10, weighIns: 4 },
+			},
+			weighedInToday: true,
+			todayWeight: 82.4,
+			weighInDaysTomorrow: 1,
+		});
+		// Just after local midnight the phone asks for the next day.
+		vi.setSystemTime(Date.parse(`${today}T23:05:00Z`));
+		const tomorrow = shiftIsoDate(today, 1);
+		const after = await alice.query(api.energyBalance.checkIn, {
+			today: tomorrow,
+			utcOffsetMinutes: offset,
+		});
+		expect(after).toMatchObject({
+			estimate: {
+				status: "notEnoughData",
+				from: shiftIsoDate(tomorrow, -21),
+				to: today,
+				weighInDays: 1,
+				missing: { completeDays: 10, weighIns: 3 },
+			},
+			weighedInToday: false,
+			todayWeight: null,
+			weighInDaysTomorrow: 1,
+		});
 	});
 });

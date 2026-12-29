@@ -16,13 +16,15 @@ import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
 import { useScreenWrite } from "../../../ui/use-screen-write";
 import {
-	missingText,
 	RATE_KEYS,
 	type RateKey,
 	rateKey,
 	rateValue,
 	shortDate,
+	sparseText,
 	trendText,
+	weighInDaysTomorrow,
+	windowText,
 } from "./check-in-format";
 import { type CheckIn, useCheckIn } from "./use-check-in";
 import { WeighInField } from "./weigh-in-field";
@@ -68,6 +70,10 @@ function CheckInBody({
 	const { locale, t } = useI18n();
 	const copy = t.checkIn;
 	const { estimate } = checkIn;
+	const tomorrowWeighIns = weighInDaysTomorrow(checkIn);
+	const weighInsNeeded =
+		estimate.weighInDays +
+		(estimate.status === "notEnoughData" ? estimate.missing.weighIns : 0);
 	return (
 		<View
 			testID="check-in"
@@ -89,7 +95,9 @@ function CheckInBody({
 				}}
 			>
 				<Eyebrow>{copy.title}</Eyebrow>
-				<AppText variant="caption">{copy.window}</AppText>
+				<AppText variant="caption">
+					{windowText(estimate.from, estimate.to, locale, copy)}
+				</AppText>
 			</View>
 			{estimate.status === "ready" ? (
 				<Ready
@@ -112,9 +120,14 @@ function CheckInBody({
 							{copy.sparseTitle}
 						</AppText>
 						<AppText variant="caption">
-							{fmt(copy.sparseBody, {
-								missing: missingText(estimate.missing, locale, copy),
-							})}
+							{sparseText(
+								estimate.missing,
+								checkIn.weighedInToday && tomorrowWeighIns !== null
+									? Math.max(0, weighInsNeeded - tomorrowWeighIns)
+									: null,
+								locale,
+								copy,
+							)}
 						</AppText>
 					</View>
 					<Progress
@@ -125,9 +138,20 @@ function CheckInBody({
 					<Progress
 						label={copy.progressWeighIns}
 						count={estimate.weighInDays}
-						of={estimate.weighInDays + estimate.missing.weighIns}
+						of={weighInsNeeded}
+						pending={
+							// Only a real gain: a weight leaving the window can cancel it.
+							checkIn.weighedInToday &&
+							estimate.missing.weighIns > 0 &&
+							tomorrowWeighIns !== null &&
+							tomorrowWeighIns > estimate.weighInDays
+								? copy.pendingTomorrow
+								: undefined
+						}
 					/>
-					{estimate.missing.weighIns > 0 && !checkIn.weighedInToday ? (
+					{checkIn.weighedInToday ? (
+						<SavedToday weight={checkIn.todayWeight ?? null} />
+					) : estimate.missing.weighIns > 0 ? (
 						<WeighInField testID="check-in-weigh-in" />
 					) : null}
 				</>
@@ -380,28 +404,89 @@ function Proposal({
 	);
 }
 
+/**
+ * Today's weight is saved but the estimate reads up to yesterday: say so,
+ * so a 0 of 4 right after a first weigh-in does not ask for another one.
+ */
+function SavedToday({ weight }: { weight: number | null }) {
+	const colors = useTokens();
+	const { locale, t } = useI18n();
+	const copy = t.checkIn;
+	const title =
+		weight === null
+			? copy.savedTodayNoValue
+			: fmt(copy.savedToday, {
+					value: weight.toLocaleString(locale, {
+						minimumFractionDigits: 1,
+						maximumFractionDigits: 1,
+					}),
+				});
+	return (
+		<View
+			testID="check-in-saved-today"
+			accessible
+			accessibilityLabel={`${title}. ${copy.countsTomorrow}`}
+			style={{
+				flexDirection: "row",
+				gap: spacing.sm,
+				padding: spacing.sm + 2,
+				borderRadius: radius.lg,
+				borderCurve: "continuous",
+				backgroundColor: colors.surface2,
+			}}
+		>
+			<SymbolView
+				name={{
+					ios: "checkmark.circle.fill",
+					android: "check_circle",
+					web: "check_circle",
+				}}
+				size={16}
+				tintColor={colors.accentInk}
+			/>
+			<View style={{ flex: 1, gap: 2 }}>
+				<AppText variant="secondary" style={{ color: colors.text }}>
+					{title}
+				</AppText>
+				<AppText variant="caption">{copy.countsTomorrow}</AppText>
+			</View>
+		</View>
+	);
+}
+
 function Progress({
 	label,
 	count,
 	of,
+	pending,
 }: {
 	label: string;
 	count: number;
 	of: number;
+	/** What joins the count tomorrow, such as today's weigh-in. */
+	pending?: string;
 }) {
 	const colors = useTokens();
 	const { locale, t } = useI18n();
-	const text = fmt(t.checkIn.ofCount, {
+	const ofText = fmt(t.checkIn.ofCount, {
 		count: count.toLocaleString(locale),
 		of: of.toLocaleString(locale),
 	});
+	const text = pending ? `${ofText} · ${pending}` : ofText;
 	return (
 		<View
 			accessible
 			accessibilityLabel={`${label}, ${text}`}
 			style={{ gap: 4 }}
 		>
-			<View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+			<View
+				style={{
+					flexDirection: "row",
+					flexWrap: "wrap",
+					columnGap: spacing.sm,
+					justifyContent: "space-between",
+				}}
+			>
 				<AppText variant="caption">{label}</AppText>
 				<AppText variant="caption">{text}</AppText>
 			</View>

@@ -1,9 +1,14 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useMutation, useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
+import {
+	PREFERENCE_KEYS,
+	removeLocal,
+	writeLocal,
+} from "../../../local-store/local-store";
 import { renderScreen } from "../../../test-support/render-screen";
 import { CheckInCard } from "./check-in-card";
-import { missingText, rateKey, trendText } from "./check-in-format";
+import { missingText, rateKey, sparseText, trendText } from "./check-in-format";
 import { WeighInField } from "./weigh-in-field";
 
 const ready = {
@@ -69,6 +74,8 @@ function mutations() {
 }
 
 describe("CheckInCard", () => {
+	afterEach(() => removeLocal(PREFERENCE_KEYS.locale));
+
 	it("shows the estimate and applies the proposal from next Monday", async () => {
 		answer(ready);
 		const calls = mutations();
@@ -173,6 +180,96 @@ describe("CheckInCard", () => {
 		expect(screen.getByTestId("check-in-weigh-in")).toBeTruthy();
 	});
 
+	it("after a first weigh-in confirms it and says it counts from tomorrow (APP-2241)", async () => {
+		answer({
+			...sparse,
+			estimate: {
+				...sparse.estimate,
+				completeDays: 0,
+				weighInDays: 0,
+				missing: { completeDays: 10, weighIns: 4 },
+			},
+			weighedInToday: true,
+			todayWeight: 82.4,
+			weighInDaysTomorrow: 1,
+		});
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByText("11 Dec – 31 Dec")).toBeTruthy();
+		expect(screen.getByText("Today's weight is saved: 82.4 kg")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"It counts from tomorrow. The check-in uses full days only, up to yesterday.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"After today's weigh-in, 10 more complete days and 3 more weigh-ins needed to estimate your expenditure.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByLabelText("Weigh-ins, 0 of 4 · +1 tomorrow"),
+		).toBeTruthy();
+		expect(screen.queryByTestId("check-in-weigh-in")).toBeNull();
+	});
+
+	it("says the same in Dutch, with the weight's decimal comma", async () => {
+		writeLocal(PREFERENCE_KEYS.locale, "nl");
+		answer({
+			...sparse,
+			weighedInToday: true,
+			todayWeight: 82.4,
+			weighInDaysTomorrow: 3,
+		});
+		await renderScreen(<CheckInCard place="week" />);
+		expect(
+			screen.getByText("Gewicht van vandaag opgeslagen: 82,4 kg"),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Het telt vanaf morgen mee. De check-in gebruikt alleen hele dagen, tot en met gisteren.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Na het weegmoment van vandaag nog 4 complete dagen en 1 weegmoment nodig om je verbruik te schatten.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByLabelText("Weegmomenten, 2 van 4 · +1 morgen"),
+		).toBeTruthy();
+	});
+
+	it("promises no gain when a weight leaves the window tomorrow", async () => {
+		answer({
+			...sparse,
+			estimate: {
+				...sparse.estimate,
+				completeDays: 10,
+				weighInDays: 3,
+				missing: { completeDays: 0, weighIns: 1 },
+			},
+			weighedInToday: true,
+			todayWeight: 82.4,
+			weighInDaysTomorrow: 3,
+		});
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByLabelText("Weigh-ins, 3 of 4")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"After today's weigh-in, 1 more weigh-in needed to estimate your expenditure.",
+			),
+		).toBeTruthy();
+	});
+
+	it("confirms the weigh-in without its value from an older server", async () => {
+		answer({ ...sparse, weighedInToday: true });
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByText("Today's weight is saved")).toBeTruthy();
+		// Without tomorrow's count a weight leaving the window could cancel
+		// today's, so no gain is promised.
+		expect(screen.getByLabelText("Weigh-ins, 2 of 4")).toBeTruthy();
+	});
+
 	it("on Home shows only a proposal that is not applied yet", async () => {
 		answer(sparse);
 		await renderScreen(<CheckInCard place="home" />);
@@ -234,6 +331,31 @@ describe("check-in format", () => {
 		);
 		expect(missingText({ completeDays: 1, weighIns: 3 }, "en", copy)).toBe(
 			"1 more complete day and 3 more weigh-ins",
+		);
+	});
+
+	it("counts today's weigh-in as pending, not as asked for", () => {
+		const words = {
+			...(copy as object),
+			sparseBody: "{missing} needed.",
+			sparseBodyAfterToday: "After today's weigh-in, {missing} needed.",
+			sparseBodyWeighInsDone: "Enough weigh-ins.",
+		} as never;
+		expect(
+			sparseText({ completeDays: 2, weighIns: 1 }, null, "en", words),
+		).toBe("2 more complete days and 1 more weigh-in needed.");
+		expect(sparseText({ completeDays: 2, weighIns: 1 }, 0, "en", words)).toBe(
+			"After today's weigh-in, 2 more complete days needed.",
+		);
+		expect(sparseText({ completeDays: 0, weighIns: 1 }, 0, "en", words)).toBe(
+			"Enough weigh-ins.",
+		);
+		// A weight leaving the window cancels today's.
+		expect(sparseText({ completeDays: 0, weighIns: 1 }, 1, "en", words)).toBe(
+			"After today's weigh-in, 1 more weigh-in needed.",
+		);
+		expect(sparseText({ completeDays: 3, weighIns: 0 }, 0, "en", words)).toBe(
+			"3 more complete days needed.",
 		);
 	});
 

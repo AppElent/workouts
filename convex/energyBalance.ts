@@ -1,5 +1,6 @@
 import {
 	countsAsWeight,
+	dailyWeights,
 	type EnergyBalance,
 	energyBalanceWindow,
 	estimateEnergyBalance,
@@ -135,11 +136,26 @@ async function readEstimate(
 		weighIns,
 		weeklyRateKg: goalRate,
 	});
+	// Today's weight never counts until tomorrow; the card confirms the latest
+	// one saved (a hand-logged weight beats Apple Health, as the estimate reads).
+	const todays = weighIns.filter((row) => row.date === today);
+	const manualToday = todays.filter((row) => row.source !== "appleHealth");
+	const counted = manualToday.length > 0 ? manualToday : todays;
+	const latestToday = counted[counted.length - 1];
+	// Tomorrow's window gains today and loses its oldest day, so a weight from
+	// that day stops counting just as today's starts.
+	const tomorrow = energyBalanceWindow(shiftIsoDate(today, 1));
 	return {
 		estimate,
 		goalRate,
 		checkInAppliedFrom: preference?.checkInAppliedFrom,
-		weighedInToday: weighIns.some((row) => row.date === today),
+		weighedInToday: todays.length > 0,
+		todayWeight: latestToday?.weight ?? null,
+		weighInDaysTomorrow: dailyWeights(
+			weighIns.filter(
+				(row) => row.date >= tomorrow.from && row.date <= tomorrow.to,
+			),
+		).length,
 	};
 }
 
@@ -196,6 +212,10 @@ export const checkIn = query({
 		),
 		goalRate: v.number(),
 		weighedInToday: v.boolean(),
+		/** Today's weight in kg, which counts from tomorrow; null before a weigh-in. */
+		todayWeight: v.union(v.number(), v.null()),
+		/** Weigh-in days the estimate will read tomorrow if nothing else is logged. */
+		weighInDaysTomorrow: v.number(),
 		/** Where an accepted proposal starts. */
 		effectiveFrom: v.string(),
 		/** The calorie goal in force on `effectiveFrom` today, if any. */
@@ -223,6 +243,8 @@ export const checkIn = query({
 		return {
 			goalRate: result.goalRate,
 			weighedInToday: result.weighedInToday,
+			todayWeight: result.todayWeight,
+			weighInDaysTomorrow: result.weighInDaysTomorrow,
 			estimate: copyEstimate(result.estimate),
 			effectiveFrom,
 			currentTarget: current ?? null,
