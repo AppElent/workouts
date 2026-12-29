@@ -2,10 +2,15 @@ import { fireEvent, screen } from "@testing-library/react-native";
 import { useQuery } from "convex/react";
 import { getFunctionName } from "convex/server";
 import { renderScreen } from "../../../test-support/render-screen";
-import { ProgressScreen } from "./progress-screen";
+import { linkTilesFit, ProgressScreen } from "./progress-screen";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+// React Native's Jest setup reports fontScale 2, an accessibility size.
+let mockLargeText = true;
+jest.mock("../../../ui/use-large-text", () => ({
+	useLargeText: () => mockLargeText,
+}));
 
 const BENCH = "shipped:exercise:barbell-bench-press";
 const SQUAT = "shipped:exercise:barbell-back-squat";
@@ -29,7 +34,10 @@ function mockOverview(overview: unknown) {
 	return args;
 }
 
-beforeEach(() => mockPush.mockClear());
+beforeEach(() => {
+	mockPush.mockClear();
+	mockLargeText = true;
+});
 
 it("shows one empty state with Start for an account with nothing logged (APP-1222)", async () => {
 	const args = mockOverview(empty);
@@ -126,4 +134,75 @@ it("describes the span the weigh-ins really cover (APP-2068)", async () => {
 	await renderScreen(<ProgressScreen />);
 	expect(screen.getByText("▼ 0.5 kg in 3 days")).toBeTruthy();
 	expect(screen.queryByText(/6 weeks/)).toBeNull();
+});
+
+it("fits a link tile only when its label keeps its natural size (APP-2278)", () => {
+	// 320 pt window less 20 pt padding each side: three 88 pt tiles, 68 pt for a label.
+	expect(linkTilesFit(280, [60, 68, 52])).toBe(true);
+	expect(linkTilesFit(280, [60, 69, 52])).toBe(false);
+	expect(linkTilesFit(335, [60, 80, 52])).toBe(true);
+});
+
+it("turns the links into a list when a label does not fit, without shrinking it (APP-2278)", async () => {
+	mockOverview({
+		...empty,
+		hasStrength: true,
+		muscleGroups: [{ group: "chest", sets: 12, average: 10.5 }],
+	});
+	mockLargeText = false;
+	await renderScreen(<ProgressScreen />);
+	const label = screen.getByRole("button", { name: "Running" });
+	expect(screen.getByTestId("progress-links")).toHaveStyle({
+		flexDirection: "row",
+	});
+	await fireEvent(screen.getByTestId("progress-links"), "layout", {
+		nativeEvent: { layout: { width: 280, height: 60 } },
+	});
+	for (const [sport, width] of [
+		["body", 60],
+		["running", 90],
+		["cycling", 52],
+	] as const) {
+		await fireEvent(
+			screen.getByTestId(`progress-link-measure-${sport}`, {
+				includeHiddenElements: true,
+			}),
+			"layout",
+			{ nativeEvent: { layout: { width, height: 20 } } },
+		);
+	}
+	expect(screen.getByTestId("progress-links")).not.toHaveStyle({
+		flexDirection: "row",
+	});
+	expect(label).toBeTruthy();
+	expect(
+		screen
+			.getAllByText("Running")
+			.every((text) => text.props.adjustsFontSizeToFit !== true),
+	).toBe(true);
+});
+
+it("gives the muscle-group values one column width so the bars line up (APP-2278)", async () => {
+	mockOverview({
+		...empty,
+		hasStrength: true,
+		muscleGroups: [
+			{ group: "chest", sets: 1, average: 1 },
+			{ group: "back", sets: 12, average: 0.5 },
+		],
+	});
+	mockLargeText = false;
+	await renderScreen(<ProgressScreen />);
+	for (const [group, width] of [
+		["chest", 40],
+		["back", 52],
+	] as const) {
+		await fireEvent(screen.getByTestId(`muscle-value-${group}`), "layout", {
+			nativeEvent: { layout: { width, height: 30 } },
+		});
+	}
+	expect(screen.getByTestId("muscle-value-chest")).toHaveStyle({
+		minWidth: 52,
+	});
+	expect(screen.getByTestId("muscle-value-back")).toHaveStyle({ minWidth: 52 });
 });
