@@ -41,11 +41,42 @@ async function setup() {
 				...set,
 			});
 	});
-	return { alice, exerciseId };
+	return { t, alice, exerciseId };
 }
 
 it("sums work volume in kg per week, without warm-ups", async () => {
 	const { alice, exerciseId } = await setup();
+	expect(
+		await alice.query(api.progress.weeklyVolume, {
+			exerciseId,
+			utcOffsetMinutes: 0,
+		}),
+	).toEqual([{ week: "2026-W45", volume: 500 + 227 }]);
+});
+
+it("counts only completed sessions, as the 1RM trend does (APP-2072)", async () => {
+	const { t, alice, exerciseId } = await setup();
+	await t.run(async (ctx) => {
+		for (const status of ["cancelled", "active"] as const) {
+			const sessionId = await ctx.db.insert("workoutSessions", {
+				userId: "alice",
+				date: TUESDAY_W45,
+				startTime: TUESDAY_W45,
+				status,
+			});
+			await ctx.db.insert("sets", {
+				userId: "alice",
+				sessionId,
+				exerciseId,
+				setNumber: 1,
+				reps: 10,
+				weight: 100,
+				unit: "kg",
+				setType: "working",
+				loggedAt: TUESDAY_W45,
+			});
+		}
+	});
 	expect(
 		await alice.query(api.progress.weeklyVolume, {
 			exerciseId,

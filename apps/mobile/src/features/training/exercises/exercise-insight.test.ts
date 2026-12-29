@@ -23,6 +23,7 @@ const set = (
 	reps,
 	setType,
 	performanceVerified,
+	sessionStatus: "completed" as "active" | "completed" | "cancelled",
 });
 
 describe("sessionDays", () => {
@@ -76,6 +77,17 @@ describe("exerciseInsight", () => {
 		});
 		expect(insight.sessionCount).toBe(3);
 		expect(insight.trend).toEqual({ kg: 6, weeks: 6 });
+	});
+
+	it("adds no volume from active, cancelled or deleted sessions (APP-2072)", () => {
+		const others = [
+			{ ...set("x", "s4", 3, 1, 100, 5), sessionStatus: "cancelled" as const },
+			{ ...set("y", "s5", 0, 1, 100, 5), sessionStatus: "active" as const },
+			{ ...set("z", "s6", 2, 1, 100, 5), sessionStatus: undefined },
+		];
+		expect(exerciseInsight([...history, ...others], records, NOW).volume).toBe(
+			85 * 5 + 80 * 8 * 2,
+		);
 	});
 
 	it("has no volume change before there is an earlier window to compare", () => {

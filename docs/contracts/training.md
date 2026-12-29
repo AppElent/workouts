@@ -129,7 +129,8 @@ MCP do not show it, but finishing there still advances it.
   with none, it offers to delete the session. Then a recap shows what was done: the
   session saves at "Klaar", "Terug naar sessie" reopens it, and closing the app there
   keeps it open behind the resume bar. Work volume excludes warm-ups. Cancel keeps
-  logged Sets but is not a completed Activity. Both clear drafts and wait for pending
+  logged Sets but is not a completed Activity: exercise trends and volume, on web
+  and phone, count completed sessions only (APP-2072). Both clear drafts and wait for pending
   set writes.
 - Legacy history stays as recorded; never present prefilled targets as measured.
 - **Next-load suggestion** (APP-1223): from the exercise's last two other
