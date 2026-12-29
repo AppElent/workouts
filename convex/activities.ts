@@ -5,7 +5,7 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { requireUserId } from "./lib/auth";
 import { appError } from "./lib/errors";
-import { strengthWork, workBudget } from "./lib/sessionHistory";
+import { hasWodResult, strengthWork, workBudget } from "./lib/sessionHistory";
 import { activitySport, recordSource } from "./lib/validators";
 
 const summaryValidator = v.object({
@@ -318,34 +318,22 @@ export const list = query({
 				cursor: isDone ? null : JSON.stringify(state),
 				isDone,
 			};
-		const wodResults = await Promise.all(
-			items.map(async ({ session }) =>
-				session
-					? !!(await ctx.db
-							.query("wodResults")
-							.withIndex("by_session", (q) => q.eq("sessionId", session._id))
-							.filter((q) => q.eq(q.field("userId"), userId))
-							.first())
-					: undefined,
-			),
-		);
-		// Work last, one row at a time in page order, from what the page left
-		// of Convex's read limits (APP-2053).
+		// WOD results and work last, one row at a time in page order, from what
+		// the page left of Convex's read limits (APP-2053, APP-2283).
 		const budget = await workBudget(ctx);
 		const enriched = [];
-		for (const [
-			index,
-			{ creationTime: _creationTime, session, ...entry },
-		] of items.entries())
-			enriched.push(
-				session
-					? {
-							...entry,
-							...(await strengthWork(ctx, userId, session, budget)),
-							hasWodResult: wodResults[index],
-						}
-					: entry,
-			);
+		for (const { creationTime: _creationTime, session, ...entry } of items) {
+			if (!session) {
+				enriched.push(entry);
+				continue;
+			}
+			const hasWod = await hasWodResult(ctx, userId, session, budget);
+			enriched.push({
+				...entry,
+				...(await strengthWork(ctx, userId, session, budget)),
+				hasWodResult: hasWod,
+			});
+		}
 		return {
 			items: enriched,
 			cursor: isDone ? null : JSON.stringify(state),

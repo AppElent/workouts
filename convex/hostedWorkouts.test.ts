@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { HOSTED_LEVELS } from "@foundry/core";
+import { SHIPPED_EXERCISES } from "@foundry/core/exercises";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -344,5 +345,29 @@ describe("return shapes", () => {
 				submittedAt: expect.any(Number),
 			},
 		]);
+	});
+});
+
+it("refuses a template with more Planned Sets than a session holds (APP-2283)", async () => {
+	const host = convexTest(schema, modules).withIdentity({ subject: "host" });
+	const block = (index: number, defaultSets: number) => ({
+		blockId: `block-${index}`,
+		exerciseId: SHIPPED_EXERCISES[index]?._id ?? "",
+		exerciseName: `Lift ${index}`,
+		defaultSets,
+		defaultReps: 5,
+		defaultWeight: 60,
+		unit: "kg" as const,
+	});
+	const draft = (strengthBlocks: ReturnType<typeof block>[]) =>
+		host.mutation(api.hostedWorkouts.createDraft, {
+			title: "Volume day",
+			hostParticipation: "hostOnly",
+			template: { strengthBlocks, wodBlocks: [] },
+		});
+	const full = Array.from({ length: 5 }, (_, index) => block(index, 100));
+	await expect(draft(full)).resolves.toBeDefined();
+	await expect(draft([...full, block(5, 1)])).rejects.toMatchObject({
+		data: { code: "tooLarge", field: "plannedSets" },
 	});
 });

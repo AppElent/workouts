@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Run or Ride logging, Activity history, or endurance progress.
-version: 1.4.0
+version: 1.5.0
 status: current
 ---
 
@@ -35,7 +35,10 @@ row in page order, from what it has left of Convex's read limits; once a read
 no longer fits, the remaining rows come without work and the page still loads. Web History and Home's recent sessions
 (`workoutSessions.listHistory`, `listRecentFinished`) follow the same rules.
 On enriched pages, a session with a linked WOD result uses the WOD flame
-and spoken type while keeping the Strength filter and summary route.
+and spoken type while keeping the Strength filter and summary route. The WOD
+result lookup shares the work budget, row by row before its work (APP-2283):
+past the budget a row has no `hasWodResult` and shows as plain strength, never
+a wrong "no WOD".
 At large text sizes Home omits the introductory date and greeting, caps
 Start at 1.75× and the week comparison and recent rows at 2×, and places
 Save below the weight field. With no active session, the week comparison

@@ -57,7 +57,10 @@ async function checkedRoutine(
 	if (input.exercises.length > MAX_ROUTINE_EXERCISES)
 		throw appError("routineTooLarge", "exercises");
 	const prescriptions = input.exercises.map(prescription);
-	validatePrescriptions(prescriptions, { setsRequired: true });
+	validatePrescriptions(prescriptions, {
+		setsRequired: true,
+		checkTotal: false,
+	});
 	const totalSets = prescriptions.reduce((total, { sets }) => total + sets, 0);
 	if (totalSets > MAX_ROUTINE_TOTAL_SETS)
 		throw appError("routineTooLarge", "exercises");

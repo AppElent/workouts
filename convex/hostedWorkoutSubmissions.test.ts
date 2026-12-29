@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { HOSTED_LEVELS } from "@foundry/core";
+import { HOSTED_LEVELS, WOD_NOTES_LENGTH } from "@foundry/core";
 import { convexTest } from "convex-test";
 import { expect, it } from "vitest";
 import { api } from "./_generated/api";
@@ -450,5 +450,19 @@ it("lets only the host remove a leaderboard score", async () => {
 	expect(
 		await host.mutation(api.hostedWorkoutSubmissions.remove, { id }),
 	).toBeNull();
+	expect(await board(t, token)).toEqual([]);
+});
+
+it("refuses score notes past the WOD result cap (APP-2283)", async () => {
+	const { t, token } = await openWorkout();
+	await expect(
+		t.mutation(api.hostedWorkoutSubmissions.submitGuest, {
+			token,
+			guestName: "Sam",
+			guestKey: SAM_KEY,
+			...score(80),
+			notes: "x".repeat(WOD_NOTES_LENGTH + 1),
+		}),
+	).rejects.toMatchObject({ data: { code: "tooLong", field: "notes" } });
 	expect(await board(t, token)).toEqual([]);
 });

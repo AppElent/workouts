@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import type { FunctionReturnType } from "convex/server";
+import { getDocumentSize } from "convex/values";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "../_generated/api";
@@ -8,6 +9,10 @@ import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import schema from "../schema";
 import { WORK_SET_LIMIT, workBudget } from "./sessionHistory";
+import {
+	MAX_SESSION_EXERCISES,
+	MAX_SESSION_PLANNED_SETS,
+} from "./strengthSession";
 
 const modules = import.meta.glob("../**/*.*s");
 const exerciseId = "shipped:exercise:barbell-bench-press";
@@ -432,7 +437,12 @@ describe("a page's work budget (APP-2053)", SEEDED, () => {
 			setCount: 10,
 			hasWodResult: true,
 		});
-		expect(items.every((item) => item.hasWodResult)).toBe(true);
+		// WOD results share the work budget (APP-2283): the answer stops where
+		// the budget does, and is never a wrong "no".
+		const known = items.findIndex((item) => item.hasWodResult !== true);
+		expect(known === -1 ? items.length : known).toBeGreaterThan(1);
+		for (const item of items.slice(known === -1 ? items.length : known))
+			expect(item.hasWodResult).toBeUndefined();
 	});
 
 	it("leaves room for large session plans in both 50-row lists", async () => {
@@ -502,5 +512,149 @@ describe("a page's work budget (APP-2053)", SEEDED, () => {
 			meta: { getTransactionMetrics: async () => ({}) },
 		} as unknown as QueryCtx;
 		expect(await workBudget(malformed)).toMatchObject({ exhausted: true });
+	});
+});
+
+/** A full 1RM snapshot, the largest a session exercise carries. */
+const snapshot = {
+	value: 140,
+	unit: "kg" as const,
+	date: start,
+	source: "calculated" as const,
+	formula: "epley",
+	performance: { weight: 120, reps: 5, unit: "kg" as const },
+};
+
+/**
+ * The largest plan a Strength Session accepts (APP-2283): every exercise it
+ * may hold, each with full references, and every Planned Set it may plan.
+ */
+function largestPlan() {
+	const perExercise = MAX_SESSION_PLANNED_SETS / MAX_SESSION_EXERCISES;
+	return Array.from({ length: MAX_SESSION_EXERCISES }, (_, index) => ({
+		exerciseId: `${exerciseId}-${index}`.padEnd(64, "x"),
+		references: { measured: snapshot, estimated: snapshot, manual: snapshot },
+		plannedSets: Array.from({ length: perExercise }, () => ({
+			reps: 1000,
+			weight: 1999.75,
+			unit: "kg" as const,
+			percentOfOneRepMax: 87.5,
+		})),
+	}));
+}
+
+describe("non-Set reads stay bounded (APP-2283)", SEEDED, () => {
+	it("activities.list pages through sessions whose WOD results hold 600,000-byte notes", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const sessions: Id<"workoutSessions">[] = [];
+		for (let day = 0; day < 30; day++)
+			sessions.unshift(
+				await insertSession(t, start + day * DAY, [{ exerciseId }], {
+					wodNotes: "x".repeat(600_000),
+				}),
+			);
+		const run = await t.run(async (ctx) => {
+			const occurredAt = start + 9.5 * DAY;
+			const run = await ctx.db.insert("activities", {
+				userId: "alice",
+				clientEntryId: "run-1",
+				sport: "running",
+				occurredAt,
+				durationSeconds: 1800,
+				createdAt: start,
+				updatedAt: start,
+			});
+			await ctx.db.insert("enduranceActivityDetails", {
+				activityId: run,
+				userId: "alice",
+				distanceMeters: 5000,
+				sport: "running",
+				occurredAt,
+			});
+			return run;
+		});
+		const athlete = t.withIdentity({ subject: "alice" });
+		const pages: FunctionReturnType<typeof api.activities.list>["items"][] = [];
+		let cursor: string | null = null;
+		for (;;) {
+			const page: FunctionReturnType<typeof api.activities.list> =
+				await athlete.query(api.activities.list, {
+					work: true,
+					limit: 30,
+					cursor,
+				});
+			pages.push(page.items);
+			if (page.isDone) break;
+			cursor = page.cursor;
+		}
+		const expected: string[] = [...sessions];
+		expected.splice(20, 0, run);
+		expect(pages.map((page) => page.length)).toEqual([30, 1]);
+		expect(pages.flat().map((item) => item.id)).toEqual(expected);
+		// The newest rows know their WOD result; once the budget runs out the
+		// rest come without the answer and without work, never as "no WOD".
+		const strength = pages[0]?.filter((item) => item.sport === "strength");
+		const known = strength?.filter((item) => item.hasWodResult === true) ?? [];
+		expect(known.length).toBeGreaterThan(0);
+		expect(strength?.slice(0, known.length)).toEqual(known);
+		for (const item of strength?.slice(known.length) ?? []) {
+			expect(item.hasWodResult).toBeUndefined();
+			expect(item.setCount).toBeUndefined();
+		}
+		for (const item of known)
+			expect(item).toMatchObject({ setCount: 1, volumeKg: 500 });
+	});
+
+	it("keeps both 50-row strength lists loading at the largest accepted plan", async () => {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const exercises = largestPlan();
+		const sessions: Id<"workoutSessions">[] = [];
+		for (let day = 0; day < 50; day++)
+			sessions.unshift(
+				await t.run(async (ctx) => {
+					const at = start + day * DAY;
+					const id = await ctx.db.insert("workoutSessions", {
+						userId: "alice",
+						date: at,
+						startTime: at,
+						endTime: at + 45 * 60_000,
+						status: "completed",
+						exercises,
+					});
+					await ctx.db.insert("sets", {
+						userId: "alice",
+						sessionId: id,
+						exerciseId,
+						setNumber: 1,
+						reps: 5,
+						weight: 100,
+						unit: "kg",
+						setType: "working",
+						loggedAt: at + 60_000,
+					});
+					return id;
+				}),
+			);
+		const doc = await t.run((ctx) => ctx.db.get(sessions[0]));
+		// 50 of them stay well inside Convex's 16 MiB read limit.
+		expect(50 * getDocumentSize(doc ?? {})).toBeLessThan(8 * (1 << 20));
+		const athlete = t.withIdentity({ subject: "alice" });
+		const recent = await athlete.query(api.workoutSessions.listRecentFinished, {
+			limit: 50,
+		});
+		expect(recent.map((row) => row._id)).toEqual(sessions);
+		for (const row of recent)
+			expect(row).toMatchObject({ setCount: 1, volumeKg: 500 });
+		const history = await athlete.query(api.workoutSessions.listHistory, {
+			paginationOpts: { numItems: 50, cursor: null },
+		});
+		expect(history.page).toEqual(recent);
+		const { items } = await athlete.query(api.activities.list, {
+			work: true,
+			limit: 30,
+		});
+		expect(items.map((item) => item.id)).toEqual(sessions.slice(0, 30));
+		for (const item of items)
+			expect(item).toMatchObject({ setCount: 1, hasWodResult: false });
 	});
 });

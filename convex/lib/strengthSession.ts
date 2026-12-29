@@ -35,10 +35,21 @@ type SessionPrescription =
 	  };
 export function validatePrescriptions(
 	prescriptions: readonly SessionPrescription[],
-	{ setsRequired = false } = {},
+	{
+		setsRequired = false,
+		// Routines check the same total with their own error.
+		checkTotal = true,
+	} = {},
 ) {
 	if (prescriptions.length > SET_LIMITS.exercisesPerPrescription.max)
 		throw appError("tooLarge", "exercises");
+	const plannedSets = prescriptions.reduce(
+		(total, item) =>
+			total + ("targets" in item ? item.targets.length : item.sets),
+		0,
+	);
+	if (checkTotal && plannedSets > MAX_SESSION_PLANNED_SETS)
+		throw appError("tooLarge", "plannedSets");
 	for (const item of prescriptions) {
 		if ("targets" in item) {
 			if (item.targets.length > SET_LIMITS.plannedSets.max)
@@ -61,6 +72,44 @@ export function validatePrescriptions(
 			}),
 		);
 	}
+}
+
+type SessionExercises = NonNullable<Doc<"workoutSessions">["exercises"]>;
+
+/** Most exercises one Strength Session holds (APP-2283). */
+export const MAX_SESSION_EXERCISES = SET_LIMITS.exercisesPerPrescription.max;
+/**
+ * Most Planned Sets across one Strength Session (APP-2283), as many as a
+ * routine holds. With {@link MAX_SESSION_EXERCISES} it keeps a session
+ * document small enough that a 50-row history page stays far inside a
+ * query's read limits.
+ */
+export const MAX_SESSION_PLANNED_SETS = 500;
+
+const plannedSetCount = (exercises: SessionExercises) =>
+	exercises.reduce((total, entry) => total + entry.plannedSets.length, 0);
+
+/**
+ * Refuses a write that grows a session's plan past its caps. A session
+ * already past them from before the caps can still be written as long as
+ * the write does not grow it.
+ */
+function checkSessionPlan(before: SessionExercises, after: SessionExercises) {
+	if (after.length > MAX_SESSION_EXERCISES && after.length > before.length)
+		throw appError("tooLarge", "exercises");
+	const sets = plannedSetCount(after);
+	if (sets > MAX_SESSION_PLANNED_SETS && sets > plannedSetCount(before))
+		throw appError("tooLarge", "plannedSets");
+}
+
+/** Writes a session's exercises within {@link checkSessionPlan}'s caps. */
+async function patchSessionExercises(
+	ctx: MutationCtx,
+	session: Doc<"workoutSessions">,
+	exercises: SessionExercises,
+) {
+	checkSessionPlan(session.exercises ?? [], exercises);
+	await ctx.db.patch(session._id, { exercises });
 }
 
 export async function getActiveSession(
@@ -148,6 +197,7 @@ export async function startSession(
 				percentOfOneRepMax: null,
 			});
 	}
+	checkSessionPlan([], exercises);
 	return ctx.db.insert("workoutSessions", {
 		userId,
 		date: session.date ?? startTime,
@@ -209,13 +259,15 @@ export async function ensureSessionExercise(
 			plannedSets: existing?.plannedSets ?? [],
 			references: await snapshotStrengthReferences(ctx, userId, exerciseId),
 		};
-		await ctx.db.patch(sessionId, {
-			exercises: existing
+		await patchSessionExercises(
+			ctx,
+			session,
+			existing
 				? exercises.map((exercise) =>
 						exercise === existing ? entry : exercise,
 					)
 				: [...exercises, entry],
-		});
+		);
 	}
 	return exerciseId;
 }
@@ -309,11 +361,13 @@ export async function planSessionExercise(
 			percentOfOneRepMax: percentOfOneRepMax ?? null,
 		};
 	});
-	await ctx.db.patch(sessionId, {
-		exercises: exercises.map((item) =>
+	await patchSessionExercises(
+		ctx,
+		session,
+		exercises.map((item) =>
 			item === entry ? { ...item, references, plannedSets } : item,
 		),
-	});
+	);
 	return {
 		exerciseId,
 		plannedSets,
@@ -433,11 +487,13 @@ export async function startExerciseSession(
 		exerciseId,
 	);
 	if (plannedSets.length > 0)
-		await ctx.db.patch(sessionId, {
-			exercises: (session.exercises ?? []).map((entry) =>
+		await patchSessionExercises(
+			ctx,
+			session,
+			(session.exercises ?? []).map((entry) =>
 				entry.exerciseId === exerciseId ? { ...entry, plannedSets } : entry,
 			),
-		});
+		);
 	return sessionId;
 }
 
@@ -458,12 +514,14 @@ export async function addExerciseFromLastTime(
 		return exerciseId;
 	const plannedSets = await lastWorkingSetsAsPlan(ctx, userId, exerciseId);
 	if (plannedSets.length === 0) return exerciseId;
-	const session = await ctx.db.get(sessionId);
-	await ctx.db.patch(sessionId, {
-		exercises: (session?.exercises ?? []).map((entry) =>
+	const session = await requireActiveSession(ctx, userId, sessionId);
+	await patchSessionExercises(
+		ctx,
+		session,
+		(session.exercises ?? []).map((entry) =>
 			entry.exerciseId === exerciseId ? { ...entry, plannedSets } : entry,
 		),
-	});
+	);
 	return exerciseId;
 }
 

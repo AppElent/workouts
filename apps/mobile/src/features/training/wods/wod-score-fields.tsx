@@ -7,6 +7,7 @@ import {
 	buildWodScore,
 	parseClockInput,
 	validateWodScore,
+	WOD_NOTES_LENGTH,
 	type WodType,
 } from "@foundry/core";
 import { useState } from "react";
@@ -82,6 +83,7 @@ export function WodScoreFields({
 			placeholderTextColor={colors.textFaint}
 			style={[input, grow && styles.flex]}
 			keyboardType={keyboardType}
+			maxLength={name === "notes" ? WOD_NOTES_LENGTH : undefined}
 		/>
 	);
 

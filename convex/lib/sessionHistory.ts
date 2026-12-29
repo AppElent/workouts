@@ -98,6 +98,28 @@ function spend(budget: WorkBudget, docs: readonly Record<string, Value>[]) {
 	for (const doc of docs) budget.bytes -= getDocumentSize(doc);
 }
 
+/**
+ * Whether a Strength Session has a WOD result, read against `budget` like its
+ * work (APP-2283): a result's notes can make it large, so once the read no
+ * longer fits this row and every later one come without the answer
+ * (`undefined`). Results on a session are always its owner's: both writers
+ * require the session to be theirs.
+ */
+export async function hasWodResult(
+	ctx: QueryCtx,
+	userId: string,
+	session: Doc<"workoutSessions">,
+	budget: WorkBudget,
+): Promise<boolean | undefined> {
+	if (!reserve(budget, 1, MAX_DOCUMENT_BYTES)) return undefined;
+	const results = await ctx.db
+		.query("wodResults")
+		.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+		.take(1);
+	spend(budget, results);
+	return results[0]?.userId === userId;
+}
+
 export type StrengthWork = {
 	setCount?: number;
 	volumeKg?: number;
