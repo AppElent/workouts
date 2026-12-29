@@ -185,9 +185,27 @@ function copyEstimate(estimate: EnergyBalance) {
 }
 
 /**
- * The calorie goal of the check-in accepted for `effectiveFrom`, while its
- * goal version still starts then: null when that version has no calorie
- * goal any more, undefined when that week is not applied.
+ * Whether the check-in for `effectiveFrom` is applied: accepted for that
+ * Monday while its goal version still starts then, or already passed by a
+ * check-in accepted for a later Monday. Around midnight two devices in
+ * different time zones see different Mondays; the later one wins, so the
+ * earlier device cannot write over it.
+ */
+function isApplied(
+	appliedFrom: string | undefined,
+	effectiveFrom: IsoDate,
+	versionStarts: boolean,
+) {
+	if (appliedFrom === undefined) return false;
+	return appliedFrom === effectiveFrom
+		? versionStarts
+		: appliedFrom > effectiveFrom;
+}
+
+/**
+ * The calorie goal in force on `effectiveFrom` once its check-in is applied;
+ * undefined when that week is not applied, or its calorie goal was removed
+ * since, so the check-in can be applied again.
  */
 async function appliedTarget(
 	ctx: QueryCtx,
@@ -206,7 +224,9 @@ async function appliedTarget(
 			)
 			.first(),
 	]);
-	if (version === null || preference?.checkInAppliedFrom !== effectiveFrom)
+	if (
+		!isApplied(preference?.checkInAppliedFrom, effectiveFrom, version !== null)
+	)
 		return undefined;
 	const goalsOn = await readGoalHistory(
 		ctx,
@@ -215,11 +235,9 @@ async function appliedTarget(
 		effectiveFrom,
 	);
 	const resolved = goalsOn(effectiveFrom);
-	return (
-		(resolved.basis === "effective"
-			? energyTarget(resolved.goals)
-			: undefined) ?? null
-	);
+	return resolved.basis === "effective"
+		? energyTarget(resolved.goals)
+		: undefined;
 }
 
 export const checkIn = query({
@@ -258,7 +276,7 @@ export const checkIn = query({
 		effectiveFrom: v.string(),
 		/** The calorie goal in force on `effectiveFrom` today, if any. */
 		currentTarget: v.union(v.number(), v.null()),
-		/** The person accepted a check-in for `effectiveFrom` and its goal version still starts then. */
+		/** The person accepted a check-in for `effectiveFrom` (its goal version still starting then) or for a later Monday. */
 		applied: v.boolean(),
 	}),
 	handler: async (ctx, { today, utcOffsetMinutes }) => {
@@ -288,7 +306,10 @@ export const checkIn = query({
 			currentTarget: current ?? null,
 			// Tied to the accepted week, not the moving estimate: logging more
 			// after Accept must not offer the same check-in again.
-			applied: version !== null && result.checkInAppliedFrom === effectiveFrom,
+			// A calorie goal removed since then offers the check-in again.
+			applied:
+				current !== undefined &&
+				isApplied(result.checkInAppliedFrom, effectiveFrom, version !== null),
 		};
 	},
 });
@@ -356,7 +377,6 @@ export const accept = mutation({
 		// The same check-in on another device, or a second tap: report the
 		// saved goal instead of writing it again from a moved estimate.
 		const applied = await appliedTarget(ctx, userId, effectiveFrom);
-		if (applied === null) throw appError("operationConflict", "applied");
 		if (applied !== undefined) return { effectiveFrom, target: applied };
 		const { estimate } = await readEstimate(
 			ctx,
@@ -390,9 +410,13 @@ export const accept = mutation({
 			.query("nutritionGoalPreferences")
 			.withIndex("by_user", (q) => q.eq("userId", userId))
 			.unique();
-		if (preference)
-			await ctx.db.patch(preference._id, { checkInAppliedFrom: effectiveFrom });
-		else
+		if (preference) {
+			// Never back to an earlier Monday: see `isApplied`.
+			if ((preference.checkInAppliedFrom ?? "") < effectiveFrom)
+				await ctx.db.patch(preference._id, {
+					checkInAppliedFrom: effectiveFrom,
+				});
+		} else
 			await ctx.db.insert("nutritionGoalPreferences", {
 				userId,
 				displayOrder: [],

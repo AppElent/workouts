@@ -135,9 +135,19 @@ it("says what is missing and saves a weigh-in typed with a comma", async () => {
 		screen.getByRole("progressbar", { name: "Complete dagen" }),
 	).toBeTruthy();
 
-	fireEvent.change(screen.getByLabelText("Gewicht vandaag in kilo"), {
-		target: { value: "81,4" },
-	});
+	const field = screen.getByLabelText("Gewicht vandaag in kilo");
+	fireEvent.change(field, { target: { value: "8,14" } });
+	expect(field.getAttribute("aria-invalid")).toBe("true");
+	expect(
+		document.getElementById(field.getAttribute("aria-describedby") ?? ""),
+	).toHaveProperty("textContent", "Vul een gewicht tussen 20 en 400 kg in.");
+	expect(
+		(screen.getByRole("button", { name: "Opslaan" }) as HTMLButtonElement)
+			.disabled,
+	).toBe(true);
+
+	fireEvent.change(field, { target: { value: "81,4" } });
+	expect(field.getAttribute("aria-invalid")).toBeNull();
 	fireEvent.click(screen.getByRole("button", { name: "Opslaan" }));
 	await waitFor(() =>
 		expect(mocks.calls.add).toEqual([{ weight: 81.4, unit: "kg" }]),

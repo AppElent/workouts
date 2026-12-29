@@ -15,17 +15,22 @@ function msUntilNextMidnight(now: Date): number {
 /**
  * Today's date that keeps up with the clock: re-read at the next local
  * midnight and whenever the tab becomes visible again, since a background
- * tab or a sleeping laptop can miss the timer (APP-2238).
+ * tab or a sleeping laptop can miss the timer (APP-2238). Every re-read
+ * schedules the next midnight afresh, so a time zone change on the same
+ * date moves the timer with it.
  */
 export function useToday(): IsoDate {
 	const [today, setToday] = useState(localToday);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each new day schedules the next midnight.
 	useEffect(() => {
-		const refresh = () => setToday(localToday());
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const refresh = () => {
+			setToday(localToday());
+			clearTimeout(timer);
+			// A small margin so the timer never lands just before the boundary.
+			timer = setTimeout(refresh, msUntilNextMidnight(new Date()) + 1000);
+		};
 		refresh();
-		// A small margin so the timer never lands just before the boundary.
-		const timer = setTimeout(refresh, msUntilNextMidnight(new Date()) + 1000);
 		const onVisible = () => {
 			if (document.visibilityState === "visible") refresh();
 		};
@@ -36,7 +41,7 @@ export function useToday(): IsoDate {
 			document.removeEventListener("visibilitychange", onVisible);
 			window.removeEventListener("focus", refresh);
 		};
-	}, [today]);
+	}, []);
 
 	return today;
 }

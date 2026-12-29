@@ -10,7 +10,7 @@ status: current
 A person sees what they ate per day and Meal Slot against their Nutrition Goals,
 and resolves notes about intake later. Mobile only; the web app has no diary.
 The one exception is the Weekly Check-in, which the web dashboard also shows
-(APP-2238).
+([ADR 0022](../adr/0022-weekly-check-in-on-the-web.md)).
 Studies: [diary](../../designs/nutrition/diary_final.html),
 [check-in](../../designs/nutrition/check-in_final.md),
 [weekly overview](../../designs/nutrition/week_final.html),
@@ -104,7 +104,10 @@ explained, and no Personal Food is created. See
   when later logging moves the estimate. Goals change only on Apply, from next
   Monday, and Apply refuses a card whose day is no longer today. A second
   Apply for the same Monday, from another device or a card that did not
-  refresh yet, writes nothing and returns the saved goal. Study: [check-in](../../designs/nutrition/check-in_final.md).
+  refresh yet, writes nothing and returns the saved goal. Around midnight a
+  device in a later time zone may apply next Monday first; an earlier Monday
+  then counts as applied too, so it never writes over the later week. Once the calorie
+  goal of an applied week is removed, the check-in is offered again. Study: [check-in](../../designs/nutrition/check-in_final.md).
 - **Web check-in.** The web dashboard shows the same check-in from the same
   query in every state: the estimate, what is missing with the weigh-in field,
   low days with "Don't count them", the Goal Rate, the proposal and Apply. A
@@ -112,11 +115,12 @@ explained, and no Personal Food is created. See
   stays in the app's day rows.
 - **Week rollover.** The current week, on the weekly review and the web
   dashboard, follows the local clock: at Sunday-to-Monday midnight, and on
-  returning from the background, it shows the new week. An older week the
-  person chose stays.
+  returning from the background, it shows the new week; a time zone change
+  moves the next midnight with it. An older week the person chose stays.
 - **First Run.** The first-run sheet offers the Goal Rate as an optional step.
-  A choice saves at once and carries into the first check-in; untouched,
-  nothing is saved and the account keeps Maintain.
+  It shows the account's saved Goal Rate (Maintain when there is none). A
+  choice saves at once and carries into the first check-in; a failed save
+  shows the saved one again; untouched, nothing is saved.
 - **Weigh-in.** One number field and Save, in kg, labelled above the field
   ("Weight today"), never by a placeholder that a narrow phone cuts short: on Home's "This week" card
   (or its own card for an account without Activities) while today's weigh-in

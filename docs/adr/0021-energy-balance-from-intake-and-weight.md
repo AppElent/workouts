@@ -1,7 +1,7 @@
 ---
 type: decision
 description: Read before changing the weekly check-in, the expenditure estimate, complete days, the goal rate, or anything that would feed Activities into Nutrition Goals.
-version: 1.0.0
+version: 1.0.1
 status: accepted
 date: 2026-12-25
 ---
@@ -52,7 +52,8 @@ and proposes a calorie goal.
   window, so a weigh-in near midnight across a DST change may land on the
   neighbouring day. The effect on a 21-day line is negligible.
 - The web app has no Nutrition Diary, so the check-in is mobile only
-  (ADR 0017).
+  (ADR 0017). Superseded for the check-in itself by
+  [ADR 0022](0022-weekly-check-in-on-the-web.md).
 
 ## Way back
 

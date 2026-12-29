@@ -21,12 +21,17 @@ function msUntilNextMidnight(now: Date): number {
 export function useToday(): IsoDate {
 	const [today, setToday] = useState(todayIsoDate);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each new day schedules the next midnight.
 	useEffect(() => {
-		const refresh = () => setToday(todayIsoDate());
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		// Every re-read schedules the next midnight afresh, so a time zone
+		// change on the same date moves the timer with it.
+		const refresh = () => {
+			setToday(todayIsoDate());
+			clearTimeout(timer);
+			// A small margin so the timer never lands just before the boundary.
+			timer = setTimeout(refresh, msUntilNextMidnight(new Date()) + 1000);
+		};
 		refresh();
-		// A small margin so the timer never lands just before the boundary.
-		const timer = setTimeout(refresh, msUntilNextMidnight(new Date()) + 1000);
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state === "active") refresh();
 		});
@@ -34,7 +39,7 @@ export function useToday(): IsoDate {
 			clearTimeout(timer);
 			subscription.remove();
 		};
-	}, [today]);
+	}, []);
 
 	return today;
 }

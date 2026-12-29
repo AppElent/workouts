@@ -472,13 +472,12 @@ function WeighIn() {
 	const [text, setText] = useState("");
 	const [busy, setBusy] = useState(false);
 	const value = parseWeight(text);
+	const valid = value !== undefined && value >= MIN_KG && value <= MAX_KG;
+	// Said as soon as the text cannot be saved, not only after Save.
+	const invalid = text.trim() !== "" && !valid;
 	const save = async (event: FormEvent) => {
 		event.preventDefault();
-		if (value === undefined || busy) return;
-		if (value < MIN_KG || value > MAX_KG) {
-			toast.error(copy.invalidWeight);
-			return;
-		}
+		if (!valid || busy) return;
 		setBusy(true);
 		try {
 			await add({ weight: value, unit: "kg" });
@@ -509,14 +508,21 @@ function WeighIn() {
 						onChange={(event) => setText(event.target.value)}
 						disabled={busy}
 						aria-label={copy.weightLabel}
+						aria-invalid={invalid || undefined}
+						aria-describedby={invalid ? "check-in-weight-error" : undefined}
 						className="h-9 min-w-0 flex-1 bg-transparent text-text outline-none"
 					/>
 					<span className="text-xs text-text-muted">kg</span>
 				</div>
-				<Button type="submit" disabled={value === undefined} loading={busy}>
+				<Button type="submit" disabled={!valid} loading={busy}>
 					{copy.save}
 				</Button>
 			</div>
+			{invalid ? (
+				<p id="check-in-weight-error" className="text-xs text-danger">
+					{copy.invalidWeight}
+				</p>
+			) : null}
 		</form>
 	);
 }

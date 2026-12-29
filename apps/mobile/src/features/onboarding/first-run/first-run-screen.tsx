@@ -15,7 +15,9 @@ import { AppText } from "../../../ui/text";
 import {
 	RATE_KEYS,
 	type RateKey,
+	rateKey,
 } from "../../nutrition/check-in/check-in-format";
+import { useCheckIn } from "../../nutrition/check-in/use-check-in";
 import { useGoalRateChoice } from "../../nutrition/check-in/use-goal-rate-choice";
 
 /**
@@ -144,29 +146,27 @@ function Step({
 
 /**
  * The pace the first weekly check-in proposes for. Untouched, nothing is
- * saved and the account keeps Maintain, the check-in's default.
+ * saved and the account keeps the pace it has: Maintain, unless one was
+ * chosen before (on this or another installation).
  */
 function GoalRateStep() {
 	const { t } = useI18n();
 	const copy = t.checkIn;
 	const { chosen, choose } = useGoalRateChoice();
-	// Saved choices stay shown; untouched, the account's default is Maintain.
-	const [shown, setShown] = useState<RateKey>("maintain");
+	const { checkIn } = useCheckIn();
+	const saved: RateKey = checkIn ? rateKey(checkIn.goalRate) : "maintain";
 	return (
 		<View testID="first-run-goal-rate" style={{ gap: spacing.sm }}>
 			<AppText variant="label">{copy.goalRate}</AppText>
 			<Segmented
 				maxSegments={4}
-				value={chosen ?? shown}
+				value={chosen ?? saved}
 				options={RATE_KEYS.map((key) => ({
 					value: key,
 					label: copy.rates[key],
 					accessibilityLabel: copy.ratesSpoken[key],
 				}))}
-				onChange={(key) => {
-					setShown(key);
-					void choose(key);
-				}}
+				onChange={(key) => void choose(key)}
 			/>
 			<AppText variant="caption">{t.firstRun.rateLater}</AppText>
 		</View>

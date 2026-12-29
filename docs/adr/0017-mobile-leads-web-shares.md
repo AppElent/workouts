@@ -1,7 +1,7 @@
 ---
 type: decision
 description: Read before deciding which platform a feature ships on, adding or moving a web or mobile route, or changing shared links.
-version: 1.0.0
+version: 1.0.1
 status: accepted
 date: 2026-11-11
 ---
@@ -50,10 +50,8 @@ guests with the same name overwrite each other's scores ([APP-38](https://linear
 
 - **Mobile:** nutrition (Diary, Goals, food library, Combos, photos, AI
   assistance), Personal Measures, runs and rides, first-run setup, and the local
-  database tools. They follow from the phone goal. One exception: the web
-  dashboard also shows the Weekly Check-in, because people review the week at
-  a computer after logging on the phone (APP-2238). Logging and the Diary stay
-  on the phone.
+  database tools. They follow from the phone goal. (The web also shows the
+  Weekly Check-in: [ADR 0022](0022-weekly-check-in-on-the-web.md).)
 - **Web:** Hosted Workout authoring, because every WOD needs four scaling levels,
   which is desk work before a class. Also the MCP server, which follows from the
   integration goal, and the public landing page.
