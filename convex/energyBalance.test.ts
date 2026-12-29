@@ -371,6 +371,52 @@ describe("energyBalance", () => {
 		).toMatchObject({ weighedInToday: true, todayWeight: 80 });
 	});
 
+	it("confirms today's latest hand-logged weight, not an average (APP-2241)", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		await alice.mutation(api.bodyMetrics.add, {
+			date: noon(today) - 60_000,
+			weight: 80,
+			unit: "kg",
+		});
+		await alice.mutation(api.bodyMetrics.add, {
+			date: noon(today),
+			weight: 82,
+			unit: "kg",
+		});
+		expect(
+			await alice.query(api.energyBalance.checkIn, {
+				today,
+				utcOffsetMinutes: offset,
+			}),
+		).toMatchObject({ weighedInToday: true, todayWeight: 82 });
+	});
+
+	it("projects no gain tomorrow when the oldest weight leaves the window (APP-2241)", async () => {
+		const t = convexTest(schema, modules);
+		const alice = t.withIdentity({ subject: "alice" });
+		for (const date of [
+			shiftIsoDate(today, -21),
+			shiftIsoDate(today, -4),
+			shiftIsoDate(today, -3),
+			today,
+		])
+			await alice.mutation(api.bodyMetrics.add, {
+				date: noon(date),
+				weight: 80,
+				unit: "kg",
+			});
+		expect(
+			await alice.query(api.energyBalance.checkIn, {
+				today,
+				utcOffsetMinutes: offset,
+			}),
+		).toMatchObject({
+			estimate: { weighInDays: 3 },
+			weighInDaysTomorrow: 3,
+		});
+	});
+
 	it("counts today's weigh-in from the next local day (APP-2241)", async () => {
 		const t = convexTest(schema, modules);
 		const alice = t.withIdentity({ subject: "alice" });
@@ -393,6 +439,7 @@ describe("energyBalance", () => {
 			},
 			weighedInToday: true,
 			todayWeight: 82.4,
+			weighInDaysTomorrow: 1,
 		});
 		// Just after local midnight the phone asks for the next day.
 		vi.setSystemTime(Date.parse(`${today}T23:05:00Z`));
@@ -411,6 +458,7 @@ describe("energyBalance", () => {
 			},
 			weighedInToday: false,
 			todayWeight: null,
+			weighInDaysTomorrow: 1,
 		});
 	});
 });

@@ -23,6 +23,7 @@ import {
 	shortDate,
 	sparseText,
 	trendText,
+	weighInDaysTomorrow,
 	windowText,
 } from "./check-in-format";
 import { type CheckIn, useCheckIn } from "./use-check-in";
@@ -69,6 +70,10 @@ function CheckInBody({
 	const { locale, t } = useI18n();
 	const copy = t.checkIn;
 	const { estimate } = checkIn;
+	const tomorrowWeighIns = weighInDaysTomorrow(checkIn);
+	const weighInsNeeded =
+		estimate.weighInDays +
+		(estimate.status === "notEnoughData" ? estimate.missing.weighIns : 0);
 	return (
 		<View
 			testID="check-in"
@@ -117,7 +122,9 @@ function CheckInBody({
 						<AppText variant="caption">
 							{sparseText(
 								estimate.missing,
-								checkIn.weighedInToday,
+								checkIn.weighedInToday
+									? Math.max(0, weighInsNeeded - tomorrowWeighIns)
+									: null,
 								locale,
 								copy,
 							)}
@@ -131,9 +138,12 @@ function CheckInBody({
 					<Progress
 						label={copy.progressWeighIns}
 						count={estimate.weighInDays}
-						of={estimate.weighInDays + estimate.missing.weighIns}
+						of={weighInsNeeded}
 						pending={
-							checkIn.weighedInToday && estimate.missing.weighIns > 0
+							// Only a real gain: a weight leaving the window can cancel it.
+							checkIn.weighedInToday &&
+							estimate.missing.weighIns > 0 &&
+							tomorrowWeighIns > estimate.weighInDays
 								? copy.pendingTomorrow
 								: undefined
 						}

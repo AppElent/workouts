@@ -84,21 +84,38 @@ export function windowText(
 /**
  * What the sparse check-in still needs once today's weigh-in counts, which
  * is tomorrow: the estimate reads full days only, up to yesterday.
+ * `weighInsTomorrow` is how many more weigh-ins tomorrow's window still
+ * needs, or null without a weigh-in today.
  */
 export function sparseText(
 	missing: { completeDays: number; weighIns: number },
-	weighedInToday: boolean,
+	weighInsTomorrow: number | null,
 	locale: string,
 	copy: Copy,
 ): string {
-	if (!weighedInToday || missing.weighIns === 0)
+	if (weighInsTomorrow === null || missing.weighIns === 0)
 		return fmt(copy.sparseBody, {
 			missing: missingText(missing, locale, copy),
 		});
-	const after = { ...missing, weighIns: missing.weighIns - 1 };
+	const after = { ...missing, weighIns: weighInsTomorrow };
 	if (after.completeDays === 0 && after.weighIns === 0)
 		return copy.sparseBodyTomorrow;
 	return fmt(copy.sparseBodyAfterToday, {
 		missing: missingText(after, locale, copy),
 	});
+}
+
+/**
+ * Weigh-in days tomorrow's window reads, if nothing else is logged. An older
+ * server leaves it out: then today's weight simply adds one.
+ */
+export function weighInDaysTomorrow(checkIn: {
+	weighedInToday: boolean;
+	weighInDaysTomorrow?: number;
+	estimate: { weighInDays: number };
+}): number {
+	return (
+		checkIn.weighInDaysTomorrow ??
+		checkIn.estimate.weighInDays + (checkIn.weighedInToday ? 1 : 0)
+	);
 }

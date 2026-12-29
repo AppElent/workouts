@@ -191,6 +191,7 @@ describe("CheckInCard", () => {
 			},
 			weighedInToday: true,
 			todayWeight: 82.4,
+			weighInDaysTomorrow: 1,
 		});
 		await renderScreen(<CheckInCard place="week" />);
 		expect(screen.getByText("11 Dec – 31 Dec")).toBeTruthy();
@@ -213,7 +214,12 @@ describe("CheckInCard", () => {
 
 	it("says the same in Dutch, with the weight's decimal comma", async () => {
 		writeLocal(PREFERENCE_KEYS.locale, "nl");
-		answer({ ...sparse, weighedInToday: true, todayWeight: 82.4 });
+		answer({
+			...sparse,
+			weighedInToday: true,
+			todayWeight: 82.4,
+			weighInDaysTomorrow: 3,
+		});
 		await renderScreen(<CheckInCard place="week" />);
 		expect(
 			screen.getByText("Gewicht van vandaag opgeslagen: 82,4 kg"),
@@ -230,6 +236,37 @@ describe("CheckInCard", () => {
 		).toBeTruthy();
 		expect(
 			screen.getByLabelText("Weegmomenten, 2 van 4 · +1 morgen"),
+		).toBeTruthy();
+	});
+
+	it("promises no gain when a weight leaves the window tomorrow", async () => {
+		answer({
+			...sparse,
+			estimate: {
+				...sparse.estimate,
+				completeDays: 10,
+				weighInDays: 3,
+				missing: { completeDays: 0, weighIns: 1 },
+			},
+			weighedInToday: true,
+			todayWeight: 82.4,
+			weighInDaysTomorrow: 3,
+		});
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByLabelText("Weigh-ins, 3 of 4")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"After today's weigh-in, 1 more weigh-in needed to estimate your expenditure.",
+			),
+		).toBeTruthy();
+	});
+
+	it("confirms the weigh-in without its value from an older server", async () => {
+		answer({ ...sparse, weighedInToday: true });
+		await renderScreen(<CheckInCard place="week" />);
+		expect(screen.getByText("Today's weight is saved")).toBeTruthy();
+		expect(
+			screen.getByLabelText("Weigh-ins, 2 of 4 · +1 tomorrow"),
 		).toBeTruthy();
 	});
 
@@ -302,20 +339,24 @@ describe("check-in format", () => {
 			...(copy as object),
 			sparseBody: "{missing} needed.",
 			sparseBodyAfterToday: "After today's weigh-in, {missing} needed.",
-			sparseBodyTomorrow: "Check back tomorrow.",
+			sparseBodyTomorrow: "Ready tomorrow.",
 		} as never;
 		expect(
-			sparseText({ completeDays: 2, weighIns: 1 }, false, "en", words),
+			sparseText({ completeDays: 2, weighIns: 1 }, null, "en", words),
 		).toBe("2 more complete days and 1 more weigh-in needed.");
-		expect(
-			sparseText({ completeDays: 2, weighIns: 1 }, true, "en", words),
-		).toBe("After today's weigh-in, 2 more complete days needed.");
-		expect(
-			sparseText({ completeDays: 0, weighIns: 1 }, true, "en", words),
-		).toBe("Check back tomorrow.");
-		expect(
-			sparseText({ completeDays: 3, weighIns: 0 }, true, "en", words),
-		).toBe("3 more complete days needed.");
+		expect(sparseText({ completeDays: 2, weighIns: 1 }, 0, "en", words)).toBe(
+			"After today's weigh-in, 2 more complete days needed.",
+		);
+		expect(sparseText({ completeDays: 0, weighIns: 1 }, 0, "en", words)).toBe(
+			"Ready tomorrow.",
+		);
+		// A weight leaving the window cancels today's.
+		expect(sparseText({ completeDays: 0, weighIns: 1 }, 1, "en", words)).toBe(
+			"After today's weigh-in, 1 more weigh-in needed.",
+		);
+		expect(sparseText({ completeDays: 3, weighIns: 0 }, 0, "en", words)).toBe(
+			"3 more complete days needed.",
+		);
 	});
 
 	it("maps an unknown rate to maintain", () => {

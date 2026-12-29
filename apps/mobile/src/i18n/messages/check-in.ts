@@ -42,7 +42,8 @@ export const checkInEn = {
 	sparseBody: "{missing} needed to estimate your expenditure.",
 	sparseBodyAfterToday:
 		"After today's weigh-in, {missing} needed to estimate your expenditure.",
-	sparseBodyTomorrow: "Check back tomorrow, when today's weigh-in counts.",
+	sparseBodyTomorrow:
+		"Your estimate can be ready tomorrow, once today's weigh-in counts.",
 	savedToday: "Today's weight is saved: {value} kg",
 	savedTodayNoValue: "Today's weight is saved",
 	countsTomorrow:
