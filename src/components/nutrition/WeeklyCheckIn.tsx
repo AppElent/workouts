@@ -1,19 +1,14 @@
 import { api } from "@convex/_generated/api";
-import {
-	deviceUtcOffsetMinutes,
-	type GoalRate,
-	type IsoDate,
-	plural,
-} from "@foundry/core";
+import { type GoalRate, type IsoDate, plural } from "@foundry/core";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { TriangleAlert } from "lucide-react";
+import { CheckCircle2, TriangleAlert } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { useToast } from "#/components/ui/toast";
 import { useConvexErrorMessage } from "#/lib/convexError";
 import { fmt, type Messages, useI18n } from "#/lib/i18n";
-import { useToday } from "#/lib/useToday";
+import { useLocalDay } from "#/lib/useToday";
 
 type Copy = Messages["checkIn"];
 
@@ -66,17 +61,50 @@ function missingText(
 		: (parts[0] ?? "");
 }
 
+/** "11 dec – 31 dec" / "11 Dec – 31 Dec": the days the estimate reads. */
+function windowText(from: IsoDate, to: IsoDate, locale: string, copy: Copy) {
+	const day = (date: IsoDate) =>
+		new Date(`${date}T00:00:00`).toLocaleDateString(locale, {
+			day: "numeric",
+			month: "short",
+		});
+	return fmt(copy.window, { from: day(from), to: day(to) });
+}
+
+/**
+ * What the sparse check-in still needs once today's weigh-in counts, which
+ * is tomorrow (APP-2241, as the app says it). `weighInsTomorrow` is null
+ * without a weigh-in today. Complete days are not projected.
+ */
+function sparseText(
+	missing: { completeDays: number; weighIns: number },
+	weighInsTomorrow: number | null,
+	locale: string,
+	copy: Copy,
+) {
+	if (weighInsTomorrow === null || missing.weighIns === 0)
+		return fmt(copy.sparseBody, {
+			missing: missingText(missing, locale, copy),
+		});
+	const after = { ...missing, weighIns: weighInsTomorrow };
+	if (after.completeDays === 0 && after.weighIns === 0)
+		return copy.sparseBodyWeighInsDone;
+	return fmt(copy.sparseBodyAfterToday, {
+		missing: missingText(after, locale, copy),
+	});
+}
+
 /**
  * The weekly check-in on the dashboard (APP-2238): the same week, gaps,
  * proposal and decisions as the app's weekly review, from the same query, so
  * a decision on either surface shows on the other. `designs/nutrition/check-in_final.md`.
  */
 export function WeeklyCheckIn() {
-	const { messages } = useI18n();
+	const { locale, messages } = useI18n();
 	const copy = messages.checkIn;
-	const today = useToday();
-	// Read with today, so travel or a clock change moves both together.
-	const utcOffsetMinutes = deviceUtcOffsetMinutes();
+	// Read together, so travel or a clock change moves both, even on the
+	// same date.
+	const { today, utcOffsetMinutes } = useLocalDay();
 	const checkIn = useQuery(api.energyBalance.checkIn, {
 		today,
 		utcOffsetMinutes,
@@ -94,7 +122,16 @@ export function WeeklyCheckIn() {
 				>
 					{copy.title}
 				</h2>
-				<p className="text-xs text-text-muted">{copy.window}</p>
+				{checkIn ? (
+					<p className="text-xs text-text-muted">
+						{windowText(
+							checkIn.estimate.from,
+							checkIn.estimate.to,
+							locale,
+							copy,
+						)}
+					</p>
+				) : null}
 			</div>
 			{checkIn === undefined ? (
 				<div aria-busy="true" className="flex flex-col gap-3">
@@ -115,10 +152,7 @@ export function WeeklyCheckIn() {
 					<p className="text-sm text-text-muted">{copy.unsteadyBody}</p>
 				</div>
 			) : (
-				<Sparse
-					estimate={checkIn.estimate}
-					weighedInToday={checkIn.weighedInToday}
-				/>
+				<Sparse checkIn={checkIn} estimate={checkIn.estimate} />
 			)}
 		</section>
 	);
@@ -129,22 +163,29 @@ type CheckIn = NonNullable<
 >;
 
 function Sparse({
+	checkIn,
 	estimate,
-	weighedInToday,
 }: {
+	checkIn: CheckIn;
 	estimate: Extract<CheckIn["estimate"], { status: "notEnoughData" }>;
-	weighedInToday: boolean;
 }) {
 	const { locale, messages } = useI18n();
 	const copy = messages.checkIn;
+	const tomorrow = checkIn.weighInDaysTomorrow;
+	const weighInsNeeded = estimate.weighInDays + estimate.missing.weighIns;
 	return (
 		<>
 			<div>
 				<p className="font-bold text-text">{copy.sparseTitle}</p>
 				<p className="text-sm text-text-muted">
-					{fmt(copy.sparseBody, {
-						missing: missingText(estimate.missing, locale, copy),
-					})}
+					{sparseText(
+						estimate.missing,
+						checkIn.weighedInToday
+							? Math.max(0, weighInsNeeded - tomorrow)
+							: null,
+						locale,
+						copy,
+					)}
 				</p>
 			</div>
 			<Progress
@@ -155,10 +196,55 @@ function Sparse({
 			<Progress
 				label={copy.progressWeighIns}
 				count={estimate.weighInDays}
-				of={estimate.weighInDays + estimate.missing.weighIns}
+				of={weighInsNeeded}
+				pending={
+					// Only a real gain: a weight leaving the window can cancel it.
+					checkIn.weighedInToday &&
+					estimate.missing.weighIns > 0 &&
+					tomorrow > estimate.weighInDays
+						? copy.pendingTomorrow
+						: undefined
+				}
 			/>
-			{estimate.missing.weighIns > 0 && !weighedInToday ? <WeighIn /> : null}
+			{checkIn.weighedInToday ? (
+				<SavedToday weight={checkIn.todayWeight} />
+			) : estimate.missing.weighIns > 0 ? (
+				<WeighIn />
+			) : null}
 		</>
+	);
+}
+
+/**
+ * Today's weight is saved but the estimate reads up to yesterday: say so,
+ * so a 0 of 4 right after a first weigh-in does not ask for another one.
+ */
+function SavedToday({ weight }: { weight: number | null }) {
+	const { locale, messages } = useI18n();
+	const copy = messages.checkIn;
+	const title =
+		weight === null
+			? copy.savedTodayNoValue
+			: fmt(copy.savedToday, {
+					value: weight.toLocaleString(locale, {
+						minimumFractionDigits: 1,
+						maximumFractionDigits: 1,
+					}),
+				});
+	return (
+		<div
+			data-testid="check-in-saved-today"
+			className="flex gap-2 rounded-lg bg-surface-2 p-2.5"
+		>
+			<CheckCircle2
+				aria-hidden="true"
+				className="mt-0.5 size-4 shrink-0 text-accent-ink"
+			/>
+			<div className="flex flex-col gap-0.5">
+				<p className="text-sm text-text">{title}</p>
+				<p className="text-xs text-text-muted">{copy.countsTomorrow}</p>
+			</div>
+		</div>
 	);
 }
 
@@ -420,19 +506,23 @@ function Progress({
 	label,
 	count,
 	of,
+	pending,
 }: {
 	label: string;
 	count: number;
 	of: number;
+	/** What joins the count tomorrow, such as today's weigh-in. */
+	pending?: string;
 }) {
 	const { locale, messages } = useI18n();
-	const text = fmt(messages.checkIn.ofCount, {
+	const ofText = fmt(messages.checkIn.ofCount, {
 		count: count.toLocaleString(locale),
 		of: of.toLocaleString(locale),
 	});
+	const text = pending ? `${ofText} · ${pending}` : ofText;
 	return (
 		<div className="flex flex-col gap-1">
-			<div className="flex justify-between text-xs text-text-muted">
+			<div className="flex flex-wrap justify-between gap-x-2 text-xs text-text-muted">
 				<span>{label}</span>
 				<span>{text}</span>
 			</div>

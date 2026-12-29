@@ -105,8 +105,8 @@ explained, and no Personal Food is created. See
   Monday, and Apply refuses a card whose day is no longer today. A second
   Apply for the same Monday, from another device or a card that did not
   refresh yet, writes nothing and returns the saved goal. Around midnight a
-  device in a later time zone may apply next Monday first; an earlier Monday
-  then counts as applied too, so it never writes over the later week. Once the calorie
+  device in a later time zone may apply next Monday first; a device still on
+  the earlier date then shows that later week, applied, and never writes its own. Once the calorie
   goal of an applied week is removed, the check-in is offered again. Study: [check-in](../../designs/nutrition/check-in_final.md).
 - **Web check-in.** The web dashboard shows the same check-in from the same
   query in every state: the estimate, what is missing with the weigh-in field,

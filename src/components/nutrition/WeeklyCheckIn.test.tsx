@@ -58,6 +58,8 @@ const ready = {
 	},
 	goalRate: 0,
 	weighedInToday: true,
+	todayWeight: 81.4,
+	weighInDaysTomorrow: 9,
 	effectiveFrom: "2027-01-04",
 	currentTarget: 2000,
 	applied: false,
@@ -152,6 +154,34 @@ it("says what is missing and saves a weigh-in typed with a comma", async () => {
 	await waitFor(() =>
 		expect(mocks.calls.add).toEqual([{ weight: 81.4, unit: "kg" }]),
 	);
+});
+
+it("confirms today's weigh-in and says it counts from tomorrow (APP-2241)", () => {
+	mocks.checkIn = {
+		...ready,
+		weighedInToday: true,
+		todayWeight: 82.4,
+		weighInDaysTomorrow: 1,
+		estimate: {
+			...counts,
+			completeDays: 6,
+			weighInDays: 0,
+			status: "notEnoughData",
+			missing: { completeDays: 4, weighIns: 4 },
+		},
+	};
+	renderCard("nl");
+	expect(screen.getByText("11 dec – 31 dec")).toBeTruthy();
+	expect(
+		screen.getByText("Gewicht van vandaag opgeslagen: 82,4 kg"),
+	).toBeTruthy();
+	expect(
+		screen.getByText(
+			"Na het weegmoment van vandaag nog 4 complete dagen en 3 weegmomenten nodig om je verbruik te schatten.",
+		),
+	).toBeTruthy();
+	expect(screen.getByText("0 van 4 · +1 morgen")).toBeTruthy();
+	expect(screen.queryByLabelText("Gewicht vandaag in kilo")).toBeNull();
 });
 
 it("follows the new week at Sunday-to-Monday midnight", async () => {

@@ -185,49 +185,38 @@ function copyEstimate(estimate: EnergyBalance) {
 }
 
 /**
- * Whether the check-in for `effectiveFrom` is applied: accepted for that
- * Monday while its goal version still starts then, or already passed by a
- * check-in accepted for a later Monday. Around midnight two devices in
- * different time zones see different Mondays; the later one wins, so the
- * earlier device cannot write over it.
+ * The Monday a check-in made `today` applies from: next Monday, or a later
+ * Monday a check-in was already accepted for. Around midnight two devices in
+ * different time zones see different Mondays; once the later one is
+ * applied, the earlier device follows it instead of writing its own week.
  */
-function isApplied(
-	appliedFrom: string | undefined,
-	effectiveFrom: IsoDate,
-	versionStarts: boolean,
-) {
-	if (appliedFrom === undefined) return false;
-	return appliedFrom === effectiveFrom
-		? versionStarts
-		: appliedFrom > effectiveFrom;
+function checkInMonday(today: IsoDate, appliedFrom: string | undefined) {
+	const next = nextMonday(today);
+	return appliedFrom !== undefined && appliedFrom > next
+		? (appliedFrom as IsoDate)
+		: next;
 }
 
 /**
- * The calorie goal in force on `effectiveFrom` once its check-in is applied;
- * undefined when that week is not applied, or its calorie goal was removed
- * since, so the check-in can be applied again.
+ * The calorie goal in force on `effectiveFrom` once its check-in is applied:
+ * accepted for that Monday, its goal version still starting then. Undefined
+ * when that week is not applied, or its calorie goal was removed since, so
+ * the check-in can be applied again.
  */
 async function appliedTarget(
 	ctx: QueryCtx,
 	userId: string,
 	effectiveFrom: IsoDate,
+	appliedFrom: string | undefined,
 ) {
-	const [preference, version] = await Promise.all([
-		ctx.db
-			.query("nutritionGoalPreferences")
-			.withIndex("by_user", (q) => q.eq("userId", userId))
-			.unique(),
-		ctx.db
-			.query("nutritionGoalVersions")
-			.withIndex("by_user_effectiveFrom", (q) =>
-				q.eq("userId", userId).eq("effectiveFrom", effectiveFrom),
-			)
-			.first(),
-	]);
-	if (
-		!isApplied(preference?.checkInAppliedFrom, effectiveFrom, version !== null)
-	)
-		return undefined;
+	if (appliedFrom !== effectiveFrom) return undefined;
+	const version = await ctx.db
+		.query("nutritionGoalVersions")
+		.withIndex("by_user_effectiveFrom", (q) =>
+			q.eq("userId", userId).eq("effectiveFrom", effectiveFrom),
+		)
+		.first();
+	if (version === null) return undefined;
 	const goalsOn = await readGoalHistory(
 		ctx,
 		userId,
@@ -272,18 +261,18 @@ export const checkIn = query({
 		todayWeight: v.union(v.number(), v.null()),
 		/** Weigh-in days the estimate will read tomorrow if nothing else is logged. */
 		weighInDaysTomorrow: v.number(),
-		/** Where an accepted proposal starts. */
+		/** Where an accepted proposal starts: next Monday, or a later Monday already applied from a device in another time zone. */
 		effectiveFrom: v.string(),
 		/** The calorie goal in force on `effectiveFrom` today, if any. */
 		currentTarget: v.union(v.number(), v.null()),
-		/** The person accepted a check-in for `effectiveFrom` (its goal version still starting then) or for a later Monday. */
+		/** The person accepted a check-in for `effectiveFrom`, its goal version still starts then and has a calorie goal. */
 		applied: v.boolean(),
 	}),
 	handler: async (ctx, { today, utcOffsetMinutes }) => {
 		const userId = await requireUserId(ctx);
 		checkArgs(today, utcOffsetMinutes);
 		const result = await readEstimate(ctx, userId, today, utcOffsetMinutes);
-		const effectiveFrom = nextMonday(today);
+		const effectiveFrom = checkInMonday(today, result.checkInAppliedFrom);
 		const [goalsOn, version] = await Promise.all([
 			readGoalHistory(ctx, userId, effectiveFrom, effectiveFrom),
 			ctx.db
@@ -309,7 +298,8 @@ export const checkIn = query({
 			// A calorie goal removed since then offers the check-in again.
 			applied:
 				current !== undefined &&
-				isApplied(result.checkInAppliedFrom, effectiveFrom, version !== null),
+				version !== null &&
+				result.checkInAppliedFrom === effectiveFrom,
 		};
 	},
 });
@@ -355,7 +345,7 @@ export const setGoalRate = mutation({
 });
 
 /**
- * Applies the check-in's proposal from next Monday: a goal version with the
+ * Applies the check-in's proposal from next Monday (see `checkInMonday`): a goal version with the
  * calorie goal replaced and every other goal kept. `proposedTarget` is what
  * the person saw; a different estimate now refuses with `operationConflict`.
  */
@@ -373,10 +363,20 @@ export const accept = mutation({
 		// a goal from an old Monday, possibly today's.
 		if (today !== isoDateAt(Date.now(), utcOffsetMinutes))
 			throw appError("operationConflict", "today");
-		const effectiveFrom = nextMonday(today);
+		const preference = await ctx.db
+			.query("nutritionGoalPreferences")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.unique();
+		const appliedFrom = preference?.checkInAppliedFrom;
+		const effectiveFrom = checkInMonday(today, appliedFrom);
 		// The same check-in on another device, or a second tap: report the
 		// saved goal instead of writing it again from a moved estimate.
-		const applied = await appliedTarget(ctx, userId, effectiveFrom);
+		const applied = await appliedTarget(
+			ctx,
+			userId,
+			effectiveFrom,
+			appliedFrom,
+		);
 		if (applied !== undefined) return { effectiveFrom, target: applied };
 		const { estimate } = await readEstimate(
 			ctx,
@@ -406,16 +406,10 @@ export const accept = mutation({
 		];
 		checked(validateNutritionGoals(goals));
 		await writeGoalVersion(ctx, userId, goals, effectiveFrom);
-		const preference = await ctx.db
-			.query("nutritionGoalPreferences")
-			.withIndex("by_user", (q) => q.eq("userId", userId))
-			.unique();
 		if (preference) {
-			// Never back to an earlier Monday: see `isApplied`.
-			if ((preference.checkInAppliedFrom ?? "") < effectiveFrom)
-				await ctx.db.patch(preference._id, {
-					checkInAppliedFrom: effectiveFrom,
-				});
+			await ctx.db.patch(preference._id, {
+				checkInAppliedFrom: effectiveFrom,
+			});
 		} else
 			await ctx.db.insert("nutritionGoalPreferences", {
 				userId,

@@ -1,7 +1,7 @@
 /** The weekly check-in on the dashboard (APP-2238), mirroring the app (ADR 0021). */
 export const checkIn = {
 	title: "Weekly check-in",
-	window: "last 3 weeks",
+	window: "{from} – {to}",
 	expenditure: "Your expenditure",
 	perDay: "kcal a day",
 	trend: "Weight trend",
@@ -40,6 +40,15 @@ export const checkIn = {
 		"A recent weigh-in or day looks off, so there is no new goal this week. Check your latest weights and logged days.",
 	sparseTitle: "Not enough data yet",
 	sparseBody: "{missing} needed to estimate your expenditure.",
+	sparseBodyAfterToday:
+		"After today's weigh-in, {missing} needed to estimate your expenditure.",
+	sparseBodyWeighInsDone:
+		"After today's weigh-in you have enough weigh-ins. Keep logging full days.",
+	savedToday: "Today's weight is saved: {value} kg",
+	savedTodayNoValue: "Today's weight is saved",
+	countsTomorrow:
+		"It counts from tomorrow. The check-in uses full days only, up to yesterday.",
+	pendingTomorrow: "+1 tomorrow",
 	moreDays: { one: "1 more complete day", other: "{count} more complete days" },
 	moreWeighIns: { one: "1 more weigh-in", other: "{count} more weigh-ins" },
 	and: "{first} and {second}",

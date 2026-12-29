@@ -2,7 +2,7 @@ import type { checkIn as checkInEn } from "../en/check-in";
 
 export const checkIn: typeof checkInEn = {
 	title: "Wekelijkse check-in",
-	window: "laatste 3 weken",
+	window: "{from} – {to}",
 	expenditure: "Je verbruik",
 	perDay: "kcal per dag",
 	trend: "Gewicht (trend)",
@@ -41,6 +41,15 @@ export const checkIn: typeof checkInEn = {
 		"Een recent weegmoment of een dag lijkt niet te kloppen, dus deze week komt er geen nieuw doel. Controleer je laatste gewichten en gelogde dagen.",
 	sparseTitle: "Nog niet genoeg gegevens",
 	sparseBody: "Nog {missing} nodig om je verbruik te schatten.",
+	sparseBodyAfterToday:
+		"Na het weegmoment van vandaag nog {missing} nodig om je verbruik te schatten.",
+	sparseBodyWeighInsDone:
+		"Na het weegmoment van vandaag heb je genoeg weegmomenten. Blijf hele dagen loggen.",
+	savedToday: "Gewicht van vandaag opgeslagen: {value} kg",
+	savedTodayNoValue: "Gewicht van vandaag opgeslagen",
+	countsTomorrow:
+		"Het telt vanaf morgen mee. De check-in gebruikt alleen hele dagen, tot en met gisteren.",
+	pendingTomorrow: "+1 morgen",
 	moreDays: { one: "1 complete dag", other: "{count} complete dagen" },
 	moreWeighIns: { one: "1 weegmoment", other: "{count} weegmomenten" },
 	and: "{first} en {second}",
