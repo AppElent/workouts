@@ -968,6 +968,8 @@ export function fillFromLast(
 			reps,
 			blank: undefined,
 			...(row.plan ? { plan: { ...row.plan, kg: last.kg, reps } } : {}),
+			// History is not input: an untouched starter set starts from it now (APP-2188).
+			...(asStarted(row) ? { starter: { kg: last.kg, reps } } : {}),
 		};
 	};
 	return {
