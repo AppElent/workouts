@@ -94,7 +94,8 @@ export function NextUpCard() {
 				<button
 					type="button"
 					onClick={() => void start(next.routineId)}
-					disabled={starting || busy}
+					// Starting needs the server, as on the phone; offline it would queue.
+					disabled={starting || busy || !online}
 					aria-label={fmt(copy.startFor, { name: next.name })}
 					className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent-fill px-5 text-sm font-bold text-on-accent transition-colors hover:bg-accent-pressed disabled:bg-disabled-fill disabled:text-on-disabled sm:flex-none"
 				>

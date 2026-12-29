@@ -110,13 +110,13 @@ it("lets a retry through right after a failed skip", async () => {
 	expect(mocks.skip).toHaveBeenCalledTimes(2);
 });
 
-it("holds Skip offline", () => {
+it("holds Start and Skip offline", () => {
 	mocks.online = false;
 	setup();
-	expect(
-		(screen.getByRole("button", { name: "Skip Pull A" }) as HTMLButtonElement)
-			.disabled,
-	).toBe(true);
+	for (const name of ["Start next up: Pull A", "Skip Pull A"])
+		expect(
+			(screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+		).toBe(true);
 });
 
 it.each([
