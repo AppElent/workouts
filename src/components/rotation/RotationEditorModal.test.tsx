@@ -200,9 +200,9 @@ it("keeps keyboard focus on the moved row, and names repeats by position", () =>
 	down.focus();
 	fireEvent.click(down);
 	expect(document.activeElement).toBe(button("Move 2. Push A down"));
-	// At the bottom Move down turns disabled; focus stays on the row.
-	fireEvent.click(button("Move 2. Push A down"));
-	expect(document.activeElement).toBe(button("Move 3. Push A up"));
+	// At the top Move up turns disabled; focus stays on the row.
+	fireEvent.click(button("Move 2. Push A up"));
+	expect(document.activeElement).toBe(button("Move 1. Push A down"));
 });
 
 it("asks before saving an emptied list, which deletes the rotation", async () => {
@@ -249,4 +249,21 @@ it("does not clear when the connection drops while the dialog is open", async ()
 	);
 	await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 	expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it("leaves focus alone when swapping two identical neighbours", () => {
+	mocks.rotation = {
+		...live,
+		routineIds: ["push", "push", "pull"],
+		nextIndex: 2,
+	};
+	setup();
+	const down = button("Move 1. Push A down");
+	down.focus();
+	fireEvent.click(down);
+	expect(document.activeElement).toBe(button("Move 1. Push A down"));
+	const add = button("Add Legs");
+	add.focus();
+	fireEvent.click(add);
+	expect(document.activeElement).toBe(button("Add Legs"));
 });

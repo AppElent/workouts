@@ -268,7 +268,15 @@ export function RotationEditorForm({
 								focusIndex: number,
 								change: Parameters<typeof edit>[0],
 							) => {
-								pendingFocus.current = { index: focusIndex, action };
+								// An edit that changes nothing (swapping two identical
+								// neighbours) renders nothing, so the focused button stays.
+								const result = change(shown, next);
+								const unchanged =
+									result.next === next &&
+									result.ids.length === shown.length &&
+									result.ids.every((value, at) => value === shown[at]);
+								if (!unchanged)
+									pendingFocus.current = { index: focusIndex, action };
 								edit(change);
 							};
 							const move = (to: number, action: RowAction) =>
