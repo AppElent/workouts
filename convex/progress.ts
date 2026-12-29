@@ -33,20 +33,42 @@ function checkOffset(utcOffsetMinutes: number) {
 		throw appError("invalid", "utcOffsetMinutes");
 }
 
-/**
- * Work volume in kg per ISO week of completed sessions, oldest first. Weeks follow the caller's
- * calendar: `utcOffsetMinutes` is minutes east of UTC. Builds older than
- * #194 omit it and get UTC weeks, as the previous server gave them.
- */
+/** Older builds send only the current offset (or nothing for UTC). */
+function setWeekKey(timeZone: string | undefined, utcOffsetMinutes: number) {
+	checkOffset(utcOffsetMinutes);
+	if (timeZone === undefined)
+		return (loggedAt: number) =>
+			isoWeekKey(isoDateAt(loggedAt, utcOffsetMinutes));
+	if (!timeZone || timeZone.length > 64) throw appError("invalid", "timeZone");
+	let calendar: Intl.DateTimeFormat;
+	try {
+		calendar = new Intl.DateTimeFormat("en-US", {
+			timeZone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		});
+	} catch {
+		throw appError("invalid", "timeZone");
+	}
+	return (loggedAt: number) => {
+		const parts = calendar.formatToParts(loggedAt);
+		const part = (type: string) => parts.find((p) => p.type === type)?.value;
+		return isoWeekKey(`${part("year")}-${part("month")}-${part("day")}`);
+	};
+}
+
+/** Work volume in kg from completed sessions per local ISO week, oldest first. */
 export const weeklyVolume = query({
 	args: {
 		exerciseId: exerciseReference,
 		utcOffsetMinutes: v.optional(v.number()),
+		timeZone: v.optional(v.string()),
 	},
 	returns: v.array(v.object({ week: v.string(), volume: v.number() })),
-	handler: async (ctx, { exerciseId, utcOffsetMinutes = 0 }) => {
+	handler: async (ctx, { exerciseId, timeZone, utcOffsetMinutes = 0 }) => {
 		const userId = await requireUserId(ctx);
-		checkOffset(utcOffsetMinutes);
+		const weekOf = setWeekKey(timeZone, utcOffsetMinutes);
 		const timed = isTimedExercise(
 			await resolveExercise(ctx, exerciseId, userId),
 		);
@@ -62,7 +84,7 @@ export const weeklyVolume = query({
 				completed.set(set.sessionId, counts);
 			}
 			if (!counts) continue;
-			const week = isoWeekKey(isoDateAt(set.loggedAt, utcOffsetMinutes));
+			const week = weekOf(set.loggedAt);
 			const sets = weeks.get(week);
 			if (sets) sets.push(set);
 			else weeks.set(week, [set]);
@@ -156,16 +178,20 @@ function dayStart(date: string, offset: number) {
  * What Progress opens on (APP-1222): this week's working sets per muscle group
  * against the four weeks before, estimated-1RM trends of the most-trained
  * lifts, the newest records and the body-weight trend. `today` is the caller's
- * local day and `utcOffsetMinutes` its offset, as `weeklyVolume` takes it.
+ * local day. Only set weeks use the historical offset in `timeZone`.
  * Reads completed sessions of the last 12 weeks and their sets, never every
  * set of the account.
  */
 export const overview = query({
-	args: { today: v.string(), utcOffsetMinutes: v.number() },
+	args: {
+		today: v.string(),
+		timeZone: v.optional(v.string()),
+		utcOffsetMinutes: v.number(),
+	},
 	returns: overviewResult,
-	handler: async (ctx, { today, utcOffsetMinutes }) => {
+	handler: async (ctx, { today, timeZone, utcOffsetMinutes }) => {
 		const userId = await requireUserId(ctx);
-		checkOffset(utcOffsetMinutes);
+		const weekOf = setWeekKey(timeZone, utcOffsetMinutes);
 		if (!isRealIsoDate(today)) throw appError("invalid", "today");
 		const monday = weekStartMonday(today);
 		const thisWeek = isoWeekKey(today);
@@ -226,7 +252,7 @@ export const overview = query({
 				hasSets = true;
 				if (set.setType === "warmup") continue;
 				const exercise = await exerciseOf(set.exerciseId);
-				const week = isoWeekKey(isoDateAt(set.loggedAt, utcOffsetMinutes));
+				const week = weekOf(set.loggedAt);
 				const group = exercise ? primaryMuscleGroup(exercise) : "other";
 				const counts = groupSets.get(group) ?? { sets: 0, before: 0 };
 				if (week === thisWeek) counts.sets += 1;

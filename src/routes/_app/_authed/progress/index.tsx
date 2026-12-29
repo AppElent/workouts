@@ -109,6 +109,7 @@ function ExerciseCharts({ exerciseId }: { exerciseId: ExerciseId }) {
 	const volumeData = (
 		useQuery(api.progress.weeklyVolume, {
 			exerciseId,
+			timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 			utcOffsetMinutes: deviceUtcOffsetMinutes(),
 		}) ?? []
 	).map((w) => ({ ...w, weekLabel: formatWeekLabel(locale, w.week) }));

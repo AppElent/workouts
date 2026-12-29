@@ -52,6 +52,7 @@ export function ProgressOverview() {
 	const offset = deviceUtcOffsetMinutes();
 	const overview = useQuery(api.progress.overview, {
 		today: isoDateAt(Date.now(), offset),
+		timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 		utcOffsetMinutes: offset,
 	});
 
