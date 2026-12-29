@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 3.3.0
+version: 3.4.0
 status: current
 ---
 
@@ -79,7 +79,7 @@ and edit it, the watch shows and starts the next routine, and MCP reads it
 - **Web** (APP-2210): Home (under Start session) and Train (under New session)
   show the same Next up card, with the same rules: hidden without a rotation and
   while a session is active or might be, Start opens the session, and Skip moves
-  one on from the position it showed (held while offline). Train's routine list
+  one on from the position and routine it showed (held while offline). Train's routine list
   ends with the same Rotation row; it opens the editor as a dialog: numbered rows
   with Move up, Move down, Make next and Remove buttons, an Add routine list (up
   to 20), Clear rotation (confirms), Cancel and Save. Saving an emptied list

@@ -91,7 +91,10 @@ it("skips from the position it showed, once for a double click", async () => {
 	await waitFor(() => expect((skip as HTMLButtonElement).disabled).toBe(false));
 	fireEvent.click(skip);
 	expect(mocks.skip).toHaveBeenCalledTimes(1);
-	expect(mocks.skip).toHaveBeenCalledWith({ fromIndex: 1 });
+	expect(mocks.skip).toHaveBeenCalledWith({
+		fromIndex: 1,
+		routineId: "pull",
+	});
 });
 
 it("lets a retry through right after a failed skip", async () => {

@@ -11,6 +11,7 @@
  */
 import {
 	appendEntry,
+	MAX_ROTATION_LENGTH,
 	moveEntry,
 	parseConvexError,
 	type RotationBase,

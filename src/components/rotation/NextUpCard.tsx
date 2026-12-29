@@ -34,8 +34,10 @@ export function NextUpCard() {
 	if (!rotation || !next || active !== null) return null;
 
 	async function skip() {
+		const next = rotation?.next;
 		if (
 			!rotation ||
+			!next ||
 			skipping.current ||
 			Date.now() - settledAt.current < SKIP_REPEAT_MS
 		)
@@ -43,7 +45,11 @@ export function NextUpCard() {
 		skipping.current = true;
 		setBusy(true);
 		try {
-			await skipRotation({ fromIndex: rotation.nextIndex });
+			// The routine too: a card still showing one deleted elsewhere skips nothing.
+			await skipRotation({
+				fromIndex: rotation.nextIndex,
+				routineId: next.routineId,
+			});
 			// Only a skip that went through holds off the next click.
 			settledAt.current = Date.now();
 		} catch (error) {
