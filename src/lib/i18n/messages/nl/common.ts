@@ -18,6 +18,7 @@ export const common = {
 	},
 	actions: {
 		cancel: "Annuleren",
+		close: "Sluiten",
 	},
 	duration: { hour: "u", minute: "min", second: "s" },
 	header: {

@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import type { CSSProperties, ReactNode, Ref } from "react";
+import { useMessages } from "#/lib/i18n";
 import { cn } from "#/lib/utils";
 
 /**
@@ -54,9 +55,10 @@ export function Modal({
 export const ModalTitle = Dialog.Title;
 
 export function ModalCloseButton({ className }: { className?: string }) {
+	const label = useMessages().common.actions.close;
 	return (
 		<Dialog.Close
-			aria-label="Close"
+			aria-label={label}
 			className={cn(
 				"rounded p-1 text-text-muted transition-colors hover:text-text",
 				className,

@@ -22,6 +22,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
 import { resolveExercise } from "./lib/exerciseCatalog";
 import { readGoalHistory } from "./lib/goalHistory";
+import { getRotation } from "./lib/rotation";
 import { getActiveSession } from "./lib/strengthSession";
 import { resolveWatch } from "./watch";
 
@@ -207,16 +208,33 @@ export const home = internalQuery({
 	},
 });
 
-/** The routine not done longest, never-done first. */
+/**
+ * The rotation's next routine with its position (APP-2210), or without a
+ * rotation the routine not done longest, never-done first.
+ */
 async function nextRoutine(ctx: QueryCtx, userId: string, todayStart: number) {
 	const routines = await routinesWithLastDone(ctx, userId);
 	if (routines.length === 0) return null;
-	const [next] = [...routines].sort(
-		(a, b) => (a.lastDoneAt ?? -1) - (b.lastDoneAt ?? -1),
-	);
+	const rotation = await getRotation(ctx, userId);
+	const inRotation =
+		rotation &&
+		routines.find(
+			(routine) => routine.id === rotation.routineIds[rotation.nextIndex],
+		);
+	const [next] = inRotation
+		? [inRotation]
+		: [...routines].sort((a, b) => (a.lastDoneAt ?? -1) - (b.lastDoneAt ?? -1));
 	return {
 		...next,
 		doneToday: next.lastDoneAt !== null && next.lastDoneAt >= todayStart,
+		...(rotation && inRotation
+			? {
+					rotation: {
+						position: rotation.nextIndex + 1,
+						total: rotation.routineIds.length,
+					},
+				}
+			: {}),
 	};
 }
 

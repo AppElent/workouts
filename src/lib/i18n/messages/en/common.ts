@@ -15,6 +15,7 @@ export const common = {
 	},
 	actions: {
 		cancel: "Cancel",
+		close: "Close",
 	},
 	duration: { hour: "h", minute: "min", second: "s" },
 	header: {

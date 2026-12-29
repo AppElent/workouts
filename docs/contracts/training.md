@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing Training, Start activity, Strength Sessions, the set editor, Set Drafts, or strength references.
-version: 3.3.0
+version: 3.4.0
 status: current
 ---
 
@@ -45,12 +45,13 @@ references. Studies: [training](../../designs/app/training_final.html),
   Session offers to resume the active one. An unresolved active-session query is
   not evidence of none; keep the server race fallback.
 
-### Rotation and Next up (APP-1224)
+### Rotation and Next up (APP-1224, APP-2210)
 
 A Rotation is the person's routines in the order they train them
 ([design](../../designs/app/rotation_final.md),
-[ADR 0020](../adr/0020-routine-rotation-row.md)). Phone only; the web, watch and
-MCP do not show it, but finishing there still advances it.
+[ADR 0020](../adr/0020-routine-rotation-row.md)). The phone and the web show
+and edit it, the watch shows and starts the next routine, and MCP reads it
+(`get_rotation`). Finishing on any client advances it.
 
 - Train shows a Rotation row under the routines when there are routines: "{n}
   routines ›", or "Train your routines in order · Set up ›" without one. It
@@ -75,6 +76,27 @@ MCP do not show it, but finishing there still advances it.
   one on, wrapping; a second tap right after a skip counts once, a card still
   showing a routine deleted elsewhere skips nothing, and a retry
   after a failed skip goes straight through.
+- **Web** (APP-2210): Home (under Start session) and Train (under New session)
+  show the same Next up card, with the same rules: hidden without a rotation and
+  while a session is active or might be, Start opens the session, and Skip moves
+  one on from the position and routine it showed; both are held while offline. Train's routine list
+  ends with the same Rotation row; it opens the editor as a dialog: numbered rows
+  with Move up, Move down, Make next and Remove buttons, an Add routine list (up
+  to 20), Clear rotation (confirms), Cancel and Save. Saving an emptied list
+  deletes the rotation, so it confirms like Clear, on the web and the phone.
+  Row buttons name the position ("Move 2. Push A up") and keep keyboard focus
+  on the row after a move. Save sends the whole list
+  with its base and is held offline; a failed save keeps the edits, a save over a
+  rotation that changed elsewhere shows the current one. Cancel, Escape and a
+  click outside close a clean editor at once and ask before discarding edits.
+  The editor follows the live rotation until the first edit.
+  Evidence: [web record](../records/2026-12-30-app-2210/README.md).
+- **Watch** (APP-2210): with a rotation, Today's start row offers the rotation's
+  next routine ("Next up 2 of 3 · 4 exercises") and starts it; without one it
+  keeps the routine not done longest. The watch does not edit or skip.
+- **MCP** (APP-2210): `get_rotation` returns the order with names, which one is
+  next, and its suggested top set, or null without a rotation. Agents do not
+  edit it.
 - Finishing a session of the next routine moves the rotation on, on any client.
   Another routine, no routine, or cancelling does not. Deleting a routine removes
   it from the rotation and keeps the next routine where it can.

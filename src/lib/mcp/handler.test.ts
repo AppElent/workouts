@@ -951,6 +951,54 @@ describe("Foundry MCP endpoint", () => {
 	});
 });
 
+describe("get_rotation", () => {
+	const routines = [
+		{ _id: "push", name: "Push A", exercises: [] },
+		{ _id: "pull", name: "Pull A", exercises: [] },
+	];
+
+	it("returns the order and the next routine with its top set", async () => {
+		const topSet = {
+			exerciseName: "Bench press",
+			weight: 62.5,
+			unit: "kg",
+			reps: 8,
+			timed: false,
+			bodyweight: false,
+			suggested: true,
+		};
+		const backend = fakeBackend({
+			"rotation:get": () => ({
+				routineIds: ["push", "pull", "push"],
+				nextIndex: 1,
+				next: { routineId: "pull", name: "Pull A", topSet },
+			}),
+			"routines:list": () => routines,
+		});
+		const call = await callTool(backend, "get_rotation", {}, ["foundry:read"]);
+		expect(call.isError).toBeUndefined();
+		expect(call.structuredContent).toEqual({
+			rotation: {
+				order: [
+					{ position: 1, routineId: "push", name: "Push A", next: false },
+					{ position: 2, routineId: "pull", name: "Pull A", next: true },
+					{ position: 3, routineId: "push", name: "Push A", next: false },
+				],
+				next: { position: 2, of: 3, routineId: "pull", name: "Pull A", topSet },
+			},
+		});
+	});
+
+	it("returns null without a rotation", async () => {
+		const backend = fakeBackend({
+			"rotation:get": () => null,
+			"routines:list": () => routines,
+		});
+		const call = await callTool(backend, "get_rotation", {}, ["foundry:read"]);
+		expect(call.structuredContent).toEqual({ rotation: null });
+	});
+});
+
 const EXISTING_TOOLS = [
 	"get_current_user",
 	"list_activities",
@@ -969,6 +1017,7 @@ const EXISTING_TOOLS = [
 	"get_exercise_volume",
 	"list_one_rep_maxes",
 	"list_routines",
+	"get_rotation",
 	"get_active_strength_session",
 	"get_strength_session",
 	"start_strength_session",

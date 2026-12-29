@@ -2,7 +2,7 @@
 name: plan-a-strength-session
 description: Use when the user wants Foundry to set up a training they are about to do, or to save a reusable Routine.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Plan a Strength Session
@@ -10,6 +10,8 @@ metadata:
 1. Find each Exercise with `list_exercises` (filter by name or muscle group). Only
    when the catalog has no fitting movement, `create_exercise`.
 2. `start_strength_session`, free-form or with a `routineId` from `list_routines`.
+   When the user asks what to train today, `get_rotation` names the next Routine
+   in their Rotation (null when they have none).
    Only one session can be active; when one already is, it comes back with
    `alreadyActive: true`, so continue that one.
 3. `add_exercise_to_session` once per Exercise, with `plannedSets`: target reps and

@@ -1,9 +1,9 @@
-import { SET_LIMITS } from "@foundry/core";
+import { MAX_ROTATION_LENGTH, SET_LIMITS } from "@foundry/core";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
-/** The most routines a rotation holds (APP-1224). */
-export const MAX_ROTATION_LENGTH = 20;
+/** The most routines a rotation holds (APP-1224); shared with the editors. */
+export { MAX_ROTATION_LENGTH };
 
 export function getRotation(
 	ctx: Pick<QueryCtx, "db">,

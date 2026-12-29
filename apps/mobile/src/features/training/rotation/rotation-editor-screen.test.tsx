@@ -5,12 +5,7 @@ import { ConvexError } from "convex/values";
 import { useState } from "react";
 import type { Id } from "../../../convex/api";
 import { renderScreen } from "../../../test-support/render-screen";
-import {
-	moveEntry,
-	RotationEditorScreen,
-	removeEntry,
-	sameAsBase,
-} from "./rotation-editor-screen";
+import { RotationEditorScreen } from "./rotation-editor-screen";
 
 const mockOnline = jest.fn(() => true);
 jest.mock("../../../convex/online", () => ({ useOnline: () => mockOnline() }));
@@ -41,31 +36,6 @@ beforeEach(() => {
 	mockOnline.mockReturnValue(true);
 	save.mockReset().mockResolvedValue(null);
 	jest.mocked(useMutation).mockImplementation(() => save as never);
-});
-
-describe("moveEntry", () => {
-	it("keeps the next entry when another moves past it", () => {
-		expect(moveEntry(ids, 1, 0, 2)).toEqual({
-			ids: ["pull", "legs", "push"],
-			next: 0,
-		});
-	});
-	it("follows the next entry when it moves", () => {
-		expect(moveEntry(ids, 1, 1, 0)).toEqual({
-			ids: ["pull", "push", "legs"],
-			next: 0,
-		});
-	});
-});
-
-describe("removeEntry", () => {
-	it("keeps the next entry when an earlier one goes", () => {
-		expect(removeEntry(ids, 2, 0)).toEqual({ ids: ["pull", "legs"], next: 1 });
-	});
-	it("makes the following entry next, wrapping", () => {
-		expect(removeEntry(ids, 1, 1)).toEqual({ ids: ["push", "legs"], next: 1 });
-		expect(removeEntry(ids, 2, 2)).toEqual({ ids: ["push", "pull"], next: 0 });
-	});
 });
 
 it("shows the order with the next routine marked, and saves an added routine", async () => {
@@ -109,6 +79,31 @@ it("clears the rotation after confirming", async () => {
 			routineIds: [],
 			nextIndex: 0,
 			base: { routineIds: ids, nextIndex: 1 },
+		}),
+	);
+	expect(onClose).toHaveBeenCalled();
+});
+
+it("asks before saving an emptied list, which deletes the rotation", async () => {
+	mockRotation({ routineIds: ["push"], nextIndex: 0, next: null });
+	const onClose = jest.fn();
+	await renderScreen(<RotationEditorScreen onClose={onClose} />);
+	await fireEvent.press(
+		screen.getByRole("button", { name: "Actions for Push A" }),
+	);
+	await fireEvent.press(screen.getAllByText("Remove").at(-1) as never);
+	expect(
+		screen.getByText("Add the routines you train, in order."),
+	).toBeTruthy();
+	await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+	expect(save).not.toHaveBeenCalled();
+	const buttons = screen.getAllByText("Clear rotation");
+	await fireEvent.press(buttons[buttons.length - 1]);
+	await waitFor(() =>
+		expect(save).toHaveBeenCalledWith({
+			routineIds: [],
+			nextIndex: 0,
+			base: { routineIds: ["push"], nextIndex: 0 },
 		}),
 	);
 	expect(onClose).toHaveBeenCalled();
@@ -196,21 +191,6 @@ it("reports unsaved edits to the route", async () => {
 	expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 	await fireEvent.press(screen.getByLabelText("Add Legs"));
 	expect(onDirtyChange).toHaveBeenLastCalledWith(true);
-});
-
-describe("sameAsBase", () => {
-	const base = { routineIds: ids, nextIndex: 1 };
-	it("is true once edits are undone, so the editor follows the live rotation", () => {
-		expect(sameAsBase({ ids: [...ids], next: 1, base })).toBe(true);
-		expect(sameAsBase({ ids: [], next: 0, base: null })).toBe(true);
-	});
-	it("is false for a changed order or next routine", () => {
-		expect(sameAsBase({ ids: [...ids].reverse(), next: 1, base })).toBe(false);
-		expect(sameAsBase({ ids, next: 2, base })).toBe(false);
-		expect(
-			sameAsBase({ ids: ["push"] as Id<"routines">[], next: 0, base: null }),
-		).toBe(false);
-	});
 });
 
 it("checks the connection when Clear is confirmed, not when it opened", async () => {

@@ -125,12 +125,30 @@ public struct RoutineList: Codable, Equatable, Sendable {
     public let name: String
     public let exerciseCount: Int
     public let lastDoneAt: Double?
+    /// Home's next routine only: its place in the person's rotation (APP-2210).
+    /// Nil without a rotation, and from an older server or copy.
+    public let rotation: RotationPosition?
 
-    public init(id: String, name: String, exerciseCount: Int, lastDoneAt: Double? = nil) {
+    public init(
+      id: String, name: String, exerciseCount: Int, lastDoneAt: Double? = nil,
+      rotation: RotationPosition? = nil
+    ) {
       self.id = id
       self.name = name
       self.exerciseCount = exerciseCount
       self.lastDoneAt = lastDoneAt
+      self.rotation = rotation
+    }
+  }
+
+  /// "2 of 3": the next routine's position in the rotation, counted from one.
+  public struct RotationPosition: Codable, Equatable, Sendable {
+    public let position: Int
+    public let total: Int
+
+    public init(position: Int, total: Int) {
+      self.position = position
+      self.total = total
     }
   }
 
@@ -151,7 +169,7 @@ public struct WatchHome: Codable, Equatable, Sendable {
   public let session: SessionSummary?
   public let nutrition: Nutrition?
   public let week: Week?
-  /// The routine not done longest.
+  /// The rotation's next routine, or without one the routine not done longest.
   public let nextRoutine: RoutineList.Routine?
   /// The routine of the last session finished today.
   public let doneRoutine: DoneRoutine?

@@ -1,7 +1,7 @@
 ---
 type: decision
 description: Read before changing the routine rotation, the trainingRotations table, Next up, or what finishing a Strength Session advances.
-version: 1.0.0
+version: 1.1.0
 status: accepted
 date: 2026-12-25
 ---
@@ -41,8 +41,9 @@ hard to reverse.
   cleared rotation.
 - **Personal data.** The table is registered in `convex/lib/personalData.ts`:
   exported, removed with the account, and cleared with test data.
-- **Phone only.** The editor and Next up are on the phone ([ADR 0017](0017-mobile-leads-web-shares.md)).
-  The web, the watch and MCP do not show the rotation yet.
+- **Phone first.** The editor and Next up landed on the phone ([ADR 0017](0017-mobile-leads-web-shares.md)).
+  APP-2210 added them to the web, the next routine to the watch's home, and
+  `get_rotation` to MCP, all on the same functions.
 
 ## Consequences
 

@@ -437,6 +437,41 @@ describe("routes", () => {
 		});
 	});
 
+	it("offers the rotation's next routine with its position (APP-2210)", async () => {
+		const { t, alice } = setup();
+		const { key } = await pair(alice);
+		const home = async () => read(await get(t, key, "home?date=2026-12-09"));
+		const exercises = [{ exerciseId: bench, defaultSets: 1, defaultReps: 5 }];
+		const push = await alice.mutation(api.routines.create, {
+			name: "Push",
+			exercises,
+		});
+		const pull = await alice.mutation(api.routines.create, {
+			name: "Pull",
+			exercises,
+		});
+		// Without a rotation: the one not done longest, and no position.
+		const before = (await home()).nextRoutine;
+		expect(before).not.toHaveProperty("rotation");
+		await alice.mutation(api.rotation.save, {
+			routineIds: [pull, push, pull],
+			nextIndex: 1,
+			base: null,
+		});
+		expect((await home()).nextRoutine).toMatchObject({
+			id: push,
+			name: "Push",
+			exerciseCount: 1,
+			doneToday: false,
+			rotation: { position: 2, total: 3 },
+		});
+		await alice.mutation(api.rotation.skip, { fromIndex: 1 });
+		expect((await home()).nextRoutine).toMatchObject({
+			id: pull,
+			rotation: { position: 3, total: 3 },
+		});
+	});
+
 	it("keeps the queued target through reconnect, replay and history", async () => {
 		const { t, alice } = setup();
 		const { key } = await pair(alice);

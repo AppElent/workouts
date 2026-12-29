@@ -77,6 +77,17 @@ final class TodayTests: XCTestCase {
     XCTAssertEqual(old.nutrition?.energy?.leftMark, "")
   }
 
+  func testDecodesTheRotationPositionOfTheNextRoutine() throws {
+    let json = """
+      {"version":1,"session":null,"nextRoutine":{"id":"r2","name":"Pull A","exerciseCount":5,
+      "lastDoneAt":null,"doneToday":false,"rotation":{"position":2,"total":3}},"doneRoutine":null}
+      """
+    let home = try JSONDecoder().decode(WatchHome.self, from: Data(json.utf8))
+    XCTAssertEqual(home.nextRoutine?.rotation, .init(position: 2, total: 3))
+    let without = #"{"nextRoutine":{"id":"r2","name":"Pull A","exerciseCount":5,"lastDoneAt":null}}"#
+    XCTAssertNil(try JSONDecoder().decode(WatchHome.self, from: Data(without.utf8)).nextRoutine?.rotation)
+  }
+
   func testWholeNumbersAreGrouped() {
     XCTAssertEqual(LoadFormat.whole(1840, locale: Locale(identifier: "nl_NL")), "1.840")
     XCTAssertEqual(LoadFormat.whole(1840, locale: Locale(identifier: "en_US")), "1,840")

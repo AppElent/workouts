@@ -140,8 +140,8 @@ private struct EnergyRing: View {
   }
 }
 
-/// The routine not done longest with "Start", the one done today, the running
-/// session, or "Empty session" without routines.
+/// The rotation's next routine (or the one not done longest) with "Start", the
+/// one done today, the running session, or "Empty session" without routines.
 private struct StartRowView: View {
   @EnvironmentObject private var store: WatchStore
   let row: Today.StartRow
@@ -206,9 +206,13 @@ private struct StartRowView: View {
     .contentShape(RoundedRectangle(cornerRadius: 12))
   }
 
-  /// "Laatst ma · 4 oefeningen"; never done: the count alone.
+  /// "Volgende · 2 van 3 · 4 oefeningen" in a rotation, else "Laatst ma ·
+  /// 4 oefeningen"; never done: the count alone.
   private func startLine(_ routine: RoutineList.Routine) -> String {
     let count = String(localized: "\(routine.exerciseCount) exercises")
+    if let rotation = routine.rotation {
+      return dotted([String(localized: "Next up \(rotation.position) of \(rotation.total)"), count])
+    }
     guard let last = routine.lastDoneAt else { return count }
     return dotted([String(localized: "Last \(DayLabel.short(Date(timeIntervalSince1970: last / 1000)))"), count])
   }
