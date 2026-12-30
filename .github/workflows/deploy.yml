@@ -24,10 +24,18 @@ jobs:
     permissions: { contents: read }
 
   # Never cancel a deploy mid-flight; queue behind the previous one instead.
+  # A manual run from another ref gets a group of its own, so it never
+  # replaces a waiting run for main and then fails at Guard ref.
+  # Expressions compare strings ignoring case: `github.ref_protected` keeps a
+  # branch named `Main` out of main's group, since the `main` ruleset protects
+  # only the default branch. Two accepted exceptions (APP-2331): without that
+  # ruleset (a private GitHub Free repository) main runs stop queueing and can
+  # overlap, and a rule protecting a `Main` branch would let its run join
+  # main's group again, though it still fails at Guard ref.
   staging:
     needs: checks
     concurrency:
-      group: deploy-staging
+      group: ${{ github.ref == 'refs/heads/main' && github.ref_protected && 'deploy-staging' || format('deploy-staging-refused-{0}', github.run_id) }}
       cancel-in-progress: false
     uses: ./.github/workflows/deploy-web.yml
     # actions: read lets deploy-web.yml's run guards list this workflow's runs.
@@ -41,8 +49,9 @@ jobs:
   production:
     needs: staging
     if: github.ref == 'refs/heads/main'
+    # Same group rule as staging.
     concurrency:
-      group: deploy-production
+      group: ${{ github.ref == 'refs/heads/main' && github.ref_protected && 'deploy-production' || format('deploy-production-refused-{0}', github.run_id) }}
       cancel-in-progress: false
     uses: ./.github/workflows/deploy-web.yml
     # actions: read lets deploy-web.yml's run guards list this workflow's runs.
