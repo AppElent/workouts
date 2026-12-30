@@ -52,6 +52,19 @@ export const SESSION_READ_BYTES = 16 * MiB - SESSION_READ_RESERVE;
 /** The share used when the backend cannot report its usage. */
 const SESSION_READ_FALLBACK = 8 * MiB;
 
+/**
+ * What routine names may read when the backend cannot report its usage
+ * (APP-2323). Without it no work is read, so the session-read reserve is free
+ * for names, less the margin for the result. A name is read only while a
+ * whole {@link MAX_DOCUMENT_BYTES} routine still fits, so names never read
+ * more than this; one lookup and document per row of a 50-row page.
+ */
+const ROUTINE_NAME_FALLBACK = {
+	bytes: SESSION_READ_RESERVE - MARGIN.bytes,
+	lookups: 50,
+	documents: 50,
+};
+
 /** Bytes this query may still read in session documents. */
 async function sessionBytesLeft(ctx: QueryCtx, used: number) {
 	try {
@@ -307,7 +320,8 @@ export async function strengthWork(
  * Finished Strength Sessions as Home and History list them (APP-1227): name
  * (the routine's when unnamed), duration, logged Sets and work volume. Reads
  * the routines first, then each session's work in page order against one
- * {@link WorkBudget}.
+ * {@link WorkBudget}. When the backend cannot report its usage, the routines
+ * read within {@link ROUTINE_NAME_FALLBACK} and no work is read.
  */
 export async function sessionSummaries(
 	ctx: QueryCtx,
@@ -320,17 +334,22 @@ export async function sessionSummaries(
 }> {
 	const budget = await workBudget(ctx);
 	const wasExhausted = budget.exhausted;
+	// Without the backend's usage, names get a fixed share of their own and
+	// work still gets none (APP-2323).
+	const nameBudget: WorkBudget = wasExhausted
+		? { ...budget, ...ROUTINE_NAME_FALLBACK, exhausted: false }
+		: budget;
 	const routineNames = new Map<Id<"routines">, string | undefined>();
 	let complete = true;
 	for (const session of sessions) {
 		const id = session.routineId;
 		if (session.name !== undefined || !id || routineNames.has(id)) continue;
-		if (!reserve(budget, 1, MAX_DOCUMENT_BYTES)) {
+		if (!reserve(nameBudget, 1, MAX_DOCUMENT_BYTES)) {
 			complete = false;
 			continue;
 		}
 		const routine = await ctx.db.get(id);
-		if (routine) spend(budget, [routine]);
+		if (routine) spend(nameBudget, [routine]);
 		routineNames.set(id, routine?.userId === userId ? routine.name : undefined);
 	}
 	// Names first; work uses what is left.
