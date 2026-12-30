@@ -39,9 +39,16 @@ describe("Convex dev workflow", () => {
 	});
 
 	it("queues in its own group and never shares or cancels a shipped deploy", () => {
-		expect(workflow).toMatch(
-			/concurrency:\n\s+group: deploy-dev\n\s+cancel-in-progress: false/,
+		// APP-2331: only a protected main joins deploy-dev; expressions compare
+		// strings ignoring case, so a branch named `Main` gets its own group.
+		const group = workflow.slice(
+			workflow.indexOf("\nconcurrency:\n"),
+			workflow.indexOf("\njobs:\n"),
 		);
+		expect(group).toContain(
+			"github.ref == 'refs/heads/main' && github.ref_protected && 'deploy-dev' || format('dev-refused-{0}', github.run_id)",
+		);
+		expect(group).toContain("cancel-in-progress: false");
 		expect(workflow).not.toMatch(
 			/needs:|workflow_call|uses: \.\/\.github\/workflows/,
 		);
@@ -53,7 +60,9 @@ describe("Convex dev workflow", () => {
 
 	it("deploys only from main, in the dev Environment, with the shared dev key", () => {
 		expect(workflow).toMatch(/\n\s+environment: dev\n/);
-		expect(steps).toContain("if: github.ref != 'refs/heads/main'");
+		// APP-2331: checked in the shell, since an `if:` ignores case.
+		expect(steps).toContain('if [ "$GITHUB_REF" != refs/heads/main ]; then');
+		expect(steps).not.toContain("if: github.ref != 'refs/heads/main'");
 		expect(steps).toMatch(
 			/case "\$CONVEX_DEPLOY_KEY" in\n\s+"dev:colorless-sturgeon-704\|"\*\) ;;/,
 		);

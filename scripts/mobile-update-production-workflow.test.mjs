@@ -54,6 +54,20 @@ describe("Mobile Update (production) workflow", () => {
 		);
 	});
 
+	// APP-2331: the job-level `if:` ignores case, so a branch named `Main`
+	// passes it; the first step checks the ref in the shell.
+	it("refuses another ref in the shell before any other step", () => {
+		const first = [...steps.matchAll(/^ {6}- name: (.+)$/gm)][0];
+		expect(first[1]).toBe("Guard ref");
+		const guard = steps.slice(
+			first.index,
+			stepIndex("name: Authorize hotfix dispatch"),
+		);
+		expect(guard).not.toMatch(/\n\s+if:/);
+		expect(guard).toContain('if [ "$GITHUB_REF" != refs/heads/main ]; then');
+		expect(guard).toContain("exit 1");
+	});
+
 	it("passes inputs.ref and inputs.sha through env only (never interpolated in run)", () => {
 		expect(steps).toMatch(/REF: \$\{\{ inputs\.ref \}\}/);
 		expect(steps).toMatch(/EXPECTED_SHA: \$\{\{ inputs\.sha \}\}/);
