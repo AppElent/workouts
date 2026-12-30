@@ -8,7 +8,7 @@ import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import schema from "../schema";
-import { WORK_SET_LIMIT, workBudget } from "./sessionHistory";
+import { sessionSummaries, WORK_SET_LIMIT, workBudget } from "./sessionHistory";
 import {
 	MAX_SESSION_EXERCISES,
 	MAX_SESSION_PLANNED_SETS,
@@ -871,3 +871,118 @@ function expectCompleteWork(
 		expect(row.volumeKg).toBe(whole ? 500 : undefined);
 	}
 }
+
+describe("routine names without the backend's usage (APP-2323)", SEEDED, () => {
+	const unreported = [
+		["rejects", () => Promise.reject(new Error("unsupported"))],
+		["is malformed", async () => ({})],
+	] as const;
+
+	/** Alice's unnamed sessions, newest first, one per routine of `sizes` bytes. */
+	async function seedRoutines(sizes: readonly number[]) {
+		const t = convexTest({ schema, modules, transactionLimits: true });
+		const ids = await t.run(async (ctx) => {
+			const ids: Id<"workoutSessions">[] = [];
+			for (const [index, size] of sizes.entries()) {
+				const routineId = await ctx.db.insert("routines", {
+					userId: "alice",
+					name: `Routine ${index}`,
+					exercises: [
+						{
+							exerciseId: exerciseId.padEnd(size, "x"),
+							defaultSets: 3,
+							defaultReps: 5,
+						},
+					],
+				});
+				const at = start - index * DAY;
+				const id = await ctx.db.insert("workoutSessions", {
+					userId: "alice",
+					date: at,
+					startTime: at,
+					endTime: at + 45 * 60_000,
+					status: "completed",
+					routineId,
+				});
+				await ctx.db.insert("sets", {
+					userId: "alice",
+					sessionId: id,
+					exerciseId,
+					setNumber: 1,
+					reps: 5,
+					weight: 100,
+					unit: "kg",
+					setType: "working",
+					loggedAt: at + 60_000,
+				});
+				ids.push(id);
+			}
+			return ids;
+		});
+		return { t, ids };
+	}
+
+	async function summarize(
+		t: Awaited<ReturnType<typeof seedRoutines>>["t"],
+		ids: readonly Id<"workoutSessions">[],
+		getTransactionMetrics: () => Promise<unknown>,
+	) {
+		return t.run(async (ctx) => {
+			const sessions = [];
+			for (const id of ids) {
+				const session = await ctx.db.get(id);
+				if (session) sessions.push(session);
+			}
+			const blind = Object.assign(Object.create(ctx), {
+				meta: { ...ctx.meta, getTransactionMetrics },
+			}) as QueryCtx;
+			return sessionSummaries(blind, "alice", sessions);
+		});
+	}
+
+	for (const [label, metrics] of unreported) {
+		it(`names a 50-row page when the usage ${label}, without work`, async () => {
+			const { t, ids } = await seedRoutines(Array(50).fill(200));
+			const { summaries, complete } = await summarize(t, ids, metrics);
+			expect(complete).toBe(true);
+			expect(summaries.map((row) => row.name)).toEqual(
+				ids.map((_, index) => `Routine ${index}`),
+			);
+			for (const row of summaries) {
+				expect(row.setCount).toBeUndefined();
+				expect(row.volumeKg).toBeUndefined();
+			}
+		});
+
+		it(`stops naming past the fixed share when the usage ${label}`, async () => {
+			// Two 400,000-byte routines leave less than a whole document of the
+			// 1.75 MiB share, so the third and later sessions stay unnamed.
+			const { t, ids } = await seedRoutines([400_000, 400_000, 200, 200]);
+			const { summaries, complete } = await summarize(t, ids, metrics);
+			expect(complete).toBe(false);
+			expect(summaries.map((row) => row.name)).toEqual([
+				"Routine 0",
+				"Routine 1",
+				undefined,
+				undefined,
+			]);
+		});
+	}
+
+	it("keeps the measured budget when the backend reports its usage", async () => {
+		const { t, ids } = await seedRoutines([400_000, 400_000, 200, 200]);
+		const { summaries, complete } = await t.run(async (ctx) => {
+			const sessions = [];
+			for (const id of ids) {
+				const session = await ctx.db.get(id);
+				if (session) sessions.push(session);
+			}
+			return sessionSummaries(ctx, "alice", sessions);
+		});
+		expect(complete).toBe(true);
+		expect(summaries.map((row) => row.name)).toEqual(
+			ids.map((_, index) => `Routine ${index}`),
+		);
+		expect(summaries.every((row) => row.setCount === 1)).toBe(true);
+	});
+});
