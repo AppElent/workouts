@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when building a development client, shipping to TestFlight, or publishing an OTA update.
-version: 3.4.0
+version: 4.0.0
 ---
 
 # iOS test builds and OTA updates
@@ -374,9 +374,21 @@ deploys. It allows no tags and has no required reviewers or wait timer.
 For a hotfix, keep **Use workflow from** on `main`. Enter `release/<version>`
 in the `ref` input and the approved commit in `sha`.
 
-If Git rejects the production tag push or loses the reply, the job retries
+The production publisher installs dependencies with a read-only token and
+checkout credentials off. It never moves a tag. After it finishes, a separate
+`tag (<platform>)` job without dependencies moves `ota-production-<platform>`
+only when GitHub's record of the same run attempt shows every gate, the
+publish and the receipt upload succeeded, and the preserved receipt names this
+run, attempt, platform and tag and matches, commit and lease alike, the
+selection record (`ota-selection-<platform>-<run>-<attempt>`) the publisher
+preserved before the candidate's code ran. A daily commit must be on `main`; a hotfix
+commit must equal the approved `sha` (any case). The job uses the receipt's
+lease, so a cancelled or lost publisher still gets its tag, and a failed gate,
+skipped publish, stale attempt or mismatch leaves the tag unchanged.
+
+If Git rejects the production tag push or loses the reply, the tag job retries
 twice with the same expected tag value. A concurrent change is protected.
-If the job still fails, **do not rerun the publish**. Immediately
+If it still fails, or it refuses the receipt, **do not rerun the publish**. Immediately
 [reconcile the publication](#recover-a-production-publication) because the
 next daily run [can start at any time](#late-scheduled-runs).
 
@@ -464,9 +476,10 @@ first.
    using gate and publish scripts from `main`, keeps `EXPO_TOKEN` and
    `SENTRY_AUTH_TOKEN` out of checkout/`pnpm install` and `SENTRY_AUTH_TOKEN`
    out of `eas update`, and publishes the branch's head commit to `production`.
-4. After publishing, the workflow moves `ota-production-<platform>` to the
-   hotfix commit before uploading source maps. If the upload fails, the
-   update is live and the tag protects it. Do not republish. If the tag push
+4. After publishing, the workflow preserves the receipt before uploading
+   source maps, and the separate tag job moves `ota-production-<platform>` to
+   the hotfix commit, even if the upload fails. The update is then live and
+   the tag protects it. Do not republish. If the tag push
    still fails after retries, follow the tag recovery steps above right
    away: the next daily run can start at any time.
 5. Check Sentry for the new release, delete the `release/<version>` branch from
@@ -610,7 +623,9 @@ Check the native runtime against the intended binary using the shared
 
 ## Recover a production publication
 
-Never rerun a publish to repair a tag or maps. The next daily run can
+Use this when the `tag (<platform>)` job failed or did not run after a
+successful `eas update`. Never rerun a publish, or rerun only the tag job, to
+repair a tag or maps: a new attempt refuses the earlier attempt's receipt. The next daily run can
 republish if the tag is stale. With Eric's approval, pause an enabled schedule
 with `gh workflow disable mobile-update-production.yml`. Check for queued
 and active runs too. Stop and reconcile any overlapping releases first.

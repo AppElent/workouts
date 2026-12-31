@@ -41,8 +41,14 @@ it("requires a gated publication and durable receipt before source maps", () => 
 	expect(step("Upload source maps")).toContain(
 		"steps.preserve.outcome == 'success'",
 	);
-	expect(step("Move ")).toContain(
-		"!cancelled() && steps.receipt.outcome == 'success'",
+	// Only the separate writer moves the tag, from the preserved receipt.
+	const publisher = workflow.slice(0, workflow.indexOf("\n  tag:\n"));
+	expect(publisher).not.toContain("git push");
+	expect(step("Move production tag")).toContain(
+		"if: steps.confirm.outputs.published == 'true'",
+	);
+	expect(step("Move production tag")).toContain(
+		'gh run download "$GITHUB_RUN_ID" -n "$TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"',
 	);
 });
 
@@ -102,13 +108,34 @@ it("checks the restored receipt against independent values after publisher loss"
 		expect(artifact).toBe(
 			`AppElent/workouts:42:2:production:ios:${env.COMMIT}:ota-production-ios:${env.PREVIOUS}\n`,
 		);
+		// The selection record, written by its own step before publishing.
+		expect(
+			spawnSync("/bin/bash", ["-ec", shell("Record selection")], {
+				env: { ...env, RUNNER_TEMP: writer },
+			}).status,
+		).toBe(0);
+		expect(readFileSync(join(writer, "selection.txt"), "utf8")).toBe(artifact);
 		rmSync(publisher, { recursive: true });
 		const recover = (receipt: string) => {
 			writeFileSync(join(writer, "publication.txt"), receipt);
+			// The writer job restores the receipt on a fresh runner.
+			const stubs = [
+				`gh(){ case "$1 $5" in "run ota-production-ios-42-2") cp "$RESTORED" "$7/publication.txt" ;; "run ota-selection-ios-42-2") cp "$SELECTED" "$7/selection.txt" ;; *) return 1 ;; esac; }`,
+				`git(){ case "$1" in merge-base|fetch) ;; *) echo "$@" ;; esac; }`,
+				"node(){ exit 99; }",
+			].join("; ");
 			return spawnSync(
 				"/bin/bash",
-				["-ec", `git(){ echo "$@"; }; node(){ exit 99; }; ${shell("Move ")}`],
-				{ env: { ...env, RUNNER_TEMP: writer }, encoding: "utf8" },
+				["-ec", `${stubs}; ${shell("Move production tag")}`],
+				{
+					env: {
+						...env,
+						CHANNEL: "production",
+						RESTORED: join(writer, "publication.txt"),
+						SELECTED: join(writer, "selection.txt"),
+					},
+					encoding: "utf8",
+				},
 			);
 		};
 		for (const field of artifact.trim().split(":").keys()) {
@@ -116,7 +143,7 @@ it("checks the restored receipt against independent values after publisher loss"
 			parts[field] = "wrong";
 			const result = recover(`${parts.join(":")}\n`);
 			expect(result.status).toBe(1);
-			expect(result.stdout).toBe("");
+			expect(result.stdout).not.toContain("push");
 		}
 		const result = recover(artifact);
 		expect(result.status).toBe(0);
