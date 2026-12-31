@@ -41,8 +41,14 @@ it("requires a gated publication and durable receipt before source maps", () => 
 	expect(step("Upload source maps")).toContain(
 		"steps.preserve.outcome == 'success'",
 	);
-	expect(step("Move ")).toContain(
-		"!cancelled() && steps.receipt.outcome == 'success'",
+	// Only the separate writer moves the tag, from the preserved receipt.
+	const publisher = workflow.slice(0, workflow.indexOf("\n  tag:\n"));
+	expect(publisher).not.toContain("git push");
+	expect(step("Move production tag")).toContain(
+		"if: steps.confirm.outputs.published == 'true'",
+	);
+	expect(step("Move production tag")).toContain(
+		'gh run download "$GITHUB_RUN_ID" -n "$TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"',
 	);
 });
 
@@ -105,10 +111,23 @@ it("checks the restored receipt against independent values after publisher loss"
 		rmSync(publisher, { recursive: true });
 		const recover = (receipt: string) => {
 			writeFileSync(join(writer, "publication.txt"), receipt);
+			// The writer job restores the receipt on a fresh runner.
+			const stubs = [
+				`gh(){ [ "$1 $5" = "run ota-production-ios-42-2" ] && cp "$RESTORED" "$7/publication.txt"; }`,
+				`git(){ [ "$1" = merge-base ] || echo "$@"; }`,
+				"node(){ exit 99; }",
+			].join("; ");
 			return spawnSync(
 				"/bin/bash",
-				["-ec", `git(){ echo "$@"; }; node(){ exit 99; }; ${shell("Move ")}`],
-				{ env: { ...env, RUNNER_TEMP: writer }, encoding: "utf8" },
+				["-ec", `${stubs}; ${shell("Move production tag")}`],
+				{
+					env: {
+						...env,
+						CHANNEL: "production",
+						RESTORED: join(writer, "publication.txt"),
+					},
+					encoding: "utf8",
+				},
 			);
 		};
 		for (const field of artifact.trim().split(":").keys()) {
@@ -116,7 +135,7 @@ it("checks the restored receipt against independent values after publisher loss"
 			parts[field] = "wrong";
 			const result = recover(`${parts.join(":")}\n`);
 			expect(result.status).toBe(1);
-			expect(result.stdout).toBe("");
+			expect(result.stdout).not.toContain("push");
 		}
 		const result = recover(artifact);
 		expect(result.status).toBe(0);

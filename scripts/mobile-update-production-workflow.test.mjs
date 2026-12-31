@@ -156,18 +156,68 @@ describe("Mobile Update (production) workflow", () => {
 		expect(steps).toMatch(/\$\{\{ inputs\.force && '--force' \|\| '' \}\}/);
 		expect(steps).toContain('ref="refs/tags/$TAG"');
 		expect(steps).toContain(
-			'git push --force-with-lease="$ref:$previous" origin "$COMMIT:$ref"',
+			'git push --force-with-lease="$ref:$previous" origin "$commit:$ref"',
 		);
 	});
 
-	it("records a successful publish before maps can fail, and never tags a failed publish", () => {
-		const publish = steps.slice(
-			stepIndex("name: eas update"),
-			stepIndex("name: Upload source maps"),
+	// APP-2373: installs never hold a token that can move tags.
+	it("keeps the publisher read-only and moves tags only from a separate job without installs", () => {
+		const tagAt = workflow.indexOf("\n  tag:\n");
+		expect(tagAt).toBeGreaterThan(-1);
+		const publisher = workflow.slice(workflow.indexOf("\n  publish:\n"), tagAt);
+		const writer = workflow.slice(tagAt);
+		expect(publisher).toMatch(/permissions:\n\s+contents: read\n/);
+		expect(publisher).not.toContain("contents: write");
+		expect(publisher).not.toContain("git push");
+		expect(publisher).toContain("name: publish (${{ matrix.platform }})");
+		for (const job of [publisher, writer]) {
+			const checkouts = [
+				...job.matchAll(
+					/uses: actions\/checkout@.+\n\s+with:\n((?:\s{10}.+\n)+)/g,
+				),
+			];
+			expect(checkouts.length).toBeGreaterThan(0);
+			for (const [, inputs] of checkouts) {
+				expect(inputs).toContain("persist-credentials: false");
+			}
+		}
+		expect(writer).toContain("needs: publish");
+		expect(writer).toContain("if: always() && github.ref == 'refs/heads/main'");
+		expect(writer).toMatch(
+			/permissions:\n\s+contents: write\n(?:\s+#.*\n)?\s+actions: read\n/,
 		);
-		const upload = steps.slice(
-			stepIndex("name: Upload source maps"),
-			stepIndex("name: Store build due"),
+		expect(writer).not.toMatch(
+			/pnpm|npm |setup-node|\.github\/actions\/setup|node /,
+		);
+		expect(writer).not.toContain("secrets.");
+		const guard = writer.split("      - name: ")[1];
+		expect(guard).toMatch(/^Guard ref\n/);
+		expect(guard).toContain('if [ "$GITHUB_REF" != refs/heads/main ]; then');
+	});
+
+	it("preserves the receipt of a successful publish before maps can fail, and records none for a failed publish", () => {
+		const publisher = steps.slice(0, steps.indexOf("\n  tag:\n"));
+		const at = (marker) => {
+			const index = publisher.indexOf(marker);
+			expect(index, marker).toBeGreaterThan(-1);
+			return index;
+		};
+		expect(at("name: eas update")).toBeLessThan(
+			at("name: Record confirmed publication"),
+		);
+		expect(at("name: Record confirmed publication")).toBeLessThan(
+			at("name: Preserve publication"),
+		);
+		expect(at("name: Preserve publication")).toBeLessThan(
+			at("name: Upload source maps"),
+		);
+		const publish = publisher.slice(
+			at("name: eas update"),
+			at("name: Upload source maps"),
+		);
+		const upload = publisher.slice(
+			at("name: Upload source maps"),
+			at("name: Store build due"),
 		);
 		expect(upload).toContain("steps.preserve.outcome == 'success'");
 		expect(upload).not.toContain("EXPO_TOKEN");
@@ -175,21 +225,21 @@ describe("Mobile Update (production) workflow", () => {
 		const script = [
 			shell(publish),
 			shell(publish.split("name: Record confirmed publication")[1]),
-			shell(publish.split("name: Move production tag")[1]),
 			shell(upload),
 		].join("\n");
 		const bin = mkdtempSync(join(tmpdir(), "ota-order-"));
 		try {
 			// Isolate PATH so neither git nor pnpm can reach a real remote.
-			symlinkSync("/usr/bin/cmp", join(bin, "cmp"));
 			symlinkSync(process.execPath, join(bin, "node"));
+			symlinkSync("/bin/cat", join(bin, "cat"));
 			const stub = (name, body) =>
 				writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 			stub("jq", "echo 1.0.0");
 			stub("git", 'case "$1" in push) echo "$@";; *) echo abc1234;; esac');
 			stub("pnpm", 'echo "$2"; [ "$2" != "$FAIL" ]');
-			const run = (fail) =>
-				spawnSync("/bin/bash", ["-e", "-c", script], {
+			const run = (fail) => {
+				rmSync(join(bin, "publication.txt"), { force: true });
+				const result = spawnSync("/bin/bash", ["-e", "-c", script], {
 					encoding: "utf8",
 					env: {
 						PATH: bin,
@@ -200,18 +250,32 @@ describe("Mobile Update (production) workflow", () => {
 						PLATFORM: "ios",
 						TAG: "ota-production-ios",
 						COMMIT: "def5678",
+						GITHUB_REPOSITORY: "AppElent/workouts",
+						GITHUB_RUN_ID: "7",
+						GITHUB_RUN_ATTEMPT: "1",
 						SENTRY_AUTH_TOKEN: "stub",
 						EXPO_TOKEN: "stub",
 						GITHUB_STEP_SUMMARY: join(bin, "summary"),
 					},
 				});
+				let receipt = "";
+				try {
+					receipt = readFileSync(join(bin, "publication.txt"), "utf8");
+				} catch {}
+				return { ...result, receipt };
+			};
 			const failed = run("eas");
 			expect(failed.status).toBe(1);
 			expect(failed.stdout.trim()).toBe("eas");
+			expect(failed.receipt).toBe("");
 			const maps = run("sentry-expo-upload-sourcemaps");
 			expect(maps.status).toBe(1);
 			expect(maps.stdout).toMatch(
-				/eas\nOTA label: .*\npush --force-with-lease=refs\/tags\/ota-production-ios:abc1234 origin def5678:refs\/tags\/ota-production-ios\nsentry-expo-upload-sourcemaps\n$/,
+				/eas\nOTA label: .*\nsentry-expo-upload-sourcemaps\n$/,
+			);
+			expect(maps.stdout).not.toContain("push");
+			expect(maps.receipt).toBe(
+				"AppElent/workouts:7:1:production:ios:def5678:ota-production-ios:abc1234\n",
 			);
 			expect(run("").status).toBe(0);
 		} finally {
