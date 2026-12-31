@@ -379,7 +379,9 @@ checkout credentials off. It never moves a tag. After it finishes, a separate
 `tag (<platform>)` job without dependencies moves `ota-production-<platform>`
 only when GitHub's record of the same run attempt shows every gate, the
 publish and the receipt upload succeeded, and the preserved receipt names this
-run, attempt, platform and tag. A daily commit must be on `main`; a hotfix
+run, attempt, platform and tag and matches, commit and lease alike, the
+selection record (`ota-selection-<platform>-<run>-<attempt>`) the publisher
+preserved before the candidate's code ran. A daily commit must be on `main`; a hotfix
 commit must equal the approved `sha` (any case). The job uses the receipt's
 lease, so a cancelled or lost publisher still gets its tag, and a failed gate,
 skipped publish, stale attempt or mismatch leaves the tag unchanged.
