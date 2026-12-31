@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
 	chmodSync,
 	mkdtempSync,
@@ -61,6 +61,43 @@ const job = (name, conclusion = () => "success") => ({
 	})),
 });
 
+// Runs the writer's push step in a clone of a local origin whose ota-preview
+// tag is at `tagged`, for the commit `publishing`.
+const push = writer
+	.split("name: Push published tags")[1]
+	.split("run: |")[1]
+	.replace(/^ {10}/gm, "");
+function pushTag(publishing, tagged) {
+	const dir = mkdtempSync(join(tmpdir(), "preview-push-"));
+	const git = (...args) =>
+		execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+	try {
+		git("init", "-q", "-b", "main");
+		git("config", "user.email", "ci@example.com");
+		git("config", "user.name", "CI");
+		const commits = ["a", "b", "c"].map((name) => {
+			git("commit", "-q", "--allow-empty", "-m", name);
+			return git("rev-parse", "HEAD");
+		});
+		git("tag", "ota-preview", commits[tagged]);
+		git("clone", "-q", "--bare", ".", "origin.git");
+		git("remote", "add", "origin", join(dir, "origin.git"));
+		git("fetch", "-q", "origin");
+		const run = spawnSync("bash", ["-e", "-c", push], {
+			cwd: dir,
+			encoding: "utf8",
+			env: { ...process.env, GITHUB_SHA: commits[publishing] },
+		});
+		const remote = execFileSync("git", ["rev-parse", "refs/tags/ota-preview"], {
+			cwd: join(dir, "origin.git"),
+			encoding: "utf8",
+		}).trim();
+		return { ok: run.status === 0, tag: commits.indexOf(remote) };
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
 describe("Mobile Update (preview) workflow", () => {
 	it("keeps the publisher read-only and leaves tag writes to the tag job", () => {
 		expect(publisher).toMatch(/ {4}permissions:\n {6}contents: read\n/);
@@ -103,5 +140,13 @@ describe("Mobile Update (preview) workflow", () => {
 		["two publishers", [job("publish"), job("a / publish")], false],
 	])("accepts a %s: %s", (_, jobs, ok) => {
 		expect(runConfirm(jobs).status === 0).toBe(ok);
+	});
+
+	it.each([
+		["advances to a newer publication", 2, 1, 2],
+		["keeps a newer tag when an older writer finishes last", 0, 1, 1],
+		["is idempotent on a re-run", 1, 1, 1],
+	])("%s", (_, publishing, tagged, tag) => {
+		expect(pushTag(publishing, tagged)).toEqual({ ok: true, tag });
 	});
 });
