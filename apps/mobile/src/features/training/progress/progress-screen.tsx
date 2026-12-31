@@ -9,8 +9,14 @@ import {
 import type { FunctionReturnType } from "convex/server";
 import { type Href, useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import {
+	type LayoutChangeEvent,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	View,
+} from "react-native";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { useExercises } from "../../../data/exercises";
@@ -196,6 +202,7 @@ function MuscleGroupCard({ groups }: { groups: Overview["muscleGroups"] }) {
 	const copy = t.progress.overview;
 	const number = useNumber();
 	const large = useLargeText();
+	const [valueWidth, onValueLayout] = useWidestLayout();
 	const scale = Math.max(1, ...groups.flatMap((g) => [g.sets, g.average]));
 	return (
 		<TapCard title={copy.muscleTitle}>
@@ -240,7 +247,13 @@ function MuscleGroupCard({ groups }: { groups: Overview["muscleGroups"] }) {
 						</View>
 						{large ? bar : <View style={styles.flex}>{bar}</View>}
 						{large ? null : (
-							<MuscleValue sets={group.sets} average={group.average} />
+							<MuscleValue
+								testID={`muscle-value-${group.group}`}
+								sets={group.sets}
+								average={group.average}
+								minWidth={valueWidth}
+								onLayout={onValueLayout}
+							/>
 						)}
 					</View>
 				);
@@ -250,12 +263,28 @@ function MuscleGroupCard({ groups }: { groups: Overview["muscleGroups"] }) {
 	);
 }
 
-function MuscleValue({ sets, average }: { sets: number; average: number }) {
+function MuscleValue({
+	testID,
+	sets,
+	average,
+	minWidth,
+	onLayout,
+}: {
+	testID?: string;
+	sets: number;
+	average: number;
+	minWidth?: number;
+	onLayout?: (event: LayoutChangeEvent) => void;
+}) {
 	const styles = useThemedStyles(createStyles);
 	const { t } = useI18n();
 	const number = useNumber();
 	return (
-		<View style={styles.value}>
+		<View
+			testID={testID}
+			style={[styles.value, { minWidth }]}
+			onLayout={onLayout}
+		>
 			<AppText variant="label" style={styles.strong}>
 				{String(sets)}
 			</AppText>
@@ -530,14 +559,55 @@ function LinkTiles() {
 	const colors = useTokens();
 	const { t } = useI18n();
 	const copy = t.progress.overview;
-	const large = useLargeText();
+	const largeText = useLargeText();
+	const [rowWidth, setRowWidth] = useState(0);
+	const [needed, setNeeded] = useState<Record<string, number>>({});
 	const tiles = [
 		{ href: "/progress/body", label: copy.body, sport: null },
 		{ href: "/progress/running", label: copy.running, sport: "running" },
 		{ href: "/progress/cycling", label: copy.cycling, sport: "cycling" },
 	] as const;
+	const measured = tiles.map((tile) => needed[tile.href]);
+	const large =
+		largeText ||
+		(rowWidth > 0 &&
+			measured.every((width) => width !== undefined) &&
+			!linkTilesFit(rowWidth, measured as number[]));
 	return (
-		<View style={large ? styles.linkList : styles.links}>
+		<View
+			testID="progress-links"
+			style={large ? styles.linkList : styles.links}
+			onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+		>
+			{largeText ? null : (
+				<View
+					style={styles.measure}
+					pointerEvents="none"
+					accessibilityElementsHidden
+					importantForAccessibility="no-hide-descendants"
+				>
+					{tiles.map((tile) => (
+						<View
+							key={tile.href}
+							testID={`progress-link-measure-${tile.sport ?? "body"}`}
+							style={styles.measureLabel}
+							onLayout={(event) => {
+								const { width } = event.nativeEvent.layout;
+								setNeeded((current) =>
+									current[tile.href] === width
+										? current
+										: { ...current, [tile.href]: width },
+								);
+							}}
+						>
+							<AppText variant="label" numberOfLines={1}>
+								{tile.label}
+							</AppText>
+							<Chevron />
+						</View>
+					))}
+				</View>
+			)}
 			{tiles.map((tile, index) => (
 				<Pressable
 					key={tile.href}
@@ -566,7 +636,6 @@ function LinkTiles() {
 							variant="label"
 							style={[styles.text, styles.flex]}
 							numberOfLines={large ? undefined : 1}
-							adjustsFontSizeToFit={!large}
 						>
 							{tile.label}
 						</AppText>
@@ -576,6 +645,36 @@ function LinkTiles() {
 			))}
 		</View>
 	);
+}
+
+/** The tile row's gap and each tile's side padding, as in the styles below. */
+const LINK_GAP = spacing.sm;
+const LINK_PADDING = 10;
+
+/**
+ * Whether each link label, with its chevron, fits a third of the row at its
+ * natural size (APP-2278). When one does not, the links become the list, so a
+ * label never shrinks below the chosen text size.
+ */
+export function linkTilesFit(rowWidth: number, labelWidths: number[]) {
+	const tile =
+		(rowWidth - LINK_GAP * (labelWidths.length - 1)) / labelWidths.length;
+	return labelWidths.every((width) => width <= tile - 2 * LINK_PADDING);
+}
+
+/**
+ * A shared minimum width for a column of views: the widest one measured, so
+ * the bars beside them line up (APP-2278).
+ */
+function useWidestLayout() {
+	const [width, setWidth] = useState<number>();
+	const onLayout = useCallback((event: LayoutChangeEvent) => {
+		const next = event.nativeEvent.layout.width;
+		setWidth((current) =>
+			current === undefined || next > current ? next : current,
+		);
+	}, []);
+	return [width, onLayout] as const;
 }
 
 /** Exercise names by ID, shipped and personal. */
@@ -680,13 +779,20 @@ const createStyles = (colors: Tokens) =>
 			borderTopColor: colors.separator,
 		},
 		weightValue: { flexDirection: "row", alignItems: "baseline", gap: 4 },
-		links: { flexDirection: "row", gap: spacing.sm },
+		links: { flexDirection: "row", gap: LINK_GAP },
+		measure: { position: "absolute", top: 0, left: 0, opacity: 0 },
+		measureLabel: {
+			flexDirection: "row",
+			alignItems: "center",
+			alignSelf: "flex-start",
+			gap: 2,
+		},
 		linkTile: {
 			flex: 1,
 			minHeight: 44,
 			gap: spacing.sm,
 			padding: 12,
-			paddingHorizontal: 10,
+			paddingHorizontal: LINK_PADDING,
 			backgroundColor: colors.surface,
 			borderRadius: radius.card,
 			borderCurve: "continuous",
