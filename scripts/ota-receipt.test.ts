@@ -4,6 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
+// Wrangler augments NodeJS.ProcessEnv. Keep the test subprocesses isolated
+// from real worker credentials even when the parent has them configured.
+const emptyWorkerEnv = {
+	VITE_CLERK_PUBLISHABLE_KEY: "",
+	CLERK_SECRET_KEY: "",
+	CONVEX_DEPLOYMENT: "",
+	VITE_CONVEX_URL: "",
+	VITE_CONVEX_SITE_URL: "",
+	REGISTRY_OWNER: "",
+} satisfies NodeJS.ProcessEnv;
+
 const workflow = readFileSync(
 	".github/workflows/mobile-update-production.yml",
 	"utf8",
@@ -24,7 +35,7 @@ it("requires a gated publication and durable receipt before source maps", () => 
 	);
 	expect(step("Preserve publication")).toContain("actions/upload-artifact@");
 	expect(step("Preserve publication")).toContain(
-		"path: ${{ runner.temp }}/publication.txt",
+		`path: \${{ runner.temp }}/publication.txt`,
 	);
 	expect(step("Preserve publication")).toContain("if-no-files-found: error");
 	expect(step("Upload source maps")).toContain(
@@ -39,6 +50,7 @@ it("captures the production lease for both missing and existing tags", () => {
 	const cwd = mkdtempSync(join(tmpdir(), "lease-"));
 	try {
 		const env = {
+			...emptyWorkerEnv,
 			PATH: process.env.PATH,
 			TAG: "ota-production-ios",
 			GITHUB_OUTPUT: join(cwd, "output"),
@@ -70,6 +82,7 @@ it("checks the restored receipt against independent values after publisher loss"
 	const publisher = mkdtempSync(join(tmpdir(), "publisher-"));
 	const writer = mkdtempSync(join(tmpdir(), "writer-"));
 	const env = {
+		...emptyWorkerEnv,
 		GITHUB_REPOSITORY: "AppElent/workouts",
 		GITHUB_RUN_ID: "42",
 		GITHUB_RUN_ATTEMPT: "2",
