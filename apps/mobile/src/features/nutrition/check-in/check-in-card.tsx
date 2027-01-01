@@ -3,7 +3,7 @@ import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { SymbolView } from "expo-symbols";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useI18n } from "../../../i18n";
 import { radius, spacing, useTokens } from "../../../theme";
@@ -14,6 +14,7 @@ import { Segmented } from "../../../ui/segmented";
 import { SkeletonCard, SkeletonGroup } from "../../../ui/skeleton";
 import { AppText } from "../../../ui/text";
 import { useToast } from "../../../ui/toast";
+import { useLargeText } from "../../../ui/use-large-text";
 import { useScreenWrite } from "../../../ui/use-screen-write";
 import {
 	RATE_KEYS,
@@ -410,6 +411,10 @@ function Proposal({
  */
 function SavedToday({ weight }: { weight: number | null }) {
 	const colors = useTokens();
+	// The check grows with the text; at large sizes it sits above the text so
+	// the line keeps the full width and "opgeslagen:" stays whole (APP-2363).
+	const { fontScale } = useWindowDimensions();
+	const large = useLargeText();
 	const { locale, t } = useI18n();
 	const copy = t.checkIn;
 	const title =
@@ -427,7 +432,7 @@ function SavedToday({ weight }: { weight: number | null }) {
 			accessible
 			accessibilityLabel={`${title}. ${copy.countsTomorrow}`}
 			style={{
-				flexDirection: "row",
+				flexDirection: large ? "column" : "row",
 				gap: spacing.sm,
 				padding: spacing.sm + 2,
 				borderRadius: radius.lg,
@@ -441,10 +446,10 @@ function SavedToday({ weight }: { weight: number | null }) {
 					android: "check_circle",
 					web: "check_circle",
 				}}
-				size={16}
+				size={Math.round(16 * Math.max(1, fontScale))}
 				tintColor={colors.accentInk}
 			/>
-			<View style={{ flex: 1, gap: 2 }}>
+			<View style={{ flex: large ? undefined : 1, gap: 2 }}>
 				<AppText variant="secondary" style={{ color: colors.text }}>
 					{title}
 				</AppText>

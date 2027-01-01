@@ -65,6 +65,12 @@ const BOTTOM_TOOLBAR_CLEARANCE = 72;
  * before the toast has been on screen this long were aimed elsewhere.
  */
 export const ACTION_ARM_MS = 700;
+/**
+ * A toast floats over the screen for a few seconds, so it must not grow past
+ * a third of it, and at the largest sizes a long word such as "Weegmoment"
+ * would no longer fit one line and break mid-word (APP-2363).
+ */
+export const TOAST_MAX_SCALE = 2;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
 	const styles = useThemedStyles(createStyles);
@@ -139,6 +145,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 								<AppText
 									variant="secondary"
 									numberOfLines={2}
+									maxFontSizeMultiplier={TOAST_MAX_SCALE}
 									style={[styles.text, styles.message]}
 								>
 									{toast.message}
@@ -156,7 +163,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 								}}
 								style={styles.action}
 							>
-								<AppText variant="secondary" style={styles.actionText}>
+								<AppText
+									variant="secondary"
+									maxFontSizeMultiplier={TOAST_MAX_SCALE}
+									style={styles.actionText}
+								>
 									{toast.action.label}
 								</AppText>
 							</Pressable>
@@ -171,7 +182,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 								toast.kind === "error" ? styles.error : styles.success,
 							]}
 						>
-							<AppText variant="body" style={styles.text}>
+							<AppText
+								variant="body"
+								maxFontSizeMultiplier={TOAST_MAX_SCALE}
+								style={styles.text}
+							>
 								{toast.message}
 							</AppText>
 						</Pressable>

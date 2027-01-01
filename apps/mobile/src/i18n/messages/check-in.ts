@@ -44,7 +44,7 @@ export const checkInEn = {
 		"After today's weigh-in, {missing} needed to estimate your expenditure.",
 	sparseBodyWeighInsDone:
 		"After today's weigh-in you have enough weigh-ins. Keep logging full days.",
-	savedToday: "Today's weight is saved: {value} kg",
+	savedToday: "Today's weight is saved: {value}\u00a0kg",
 	savedTodayNoValue: "Today's weight is saved",
 	countsTomorrow:
 		"It counts from tomorrow. The check-in uses full days only, up to yesterday.",
@@ -112,7 +112,7 @@ export const checkInNl: typeof checkInEn = {
 		"Na het weegmoment van vandaag nog {missing} nodig om je verbruik te schatten.",
 	sparseBodyWeighInsDone:
 		"Na het weegmoment van vandaag heb je genoeg weegmomenten. Blijf hele dagen loggen.",
-	savedToday: "Gewicht van vandaag opgeslagen: {value} kg",
+	savedToday: "Gewicht van vandaag opgeslagen: {value}\u00a0kg",
 	savedTodayNoValue: "Gewicht van vandaag opgeslagen",
 	countsTomorrow:
 		"Het telt vanaf morgen mee. De check-in gebruikt alleen hele dagen, tot en met gisteren.",
@@ -127,7 +127,9 @@ export const checkInNl: typeof checkInEn = {
 	changed: "De schatting is veranderd. Bekijk het nieuwe doel.",
 	rateError: "Kon je doel per week niet opslaan.",
 	countError: "Kon niet aanpassen welke dagen meetellen.",
-	weightToday: "Gewicht vandaag",
+	// "Gewicht vandaag" is cut off in the narrow field at default size
+	// (APP-2363); the card and the spoken label already say it is today's.
+	weightToday: "Gewicht",
 	weightLabel: "Gewicht vandaag in kilo",
 	save: "Opslaan",
 	saved: "Weegmoment opgeslagen",
