@@ -195,7 +195,9 @@ describe("CheckInCard", () => {
 		});
 		await renderScreen(<CheckInCard place="week" />);
 		expect(screen.getByText("11 Dec – 31 Dec")).toBeTruthy();
-		expect(screen.getByText("Today's weight is saved: 82.4 kg")).toBeTruthy();
+		expect(
+			screen.getByText("Today's weight is saved: 82.4\u00a0kg"),
+		).toBeTruthy();
 		expect(
 			screen.getByText(
 				"It counts from tomorrow. The check-in uses full days only, up to yesterday.",
@@ -222,8 +224,13 @@ describe("CheckInCard", () => {
 		});
 		await renderScreen(<CheckInCard place="week" />);
 		expect(
-			screen.getByText("Gewicht van vandaag opgeslagen: 82,4 kg"),
+			screen.getByText("Gewicht van vandaag opgeslagen: 82,4\u00a0kg"),
 		).toBeTruthy();
+		// Jest reports fontScale 2: the check sits above the text at the same
+		// size, so the line keeps the full width (APP-2363).
+		expect(screen.getByTestId("check-in-saved-today")).toHaveStyle({
+			flexDirection: "column",
+		});
 		expect(
 			screen.getByText(
 				"Het telt vanaf morgen mee. De check-in gebruikt alleen hele dagen, tot en met gisteren.",

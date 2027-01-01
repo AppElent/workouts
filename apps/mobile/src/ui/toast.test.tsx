@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { renderThemed as render } from "../test-support/render-themed";
-import { ToastProvider, useToast } from "./toast";
+import { TOAST_MAX_SCALE, ToastProvider, useToast } from "./toast";
 
 function Trigger({ onUndo }: { onUndo: () => void }) {
 	const toast = useToast();
@@ -80,5 +80,33 @@ describe("a toast with an action", () => {
 		expect(screen.getByText("Appel toegevoegd aan Lunch")).toBeTruthy();
 		await act(() => jest.advanceTimersByTime(2000));
 		expect(screen.queryByText("Appel toegevoegd aan Lunch")).toBeNull();
+	});
+});
+
+function PlainTrigger() {
+	const toast = useToast();
+	useEffect(() => {
+		toast.success("Weegmoment opgeslagen");
+	}, [toast]);
+	return null;
+}
+
+describe("a plain toast", () => {
+	it("caps its text size so a long word wraps whole at the largest sizes (APP-2363)", async () => {
+		await render(
+			<SafeAreaProvider
+				initialMetrics={{
+					frame: { x: 0, y: 0, width: 375, height: 667 },
+					insets: { top: 20, left: 0, right: 0, bottom: 0 },
+				}}
+			>
+				<ToastProvider>
+					<PlainTrigger />
+				</ToastProvider>
+			</SafeAreaProvider>,
+		);
+		expect(screen.getByText("Weegmoment opgeslagen").props).toMatchObject({
+			maxFontSizeMultiplier: TOAST_MAX_SCALE,
+		});
 	});
 });
