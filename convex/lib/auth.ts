@@ -53,3 +53,35 @@ export async function requireSubject(ctx: AuthCtx, expectedSubject: string) {
 	if (userId !== expectedSubject) throw appError("accountChanged");
 	return userId;
 }
+
+/** Parses TEST_DATA_EMAILS into lowercase entries; blanks are dropped. */
+export function parseTestDataEmails(value: string | undefined): string[] {
+	return (value ?? "")
+		.split(",")
+		.map((entry) => entry.trim().toLowerCase())
+		.filter((entry) => entry.length > 0);
+}
+
+/** Whether `email` is on the list. A missing or blank email never matches. */
+export function isTestDataEmail(
+	email: string | undefined,
+	list: string | undefined,
+): boolean {
+	const normalized = email?.trim().toLowerCase();
+	if (!normalized) return false;
+	return parseTestDataEmails(list).includes(normalized);
+}
+
+/**
+ * The test-data gate (docs/standards/test-data.md): the caller's verified
+ * Clerk email is on TEST_DATA_EMAILS. Anything else, signed out included, is
+ * off, on every deployment alike.
+ */
+export async function testDataAllowed(
+	ctx: AuthCtx,
+	list: string | undefined = process.env.TEST_DATA_EMAILS,
+): Promise<boolean> {
+	const identity = await getIdentity(ctx);
+	if (identity?.emailVerified !== true) return false;
+	return isTestDataEmail(identity.email, list);
+}

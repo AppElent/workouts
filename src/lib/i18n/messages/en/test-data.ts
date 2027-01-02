@@ -1,25 +1,20 @@
 export const testData = {
 	title: "Test data",
 	description:
-		"Replace personal training and nutrition with synthetic examples, or clear them to test an empty account.",
+		"Load sample data to try the app. Clearing removes only test data, including your edits to it.",
 	load: "Load test data",
+	loadConfirmTitle: "Load test data?",
+	loadConfirmBody:
+		"This replaces earlier test data, including your edits to it. Your other data stays.",
+	loadConfirm: "Load",
+	loaded: "Test data loaded",
 	clear: "Clear test data",
-	loadConfirm:
-		"Replace all personal training and nutrition data, including saved drafts and manually created records, with synthetic test data?",
-	clearConfirm:
-		"Remove all personal training and nutrition data, including saved drafts and manually created records?",
-	preserved:
-		"Your login, account, preferences, and shipped foods and exercises stay available.",
+	clearConfirmTitle: "Clear test data?",
+	clearConfirmBody:
+		"This removes all test data, including your edits to it. Your other data stays.",
+	clearConfirm: "Clear",
+	cleared: "Test data cleared",
 	cancel: "Cancel",
-	refusals: {
-		tooLarge:
-			"This account is too large for an in-app reset. No account data changed. Use a smaller test account or ask a developer to clear it.",
-		activeActivity:
-			"Finish or cancel the running Activity before changing test data.",
-		hostedWorkout:
-			"This account is involved in a Hosted Workout. Test-data reset is unavailable to protect shared records.",
-	},
 	offline: "Connect to change test data.",
-	success: "Test data updated.",
-	error: "Test data could not be updated. Reconnect and try again.",
+	failed: "That didn't work. Try again.",
 };

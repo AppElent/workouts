@@ -1,28 +1,42 @@
 ---
 type: contract
 description: Read when changing in-app Load or Clear test data.
-version: 2.0.0
+version: 3.0.0
 status: current
 ---
 
 # Test data
 
-Testers load or clear a synthetic dataset for their own account from inside the app.
+Allowed accounts load or clear a synthetic dataset next to their real data, from inside the app.
 
 ## Behavior
 
-- Manage test data from inside the app in test environments.
-- Start with simple load and reset actions.
-- Generate synthetic data.
-- Provide controls on mobile and web in local, preview, and dev environments.
-  Hide them in production and reject the operations on the production server.
-- Affect only the signed-in account.
-- **Load test data** replaces personal data with the synthetic baseline,
-  including records manually created during testing. Repeating a load produces
-  no duplicates.
-- **Clear test data** removes personal test data, including manually created
-  records, leaving an empty account. Shipped Foods and Shipped Exercises remain
-  available after either operation.
+- Show the **Test data** section in Settings, on web and mobile, only to an
+  allowed account. The server gate `testDataAllowed(ctx)` in
+  `convex/lib/auth.ts` matches the verified Clerk `email` claim against
+  `TEST_DATA_EMAILS` (trimmed, case-insensitive) and requires
+  `email_verified: true`. `testData.availability` answers the client;
+  `testData.load` and `testData.clear` refuse any other caller with
+  `unavailable`, even when called directly. Connected apps cannot call them.
+- `TEST_DATA_EMAILS` lives only in the Convex functions environment
+  (`testDataEmails` in `env.manifest.ts`). Production lists the owner;
+  local, dev, and preview list the shared test account; staging lists no one.
+  Set it to `,` to revoke everyone.
+- Both Clerk instances use the native Convex integration: the session token
+  (`aud: "convex"`) is what Convex reads, not the `convex` JWT template. Its
+  claims (Dashboard › Sessions › Customize session token) must add
+  `"email": "{{user.primary_email_address}}"` and
+  `"email_verified": "{{user.email_verified}}"`; without them the gate stays
+  off for everyone.
+- Affect only the signed-in account, and only records marked as test data.
+  Real data lives next to test data and survives both actions.
+- **Load test data** clears the account's earlier test data, then writes the
+  synthetic baseline, so repeating a load produces no duplicates.
+- **Clear test data** removes only test data. Records the tester created by
+  hand are real data and stay. Shipped Foods and Shipped Exercises remain.
+- Neither action calls `deletePersonalData`, unmounts account providers, or
+  clears device stores. The legacy `testData.reset` mutation always refuses,
+  because old builds wiped the device after it succeeded.
 - Use one combined training and nutrition dataset with a few weeks of history
   ending today: Routines, completed Strength Sessions, Runs, Rides, Body Metrics,
   Personal Foods, Combos, Nutrition Goals, and Diary Entries.
@@ -30,8 +44,8 @@ Testers load or clear a synthetic dataset for their own account from inside the 
 
 ## Dataset
 
-Use one comprehensive dataset rather than separate selectable scenarios. Clear
-covers empty screens; Load covers populated screens and compatible edge cases:
+Use one comprehensive dataset rather than separate selectable scenarios. Load
+covers populated screens and compatible edge cases:
 
 - Training history gaps, Personal Exercises, different Set types, and measured,
   estimated, and manual One-rep Maxes.
@@ -45,38 +59,50 @@ covers empty screens; Load covers populated screens and compatible edge cases:
 Loading failures and offline behavior require runtime testing; synthetic data
 alone does not reproduce them.
 
-## Reset boundaries
+## Marking
 
-- Preserve login, account identity, and preferences such as units and theme.
-- Reset retained query subscriptions when remounting account providers. Remove
-  the account's Set Drafts and planned sessions so they cannot restore deleted
-  test data.
-- Remove personal training and nutrition records, including saved Capture
-  Drafts. Clear related caches, remembered food selections, and Food photos on
-  the current device. This does not promise removal of device-local files on
-  other devices.
-- Remove the account's Apple Health `healthImports` ledger with its other
-  personal records, so a later "Check now" may offer Health items again in a
-  review. The device keeps its Apple Health on/off state.
-- Remove the account's Weekly Goals (`enduranceGoals`) with its other personal
-  records; Best Efforts are computed on read and need no cleanup.
-- Exclude Hosted Workouts from the initial dataset. Block Load and Clear when
-  shared-event involvement would make reset unsafe. Neither operation may
-  change another account's data or use shared-event deletion as a shortcut.
-  Hosted Workout support requires a separate cleanup design.
-- Block both actions while an Activity is running.
-- Otherwise show one confirmation explaining that existing personal data,
-  including saved drafts, will be replaced or removed.
+Each top-level record Load writes carries `isTestData: true`, indexed
+`by_user_test_data` so Clear selects by caller and marker:
+
+| Table | Marker | Clear |
+| --- | --- | --- |
+| `routines` | `isTestData` | Delete; prune the Rotation. |
+| `exercises` | `isTestData` | Delete, unless a real Set uses the Personal Exercise; then keep it. |
+| `workoutSessions` | `isTestData` | Delete with its `sets`. |
+| `oneRepMaxes` | `isTestData` | Delete; rebuild references for touched exercises from the Sets that remain. |
+| `activities` | `isTestData` | Delete with its `enduranceActivityDetails`. |
+| `bodyMetrics` | `isTestData` | Delete with its `bodyWeights` and `bodyFatReadings` readings. |
+| `nutritionLibraryRecords` | `isTestData` | Tombstone (`deleted`, next revision) so devices drop it; Load revives the tombstone. Editing a test food keeps the marker. |
+| `nutritionDiaryEntries` | `isTestData` | Delete; bump the day's revision. |
+| `nutritionGoalVersions` | `isTestData` | Delete. Load writes goals only into an account without goals. |
+| `nutritionCaptureDrafts` | `isTestData` | Delete; adjust the day's draft count. |
+
+Sets, endurance details, and body readings follow their parent. Draft counts,
+day revisions, and strength references are recomputed, not marked.
+
+On mobile, Load and Clear return the touched library ids; the phone re-reads
+them so its personal food cache drops or gains them without a wipe.
+
+## Limits
+
+- Load and Clear do not block on a running Activity or Hosted Workouts: they
+  never touch unmarked records. The baseline includes no Hosted Workouts,
+  Apple Health imports, or Weekly Goals.
+- Load refuses when an unmarked record already holds a baseline id.
+- Each table is bounded; an account with more marked records than the limit
+  gets `tooLarge`.
+- One confirmation before each action says what it adds or removes.
 
 ## Acceptance
 
-- Mobile and web expose both actions in eligible environments; production
-  rejects them at the server boundary as well as hiding the controls.
+- The section shows for an allowed, verified account and hides for any other;
+  direct calls from another account are refused.
 - Loading twice leaves one baseline with the specified testcase coverage and
   recent dates, without duplicate records.
-- Clearing after loading and manually adding records leaves personal training
-  and nutrition empty while preserving identity, preferences, and shipped data.
-- Operations remain limited to the signed-in account, honor the active-Activity
-  and shared-event blockers, and clear the specified current-device state.
+- Real training and nutrition records, goals, and drafts survive Load and
+  Clear; Clear leaves no marked record and no orphaned child or derived row.
+- Operations remain limited to the signed-in account.
 
-Evidence: [in-app test data](../records/2026-10-10-in-app-test-data.md).
+Standard: [test data](../standards/test-data.md). Evidence:
+[in-app test data](../records/2026-10-10-in-app-test-data.md) (the earlier
+replace-all behavior).

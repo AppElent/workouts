@@ -8,13 +8,14 @@ import {
 	shiftIsoDate,
 } from "@foundry/core";
 import { SHIPPED_EXERCISES } from "@foundry/core/exercises";
-import { type Infer, v } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { insertMetric } from "../bodyMetrics";
-import { assertIsoDate } from "./diaryDays";
+import { changeCount } from "../nutritionDrafts";
+import { assertIsoDate, bumpDayRevision } from "./diaryDays";
 import { appError } from "./errors";
+import { exerciseOneRepMaxes, exerciseSets } from "./exerciseCatalog";
 import { libraryIndexFields } from "./nutritionLibraryIndex";
-import { deletePersonalData } from "./personalData";
+import { pruneRotation } from "./rotation";
 import {
 	performanceReference,
 	recalcStrengthReferences,
@@ -27,28 +28,190 @@ const ACTIVITY_TITLES: Record<EnduranceSport, string> = {
 	cycling: "Test: Weekend ride",
 };
 
-export const testDataMode = v.union(v.literal("load"), v.literal("clear"));
+/** Far above one baseline, so a bounded read still sees every test row. */
+const MARKED_LIMIT = 1000;
+
+const TEST = { isTestData: true } as const;
+
+/** The caller's rows of one marked table, read through `by_user_test_data`. */
+async function bounded<T>(query: { take(n: number): Promise<T[]> }) {
+	const rows = await query.take(MARKED_LIMIT + 1);
+	if (rows.length > MARKED_LIMIT) throw appError("tooLarge");
+	return rows;
+}
 
 /**
- * Clears the account's personal data (keeping preferences) and, for `load`,
- * writes the baseline. One transaction, so a rejected or oversized reset never
- * leaves half an account; the delete budget leaves room for the baseline.
+ * Removes the caller's test data: rows marked `isTestData` and what hangs off
+ * them (a session's sets, an Activity's details, a reading's body history),
+ * then recomputes what they fed. Real records, the caller's and everyone
+ * else's, are never read for deletion. Library records become tombstones, as
+ * a removal in the app does, so devices holding them learn they are gone.
+ * Returns the ids of those library records, for devices to read back.
  */
-export async function resetTestData(
+export async function clearTestData(ctx: MutationCtx, userId: string) {
+	const exercisesToRecalc = new Set<string>();
+	const libraryIds: string[] = [];
+
+	const dates = new Set<string>();
+	for (const row of await bounded(
+		ctx.db
+			.query("nutritionDiaryEntries")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		dates.add(row.date);
+		await ctx.db.delete(row._id);
+	}
+	for (const date of dates) await bumpDayRevision(ctx, userId, date);
+
+	for (const row of await bounded(
+		ctx.db
+			.query("nutritionCaptureDrafts")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		if (!row.deleted) await changeCount(ctx, userId, row.date, -1);
+		await ctx.db.delete(row._id);
+	}
+
+	for (const row of await bounded(
+		ctx.db
+			.query("nutritionLibraryRecords")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		if (row.deleted) continue;
+		libraryIds.push(row.recordId);
+		await ctx.db.replace(row._id, {
+			userId,
+			recordId: row.recordId,
+			recordKind: row.recordKind,
+			revision: row.revision + 1,
+			deleted: true,
+			updatedAt: Date.now(),
+			...libraryIndexFields(row.recordKind),
+			...TEST,
+		});
+	}
+
+	for (const row of await bounded(
+		ctx.db
+			.query("nutritionGoalVersions")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	))
+		await ctx.db.delete(row._id);
+
+	for (const row of await bounded(
+		ctx.db
+			.query("bodyMetrics")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		for (const table of ["bodyWeights", "bodyFatReadings"] as const) {
+			const reading = await ctx.db
+				.query(table)
+				.withIndex("by_metric", (q) => q.eq("metricId", row._id))
+				.unique();
+			if (reading) await ctx.db.delete(reading._id);
+		}
+		await ctx.db.delete(row._id);
+	}
+
+	for (const row of await bounded(
+		ctx.db
+			.query("activities")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		const detail = await ctx.db
+			.query("enduranceActivityDetails")
+			.withIndex("by_activity", (q) => q.eq("activityId", row._id))
+			.unique();
+		if (detail) await ctx.db.delete(detail._id);
+		await ctx.db.delete(row._id);
+	}
+
+	for (const row of await bounded(
+		ctx.db
+			.query("workoutSessions")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		const sets = await ctx.db
+			.query("sets")
+			.withIndex("by_session", (q) => q.eq("sessionId", row._id))
+			.collect();
+		for (const set of sets) {
+			exercisesToRecalc.add(set.exerciseId);
+			await ctx.db.delete(set._id);
+		}
+		await ctx.db.delete(row._id);
+	}
+
+	for (const row of await bounded(
+		ctx.db
+			.query("oneRepMaxes")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		exercisesToRecalc.add(row.exerciseId);
+		await ctx.db.delete(row._id);
+	}
+
+	for (const row of await bounded(
+		ctx.db
+			.query("routines")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		await ctx.db.delete(row._id);
+		await pruneRotation(ctx, userId, row._id);
+	}
+
+	for (const row of await bounded(
+		ctx.db
+			.query("exercises")
+			.withIndex("by_user_test_data", (q) =>
+				q.eq("userId", userId).eq("isTestData", true),
+			),
+	)) {
+		// Real sets logged on a test exercise keep it, so they stay readable.
+		if ((await exerciseSets(ctx, userId, row._id)).length > 0) continue;
+		for (const reference of await exerciseOneRepMaxes(ctx, userId, row._id))
+			await ctx.db.delete(reference._id);
+		await ctx.db.delete(row._id);
+		exercisesToRecalc.delete(row._id);
+	}
+
+	for (const exerciseId of exercisesToRecalc)
+		await recalcStrengthReferences(ctx, userId, exerciseId);
+	return libraryIds;
+}
+
+/**
+ * Replaces the caller's earlier test data with a fresh baseline ending
+ * `today`, next to their real data. One transaction, so a rejected load never
+ * leaves half a set. Returns the library record ids it changed.
+ */
+export async function loadTestData(
 	ctx: MutationCtx,
 	userId: string,
-	mode: Infer<typeof testDataMode>,
 	today: string,
 ) {
 	assertIsoDate(today, "today");
-	if (
-		!(await deletePersonalData(ctx, userId, {
-			budget: 6000,
-			keepPreferences: true,
-		}))
-	)
-		throw appError("tooLarge");
-	if (mode === "load") await loadTestDataBaseline(ctx, userId, today);
+	const cleared = await clearTestData(ctx, userId);
+	const written = await loadTestDataBaseline(ctx, userId, today);
+	return [...new Set([...cleared, ...written])];
 }
 
 export async function loadTestDataBaseline(
@@ -64,6 +227,7 @@ export async function loadTestDataBaseline(
 	);
 	if (!exercise) throw new Error("Shipped barbell exercise unavailable");
 	const personalId = await ctx.db.insert("exercises", {
+		...TEST,
 		userId,
 		name: "Test: Paused press",
 		muscleGroups: ["chest"],
@@ -78,17 +242,20 @@ export async function loadTestDataBaseline(
 		defaultWeight: 60,
 	}));
 	const routineId = await ctx.db.insert("routines", {
+		...TEST,
 		userId,
 		name: "Test: Strength A",
 		exercises,
 	});
 	await ctx.db.insert("routines", {
+		...TEST,
 		userId,
 		name: "Test: Strength B",
 		exercises: exercises.slice(1),
 	});
 	for (const daysAgo of [0, 3, 7, 10, 14, 20]) {
 		const sessionId = await ctx.db.insert("workoutSessions", {
+			...TEST,
 			userId,
 			routineId,
 			name: "Test: Strength",
@@ -124,6 +291,7 @@ export async function loadTestDataBaseline(
 	}
 	await recalcStrengthReferences(ctx, userId, exercise._id);
 	await ctx.db.insert("oneRepMaxes", {
+		...TEST,
 		userId,
 		exerciseId: exercise._id,
 		value: 75,
@@ -133,6 +301,7 @@ export async function loadTestDataBaseline(
 	});
 	for (const [index, sport] of ENDURANCE_SPORTS.entries()) {
 		const activityId = await ctx.db.insert("activities", {
+			...TEST,
 			userId,
 			clientEntryId: `test-${sport}`,
 			sport,
@@ -159,6 +328,7 @@ export async function loadTestDataBaseline(
 	}
 	for (const daysAgo of [0, 10, 20])
 		await insertMetric(ctx, {
+			...TEST,
 			userId,
 			date: at(daysAgo),
 			weight: 75 + daysAgo / 20,
@@ -231,8 +401,10 @@ export async function loadTestDataBaseline(
 			},
 		],
 	};
+	const libraryIds: string[] = [];
 	for (const item of [food, soup, fork, combo]) {
-		const recordKind = item === combo ? "combo" : "food";
+		libraryIds.push(item.id);
+		const recordKind: "combo" | "food" = item === combo ? "combo" : "food";
 		// The current source differs from the historical snapshot deliberately.
 		const payload = JSON.stringify(
 			item === food
@@ -245,19 +417,31 @@ export async function loadTestDataBaseline(
 					}
 				: item,
 		);
-		await ctx.db.insert("nutritionLibraryRecords", {
+		const earlier = await ctx.db
+			.query("nutritionLibraryRecords")
+			.withIndex("by_user_and_record", (q) =>
+				q.eq("userId", userId).eq("recordId", item.id),
+			)
+			.unique();
+		// Only an earlier test record (by now a tombstone) may hold a test id.
+		if (earlier && !earlier.isTestData) throw appError("invalid", "recordId");
+		const record = {
+			...TEST,
 			userId,
 			recordId: item.id,
 			recordKind,
 			payload,
-			revision: 1,
+			revision: (earlier?.revision ?? 0) + 1,
 			deleted: false,
 			updatedAt: now,
 			...libraryIndexFields(recordKind, payload),
-		});
+		};
+		if (earlier) await ctx.db.replace(earlier._id, record);
+		else await ctx.db.insert("nutritionLibraryRecords", record);
 	}
 	for (const daysAgo of [0, 2, 3, 7, 10, 14, 20]) {
 		await ctx.db.insert("nutritionDiaryEntries", {
+			...TEST,
 			userId,
 			...snapshot,
 			clientEntryId: `test-breakfast-${daysAgo}`,
@@ -272,6 +456,7 @@ export async function loadTestDataBaseline(
 		});
 		if (daysAgo > 0)
 			await ctx.db.insert("nutritionDiaryEntries", {
+				...TEST,
 				userId,
 				...personalFoodSnapshot(soup, { quantity: 1 }),
 				clientEntryId: `test-soup-${daysAgo}`,
@@ -281,6 +466,7 @@ export async function loadTestDataBaseline(
 			});
 	}
 	await ctx.db.insert("nutritionDiaryEntries", {
+		...TEST,
 		userId,
 		...snapshot,
 		clientEntryId: "test-unavailable",
@@ -298,17 +484,42 @@ export async function loadTestDataBaseline(
 		meal: "lunch",
 		loggedAt: at(2),
 	});
-	for (const [daysAgo, target] of [
-		[21, 100],
-		[5, 130],
-	])
+	// Devices holding one of these days refresh it.
+	for (const daysAgo of [0, 2, 3, 7, 10, 14, 20])
+		await bumpDayRevision(ctx, userId, date(daysAgo));
+	// Goal versions decide every date after them, so test goals never displace
+	// real ones: they load only into an account without goals.
+	const hasGoals =
+		(await ctx.db
+			.query("nutritionGoalVersions")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.first()) ||
+		(await ctx.db
+			.query("nutritionGoals")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.first());
+	for (const [daysAgo, target] of hasGoals
+		? []
+		: [
+				[21, 100],
+				[5, 130],
+			])
 		await ctx.db.insert("nutritionGoalVersions", {
+			...TEST,
 			userId,
 			effectiveFrom: date(daysAgo),
 			goals: [{ nutrient: "protein", direction: "min", target }],
 			...(daysAgo === 21 ? { referenceGoals: [] } : {}),
 		});
+	const capture = await ctx.db
+		.query("nutritionCaptureDrafts")
+		.withIndex("by_user_and_record", (q) =>
+			q.eq("userId", userId).eq("recordId", "test-capture"),
+		)
+		.unique();
+	if (capture) throw appError("invalid", "recordId");
 	await ctx.db.insert("nutritionCaptureDrafts", {
+		...TEST,
 		userId,
 		recordId: "test-capture",
 		date: date(0),
@@ -318,9 +529,6 @@ export async function loadTestDataBaseline(
 		createdAt: now,
 		updatedAt: now,
 	});
-	await ctx.db.insert("nutritionCaptureDraftCounts", {
-		userId,
-		date: date(0),
-		count: 1,
-	});
+	await changeCount(ctx, userId, date(0), 1);
+	return libraryIds;
 }

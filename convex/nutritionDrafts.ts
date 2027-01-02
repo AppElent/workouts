@@ -26,7 +26,7 @@ function asDraft(row: Doc<"nutritionCaptureDrafts">) {
 	};
 }
 
-async function changeCount(
+export async function changeCount(
 	ctx: MutationCtx,
 	userId: string,
 	date: string,
