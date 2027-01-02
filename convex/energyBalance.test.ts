@@ -344,6 +344,20 @@ describe("energyBalance", () => {
 			expect(await versions()).toEqual(before);
 		});
 
+		it("a stale card never writes the later week once its goal is removed", async () => {
+			const { alice, versions, londonCard, amsterdamCard } = await setUp();
+			await alice.mutation(api.energyBalance.accept, amsterdamCard);
+			await alice.mutation(api.nutritionGoals.replace, {
+				effectiveFrom: "2027-01-11",
+				goals: [{ nutrient: "protein", direction: "min", target: 140 }],
+			});
+			const before = await versions();
+			await expect(
+				alice.mutation(api.energyBalance.accept, londonCard),
+			).rejects.toThrow(/operationConflict/);
+			expect(await versions()).toEqual(before);
+		});
+
 		it("an applied earlier week never blocks or overwrites the later one", async () => {
 			const { alice, versions, londonCard, amsterdamCard } = await setUp();
 			const first = await alice.mutation(api.energyBalance.accept, londonCard);

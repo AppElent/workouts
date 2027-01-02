@@ -378,6 +378,11 @@ export const accept = mutation({
 			appliedFrom,
 		);
 		if (applied !== undefined) return { effectiveFrom, target: applied };
+		// Only ever write the Monday this device's proposal was for: a later
+		// Monday applied elsewhere, whose goal was removed since, is not the
+		// week the person approved here.
+		if (effectiveFrom !== nextMonday(today))
+			throw appError("operationConflict", "effectiveFrom");
 		const { estimate } = await readEstimate(
 			ctx,
 			userId,
