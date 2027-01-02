@@ -266,6 +266,139 @@ describe("energyBalance", () => {
 		expect(after.applied).toBe(true);
 	});
 
+	it("a second Accept for the same week, from another device, writes nothing", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 14, weighIns: 6 });
+		const { estimate } = await alice.query(api.energyBalance.checkIn, {
+			today,
+			utcOffsetMinutes: offset,
+		});
+		if (estimate.status !== "ready") throw new Error("expected a proposal");
+		const first = await alice.mutation(api.energyBalance.accept, {
+			today,
+			utcOffsetMinutes: offset,
+			proposedTarget: estimate.proposedTarget,
+		});
+		// The phone logs more, so the web's open card holds an old proposal.
+		await alice.mutation(
+			api.nutritionDiary.applyOperation,
+			entry(shiftIsoDate(today, -20), 1850),
+		);
+		const versions = () =>
+			t.run((ctx) => ctx.db.query("nutritionGoalVersions").collect());
+		const before = await versions();
+		expect(
+			await alice.mutation(api.energyBalance.accept, {
+				today,
+				utcOffsetMinutes: offset,
+				proposedTarget: estimate.proposedTarget,
+			}),
+		).toEqual(first);
+		expect(await versions()).toEqual(before);
+	});
+
+	describe("around midnight from two time zones", () => {
+		// Sunday 23:30 UTC: London is still on Sunday, Amsterdam on Monday.
+		const london = { today: "2027-01-03", utcOffsetMinutes: 0 };
+		const amsterdam = { today: "2027-01-04", utcOffsetMinutes: 60 };
+		async function setUp() {
+			const t = convexTest(schema, modules);
+			const alice = await seed(t, { days: 14, weighIns: 6 });
+			vi.setSystemTime(Date.parse("2027-01-03T23:30:00Z"));
+			const propose = async (device: typeof london) => {
+				const { estimate } = await alice.query(
+					api.energyBalance.checkIn,
+					device,
+				);
+				if (estimate.status !== "ready") throw new Error("expected a proposal");
+				return { ...device, proposedTarget: estimate.proposedTarget };
+			};
+			const versions = () =>
+				t.run((ctx) => ctx.db.query("nutritionGoalVersions").collect());
+			return {
+				alice,
+				versions,
+				londonCard: await propose(london),
+				amsterdamCard: await propose(amsterdam),
+			};
+		}
+
+		it("the earlier device follows the later week once it is applied", async () => {
+			const { alice, versions, londonCard, amsterdamCard } = await setUp();
+			const later = await alice.mutation(
+				api.energyBalance.accept,
+				amsterdamCard,
+			);
+			expect(later.effectiveFrom).toBe("2027-01-11");
+			expect(
+				await alice.query(api.energyBalance.checkIn, london),
+			).toMatchObject({
+				effectiveFrom: "2027-01-11",
+				applied: true,
+				currentTarget: later.target,
+			});
+			const before = await versions();
+			expect(
+				await alice.mutation(api.energyBalance.accept, londonCard),
+			).toEqual(later);
+			expect(await versions()).toEqual(before);
+		});
+
+		it("a stale card never writes the later week once its goal is removed", async () => {
+			const { alice, versions, londonCard, amsterdamCard } = await setUp();
+			await alice.mutation(api.energyBalance.accept, amsterdamCard);
+			await alice.mutation(api.nutritionGoals.replace, {
+				effectiveFrom: "2027-01-11",
+				goals: [{ nutrient: "protein", direction: "min", target: 140 }],
+			});
+			const before = await versions();
+			await expect(
+				alice.mutation(api.energyBalance.accept, londonCard),
+			).rejects.toThrow(/operationConflict/);
+			expect(await versions()).toEqual(before);
+		});
+
+		it("an applied earlier week never blocks or overwrites the later one", async () => {
+			const { alice, versions, londonCard, amsterdamCard } = await setUp();
+			const first = await alice.mutation(api.energyBalance.accept, londonCard);
+			expect(first.effectiveFrom).toBe("2027-01-04");
+			const later = await alice.mutation(
+				api.energyBalance.accept,
+				amsterdamCard,
+			);
+			expect(later.effectiveFrom).toBe("2027-01-11");
+			const before = await versions();
+			expect(
+				await alice.mutation(api.energyBalance.accept, londonCard),
+			).toEqual(later);
+			expect(await versions()).toEqual(before);
+		});
+	});
+
+	it("offers the check-in again once its calorie goal is removed", async () => {
+		const t = convexTest(schema, modules);
+		const alice = await seed(t, { days: 14, weighIns: 6 });
+		const device = { today, utcOffsetMinutes: offset };
+		const { estimate } = await alice.query(api.energyBalance.checkIn, device);
+		if (estimate.status !== "ready") throw new Error("expected a proposal");
+		const card = { ...device, proposedTarget: estimate.proposedTarget };
+		await alice.mutation(api.energyBalance.accept, card);
+		await alice.mutation(api.nutritionGoals.replace, {
+			effectiveFrom: "2027-01-04",
+			goals: [{ nutrient: "protein", direction: "min", target: 140 }],
+		});
+		const view = await alice.query(api.energyBalance.checkIn, device);
+		expect(view).toMatchObject({ applied: false, currentTarget: null });
+		expect(await alice.mutation(api.energyBalance.accept, card)).toEqual({
+			effectiveFrom: "2027-01-04",
+			target: estimate.proposedTarget,
+		});
+		expect(await alice.query(api.energyBalance.checkIn, device)).toMatchObject({
+			applied: true,
+			currentTarget: estimate.proposedTarget,
+		});
+	});
+
 	it("Accept refuses a card left open past midnight", async () => {
 		const t = convexTest(schema, modules);
 		const alice = await seed(t, { days: 14, weighIns: 6 });

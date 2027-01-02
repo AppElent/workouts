@@ -14,6 +14,8 @@ export const firstRunEn = {
 	healthStep: "Import from Apple Health",
 	healthLater:
 		"Brings in runs, rides and your weight. Skip it if you like: Apple Health stays in Profile.",
+	rateLater:
+		"Your first weekly check-in proposes a calorie goal at this pace. Not sure? Leave it at Maintain and choose on the check-in.",
 };
 
 export const firstRunNl = {
@@ -32,4 +34,6 @@ export const firstRunNl = {
 	healthStep: "Importeren uit Apple Health",
 	healthLater:
 		"Haalt runs, ritten en je gewicht binnen. Sla het gerust over: Apple Health vind je ook in Profiel.",
+	rateLater:
+		"Je eerste wekelijkse check-in stelt een calorie-doel voor in dit tempo. Twijfel je? Laat het op Gelijk en kies in de check-in.",
 } satisfies typeof firstRunEn;

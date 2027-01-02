@@ -2,7 +2,6 @@ import { fmt, plural } from "@foundry/core";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { SymbolView } from "expo-symbols";
-import { useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useI18n } from "../../../i18n";
@@ -18,9 +17,7 @@ import { useLargeText } from "../../../ui/use-large-text";
 import { useScreenWrite } from "../../../ui/use-screen-write";
 import {
 	RATE_KEYS,
-	type RateKey,
 	rateKey,
-	rateValue,
 	shortDate,
 	sparseText,
 	trendText,
@@ -28,6 +25,7 @@ import {
 	windowText,
 } from "./check-in-format";
 import { type CheckIn, useCheckIn } from "./use-check-in";
+import { useGoalRateChoice } from "./use-goal-rate-choice";
 import { WeighInField } from "./weigh-in-field";
 
 /**
@@ -68,6 +66,7 @@ function CheckInBody({
 	utcOffsetMinutes: number;
 }) {
 	const colors = useTokens();
+	const large = useLargeText();
 	const { locale, t } = useI18n();
 	const copy = t.checkIn;
 	const { estimate } = checkIn;
@@ -87,13 +86,20 @@ function CheckInBody({
 			}}
 		>
 			<View
-				style={{
-					flexDirection: "row",
-					flexWrap: "wrap",
-					columnGap: spacing.sm,
-					justifyContent: "space-between",
-					alignItems: "baseline",
-				}}
+				// Stacked at large text: side by side, "WEKELIJKSE CHECK-IN" and
+				// "laatste 3 weken" ran together (APP-2238).
+				style={
+					large
+						? { gap: 2 }
+						: {
+								flexDirection: "row",
+								flexWrap: "wrap",
+								columnGap: spacing.md,
+								rowGap: 2,
+								justifyContent: "space-between",
+								alignItems: "baseline",
+							}
+				}
 			>
 				<Eyebrow>{copy.title}</Eyebrow>
 				<AppText variant="caption">
@@ -178,29 +184,7 @@ function Ready({
 	const toast = useToast();
 	const write = useScreenWrite();
 	const accept = useMutation(api.energyBalance.accept);
-	const setGoalRate = useMutation(api.energyBalance.setGoalRate);
-	// The last choice shows at once and wins: a tap while a save runs is saved
-	// right after it instead of being dropped.
-	const [chosenRate, setChosenRate] = useState<RateKey | null>(null);
-	const latestRate = useRef<RateKey | null>(null);
-	const savingRate = useRef(false);
-	const chooseRate = async (key: RateKey) => {
-		latestRate.current = key;
-		setChosenRate(key);
-		if (savingRate.current) return;
-		savingRate.current = true;
-		let saving = key;
-		for (;;) {
-			const goalRate = rateValue(saving);
-			await write.run(copy.rateError, () => setGoalRate({ goalRate }), {
-				key: "rate",
-			});
-			if (latestRate.current === null || latestRate.current === saving) break;
-			saving = latestRate.current;
-		}
-		savingRate.current = false;
-		setChosenRate(null);
-	};
+	const { chosen: chosenRate, choose: chooseRate } = useGoalRateChoice();
 	const setDayCounted = useMutation(api.energyBalance.setDayCounted);
 	const from = shortDate(checkIn.effectiveFrom, locale);
 	const kcal = (value: number) => value.toLocaleString(locale);

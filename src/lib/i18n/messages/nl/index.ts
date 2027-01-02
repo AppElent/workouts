@@ -1,6 +1,7 @@
 import type { Messages } from "../en";
 import { account } from "./account";
 import { auth } from "./auth";
+import { checkIn } from "./check-in";
 import { common } from "./common";
 import { errors } from "./errors";
 import { exercise } from "./exercise";
@@ -22,6 +23,7 @@ import { wods } from "./wods";
 export const nl = {
 	account,
 	auth,
+	checkIn,
 	common,
 	errors,
 	exercise,

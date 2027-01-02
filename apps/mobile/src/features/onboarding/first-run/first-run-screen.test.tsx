@@ -1,5 +1,11 @@
-import { useMutation } from "convex/react";
-import { fireEvent, screen, waitFor } from "expo-router/testing-library";
+import { useMutation, useQuery } from "convex/react";
+import { getFunctionName } from "convex/server";
+import {
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from "expo-router/testing-library";
 import { Text } from "react-native";
 import * as FirstRunRoute from "../../../../app/(app)/first-run";
 import { renderApp } from "../../../test-support/render-app";
@@ -50,6 +56,73 @@ describe("first run sheet", () => {
 		);
 		await waitFor(() => expect(app.getPathname()).toBe("/train"));
 		expect(screen.getByText("Train tab")).toBeTruthy();
+	});
+
+	it("saves a goal per week for the first check-in (APP-2238)", async () => {
+		const save = jest.fn().mockResolvedValue(null);
+		mockUseMutation.mockReturnValue(
+			save as unknown as ReturnType<typeof useMutation>,
+		);
+		await renderApp("/first-run", routes);
+
+		await fireEvent.press(
+			await screen.findByLabelText("Lose a quarter kilo a week"),
+		);
+		await waitFor(() => expect(save).toHaveBeenCalledWith({ goalRate: -0.25 }));
+	});
+
+	it("leaves the goal per week at Maintain when skipped", async () => {
+		const save = jest.fn().mockResolvedValue(null);
+		mockUseMutation.mockReturnValue(
+			save as unknown as ReturnType<typeof useMutation>,
+		);
+		const app = await renderApp("/first-run", routes);
+
+		expect(
+			await screen.findByLabelText("Stay at the same weight"),
+		).toBeTruthy();
+		await fireEvent.press(screen.getByRole("button", { name: "Skip" }));
+		await waitFor(() => expect(app.getPathname()).toBe("/"));
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it("goes back to the saved goal per week when saving fails", async () => {
+		const save = jest.fn().mockRejectedValue(new Error("offline"));
+		mockUseMutation.mockReturnValue(
+			save as unknown as ReturnType<typeof useMutation>,
+		);
+		await renderApp("/first-run", routes);
+
+		const step = await screen.findByTestId("first-run-goal-rate");
+		const picker = within(step).getByTestId("swiftui-picker");
+		await fireEvent(picker, "selectionChange", "lose025");
+		await waitFor(() => expect(save).toHaveBeenCalled());
+		await waitFor(() =>
+			expect(
+				within(step).getByRole("radio", {
+					name: "Stay at the same weight",
+					selected: true,
+				}),
+			).toBeTruthy(),
+		);
+	});
+
+	it("shows the goal per week the account already has", async () => {
+		jest
+			.mocked(useQuery)
+			.mockImplementation(((reference: never) =>
+				getFunctionName(reference) === "energyBalance:checkIn"
+					? { goalRate: -0.25 }
+					: undefined) as never);
+		await renderApp("/first-run", routes);
+
+		const step = await screen.findByTestId("first-run-goal-rate");
+		expect(
+			within(step).getByRole("radio", {
+				name: "Lose a quarter kilo a week",
+				selected: true,
+			}),
+		).toBeTruthy();
 	});
 
 	it("skips to a usable app", async () => {

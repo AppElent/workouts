@@ -4,6 +4,7 @@ import type { ExerciseId } from "@foundry/core/exercises";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { Clock, Dumbbell, Smartphone } from "lucide-react";
+import { WeeklyCheckIn } from "#/components/nutrition/WeeklyCheckIn";
 import { NextUpCard } from "#/components/rotation/NextUpCard";
 import { SessionRow } from "#/components/train/SessionRow";
 import { sessionName } from "#/components/train/sessionFormat";
@@ -82,6 +83,7 @@ function DashboardPage() {
 			<div className="mb-6 empty:hidden">
 				<NextUpCard />
 			</div>
+			<WeeklyCheckIn />
 
 			<div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 				<section className="rounded-xl bg-surface border border-border p-5">

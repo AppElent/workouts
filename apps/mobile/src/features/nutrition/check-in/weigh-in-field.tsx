@@ -17,6 +17,8 @@ const MAX_KG = 400;
 /**
  * One field and one tap: today's weight in kg, saved to Body (APP-1221).
  * Shown only while today's weigh-in is missing; the caller hides it after.
+ * The label sits above the field, not in it: a placeholder in the field's
+ * large type cut "Gewicht vandaag" short on a narrow phone (APP-2238).
  */
 export function WeighInField({ testID }: { testID?: string }) {
 	const large = useLargeText();
@@ -47,53 +49,55 @@ export function WeighInField({ testID }: { testID?: string }) {
 		toast.success(copy.saved);
 	};
 	return (
-		<View
-			testID={testID}
-			style={{
-				flexDirection: large ? "column" : "row",
-				alignItems: large ? "stretch" : "center",
-				gap: spacing.sm,
-			}}
-		>
+		<View testID={testID} style={{ gap: spacing.xs }}>
+			<AppText variant="caption" importantForAccessibility="no">
+				{copy.weightToday}
+			</AppText>
 			<View
 				style={{
-					flex: large ? undefined : 1,
-					flexDirection: "row",
-					alignItems: "center",
-					minHeight: 44,
-					paddingHorizontal: spacing.md,
-					borderRadius: radius.lg,
-					borderCurve: "continuous",
-					backgroundColor: colors.surface2,
+					flexDirection: large ? "column" : "row",
+					alignItems: large ? "stretch" : "center",
+					gap: spacing.sm,
 				}}
 			>
-				<TextInput
-					testID={testID ? `${testID}-input` : undefined}
-					value={text}
-					onChangeText={setText}
-					placeholder={copy.weightToday}
-					placeholderTextColor={colors.textFaint}
-					accessibilityLabel={copy.weightLabel}
-					keyboardType="decimal-pad"
-					returnKeyType="done"
-					onSubmitEditing={save}
-					editable={!busy}
+				<View
 					style={{
-						...type.heading,
-						flex: 1,
-						color: colors.text,
-						paddingVertical: 10,
+						flex: large ? undefined : 1,
+						flexDirection: "row",
+						alignItems: "center",
+						minHeight: 44,
+						paddingHorizontal: spacing.md,
+						borderRadius: radius.lg,
+						borderCurve: "continuous",
+						backgroundColor: colors.surface2,
 					}}
+				>
+					<TextInput
+						testID={testID ? `${testID}-input` : undefined}
+						value={text}
+						onChangeText={setText}
+						accessibilityLabel={copy.weightLabel}
+						keyboardType="decimal-pad"
+						returnKeyType="done"
+						onSubmitEditing={save}
+						editable={!busy}
+						style={{
+							...type.heading,
+							flex: 1,
+							color: colors.text,
+							paddingVertical: 10,
+						}}
+					/>
+					<AppText variant="caption">kg</AppText>
+				</View>
+				<PrimaryButton
+					testID={testID ? `${testID}-save` : undefined}
+					label={copy.save}
+					onPress={save}
+					disabled={value === undefined}
+					loading={busy}
 				/>
-				<AppText variant="caption">kg</AppText>
 			</View>
-			<PrimaryButton
-				testID={testID ? `${testID}-save` : undefined}
-				label={copy.save}
-				onPress={save}
-				disabled={value === undefined}
-				loading={busy}
-			/>
 		</View>
 	);
 }
