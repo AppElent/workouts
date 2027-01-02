@@ -1,7 +1,9 @@
 import { isoDateAt } from "@foundry/core";
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
-import { resetTestData } from "./lib/testDataBaseline";
+import { appError } from "./lib/errors";
+import { deletePersonalData } from "./lib/personalData";
+import { loadTestData } from "./lib/testDataBaseline";
 import { DEFAULT_WODS } from "./seedData/wods";
 
 /**
@@ -38,22 +40,31 @@ const testDataArgs = {
 	today: v.optional(v.string()),
 };
 
-/** Replaces a development account's data with the test-data baseline. */
+/** Replaces an account's earlier test data with the baseline, as in-app Load does. */
 export const seedTestData = internalMutation({
 	args: testDataArgs,
 	returns: v.null(),
 	handler: async (ctx, { userId, today = isoDateAt(Date.now(), 0) }) => {
-		await resetTestData(ctx, userId, "load", today);
+		await loadTestData(ctx, userId, today);
 		return null;
 	},
 });
 
-/** Deletes a development account's personal data, keeping preferences. */
+/**
+ * Deletes a development account's personal data, real records included,
+ * keeping preferences. Operator tooling only; in-app Clear removes test data.
+ */
 export const clearUserData = internalMutation({
-	args: testDataArgs,
+	args: { userId: v.string() },
 	returns: v.null(),
-	handler: async (ctx, { userId, today = isoDateAt(Date.now(), 0) }) => {
-		await resetTestData(ctx, userId, "clear", today);
+	handler: async (ctx, { userId }) => {
+		if (
+			!(await deletePersonalData(ctx, userId, {
+				budget: 6000,
+				keepPreferences: true,
+			}))
+		)
+			throw appError("tooLarge");
 		return null;
 	},
 });

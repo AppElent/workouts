@@ -227,8 +227,8 @@ const all: Record<PersonalTable, Source> = sources;
 
 /**
  * Hosted events other accounts take part in. Account deletion removes them
- * with `deleteHostedWorkoutData` (`lib/hosted.ts`); a test-data reset is
- * refused instead (`personalDataBlocker`).
+ * with `deleteHostedWorkoutData` (`lib/hosted.ts`); test data never touches
+ * them.
  */
 type SharedTable =
 	"hostedWorkouts" | "hostedWorkoutParticipants" | "hostedWorkoutSubmissions";
@@ -291,20 +291,9 @@ export async function readExportStep(
 	return { table, rows: page.page, next };
 }
 
-const PERSONAL_DATA_BLOCKERS = [
-	"activeActivity",
-	"hostedWorkout",
-] as const satisfies readonly AppErrorCode[];
-type PersonalDataBlocker = (typeof PERSONAL_DATA_BLOCKERS)[number];
-
-export const personalDataBlockerValidator = v.union(
-	literals(PERSONAL_DATA_BLOCKERS),
-	v.null(),
-);
-
 const ACCOUNT_DELETION_BLOCKERS = [
 	"activeActivity",
-] as const satisfies readonly PersonalDataBlocker[];
+] as const satisfies readonly AppErrorCode[];
 type AccountDeletionBlocker = (typeof ACCOUNT_DELETION_BLOCKERS)[number];
 
 export const accountDeletionBlockerCode = literals(ACCOUNT_DELETION_BLOCKERS);
@@ -335,29 +324,9 @@ export async function accountDeletionBlocker(
 }
 
 /**
- * Why a test-data reset is unsafe: a running Activity, or Hosted Workouts,
- * which a reset would break for other accounts instead of deleting them.
- */
-export async function personalDataBlocker(
-	ctx: QueryCtx | MutationCtx,
-	userId: string,
-): Promise<PersonalDataBlocker | null> {
-	if (await runningActivity(ctx, userId)) return "activeActivity";
-	const host = await ctx.db
-		.query("hostedWorkouts")
-		.withIndex("by_host", (q) => q.eq("hostUserId", userId))
-		.first();
-	const participant = await ctx.db
-		.query("hostedWorkoutParticipants")
-		.withIndex("by_user", (q) => q.eq("userId", userId))
-		.first();
-	return host || participant ? "hostedWorkout" : null;
-}
-
-/**
  * Deletes at most `budget` personal rows (and their stored files). Returns
  * whether the account is now empty; callers repeat until it is, or throw to
- * roll back when the reset must be one transaction.
+ * roll back when the deletion must be one transaction.
  */
 export async function deletePersonalData(
 	ctx: MutationCtx,

@@ -228,6 +228,8 @@ export const save = mutation({
 					...(payload === undefined ? {} : { payload }),
 					updatedAt: Date.now(),
 					...libraryIndexFields(target.kind, payload),
+					// An edited test food stays test data, so Clear still removes it.
+					...(current?.isTestData ? { isTestData: true as const } : {}),
 				};
 				if (current) await ctx.db.replace(current._id, next);
 				else await ctx.db.insert("nutritionLibraryRecords", next);

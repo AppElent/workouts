@@ -1,59 +1,44 @@
 export const testDataEn = {
 	title: "Test data",
 	description:
-		"Replace personal training and nutrition with synthetic examples, or clear them to test an empty account.",
+		"Load sample data to try the app. Clearing removes only test data, including your edits to it.",
 	load: "Load test data",
+	loadConfirmTitle: "Load test data?",
+	loadConfirmBody:
+		"This replaces earlier test data, including your edits to it. Your other data stays.",
+	loadConfirm: "Load",
+	loading: "Loading test data…",
+	loaded: "Test data loaded",
 	clear: "Clear test data",
-	loadConfirm:
-		"Replace all personal training and nutrition data, including saved drafts and manually created records, with synthetic test data?",
-	clearConfirm:
-		"Remove all personal training and nutrition data, including saved drafts and manually created records?",
-	preserved:
-		"Your login, account, preferences, and shipped foods and exercises stay available.",
+	clearConfirmTitle: "Clear test data?",
+	clearConfirmBody:
+		"This removes all test data, including your edits to it. Your other data stays.",
+	clearConfirm: "Clear",
+	clearing: "Clearing test data…",
+	cleared: "Test data cleared",
 	cancel: "Cancel",
-	refusals: {
-		tooLarge:
-			"This account is too large for an in-app reset. No account data changed. Use a smaller test account or ask a developer to clear it.",
-		activeActivity:
-			"Finish or cancel the running Activity before changing test data.",
-		hostedWorkout:
-			"This account is involved in a Hosted Workout. Test-data reset is unavailable to protect shared records.",
-	},
 	offline: "Connect to change test data.",
-	pending: "Updating test data…",
-	success: "Test data updated.",
-	error: "Test data could not be updated. Reconnect and try again.",
-	cleanupError:
-		"Account data was updated, but device cleanup failed. Retry cleanup before continuing.",
-	retryCleanup: "Retry device cleanup",
+	failed: "That didn't work. Try again.",
 };
 export const testDataNl = {
 	title: "Testgegevens",
 	description:
-		"Vervang persoonlijke training en voeding door synthetische voorbeelden, of wis ze om een leeg account te testen.",
+		"Laad voorbeeldgegevens om de app uit te proberen. Wissen verwijdert alleen testgegevens, ook je wijzigingen daarin.",
 	load: "Testgegevens laden",
+	loadConfirmTitle: "Testgegevens laden?",
+	loadConfirmBody:
+		"Eerdere testgegevens worden vervangen, ook je wijzigingen daarin. Je andere gegevens blijven staan.",
+	loadConfirm: "Laden",
+	loading: "Testgegevens laden…",
+	loaded: "Testgegevens geladen",
 	clear: "Testgegevens wissen",
-	loadConfirm:
-		"Alle persoonlijke trainings- en voedingsgegevens, inclusief opgeslagen notities en zelf gemaakte gegevens, vervangen door synthetische testgegevens?",
-	clearConfirm:
-		"Alle persoonlijke trainings- en voedingsgegevens, inclusief opgeslagen notities en zelf gemaakte gegevens, verwijderen?",
-	preserved:
-		"Je blijft ingelogd. Je account, voorkeuren en meegeleverde voedingsmiddelen en oefeningen blijven beschikbaar.",
+	clearConfirmTitle: "Testgegevens wissen?",
+	clearConfirmBody:
+		"Alle testgegevens worden verwijderd, ook je wijzigingen daarin. Je andere gegevens blijven staan.",
+	clearConfirm: "Wissen",
+	clearing: "Testgegevens wissen…",
+	cleared: "Testgegevens gewist",
 	cancel: "Annuleren",
-	refusals: {
-		tooLarge:
-			"Dit account is te groot om in de app te resetten. Er zijn geen accountgegevens gewijzigd. Gebruik een kleiner testaccount of vraag een ontwikkelaar het te wissen.",
-		activeActivity:
-			"Rond de actieve activiteit af of annuleer deze voordat je testgegevens wijzigt.",
-		hostedWorkout:
-			"Dit account is betrokken bij een gezamenlijke training. Testgegevens wijzigen is niet beschikbaar om gedeelde gegevens te beschermen.",
-	},
 	offline: "Maak verbinding om testgegevens te wijzigen.",
-	pending: "Testgegevens bijwerken…",
-	success: "Testgegevens bijgewerkt.",
-	error:
-		"Testgegevens konden niet worden bijgewerkt. Maak verbinding en probeer opnieuw.",
-	cleanupError:
-		"De accountgegevens zijn bijgewerkt, maar het opschonen van dit apparaat is mislukt. Probeer het opschonen opnieuw voordat je doorgaat.",
-	retryCleanup: "Apparaat opnieuw opschonen",
+	failed: "Dat lukte niet. Probeer het opnieuw.",
 };

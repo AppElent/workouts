@@ -1,58 +1,68 @@
 import { v } from "convex/values";
-import { ENV_CONFIG } from "../env.manifest";
 import { mutation, query } from "./_generated/server";
-import { getOptionalUserId, requireSubject } from "./lib/auth";
+import { requireSubject, testDataAllowed } from "./lib/auth";
 import { rejectConnectedApps } from "./lib/connectedApps";
 import { appError } from "./lib/errors";
-import {
-	personalDataBlocker,
-	personalDataBlockerValidator,
-} from "./lib/personalData";
-import { resetTestData, testDataMode } from "./lib/testDataBaseline";
+import { clearTestData, loadTestData } from "./lib/testDataBaseline";
 
-function enabled() {
-	const production = ENV_CONFIG.convex.deployments.production;
-	const cloudUrl = process.env.CONVEX_CLOUD_URL;
-	const issuer = process.env.CLERK_JWT_ISSUER_DOMAIN;
-	if (!cloudUrl || !issuer || !production) return false;
-	// A malformed URL is a broken deployment and throws rather than hiding it.
-	return (
-		new URL(cloudUrl).hostname.split(".")[0] !== production &&
-		new URL(issuer).hostname.endsWith(".clerk.accounts.dev")
-	);
-}
-
+/**
+ * In-app test data (docs/contracts/test-data.md): only accounts on
+ * TEST_DATA_EMAILS see the section, production included. Load and Clear touch
+ * only rows marked as test data, never the account's real records.
+ */
 export const availability = query({
 	args: {},
-	returns: v.object({
-		available: v.boolean(),
-		blocker: personalDataBlockerValidator,
-	}),
-	handler: async (ctx) => {
-		const userId = await getOptionalUserId(ctx);
-		const available = !!userId && enabled();
-		return {
-			available,
-			blocker:
-				available && userId ? await personalDataBlocker(ctx, userId) : null,
-		};
+	returns: v.object({ available: v.boolean() }),
+	handler: async (ctx) => ({ available: await testDataAllowed(ctx) }),
+});
+
+/** The public mutations' shared checks, in the order a caller can fix them. */
+async function allowedCaller(
+	ctx: Parameters<typeof testDataAllowed>[0],
+	expectedSubject: string,
+) {
+	await rejectConnectedApps(ctx);
+	const userId = await requireSubject(ctx, expectedSubject);
+	if (!(await testDataAllowed(ctx))) throw appError("unavailable");
+	return userId;
+}
+
+/** The library records a call changed, for devices that cache the library. */
+const changed = v.object({ libraryIds: v.array(v.string()) });
+
+/** Replaces earlier test data with a fresh baseline ending `today`. */
+export const load = mutation({
+	args: { expectedSubject: v.string(), today: v.string() },
+	returns: changed,
+	handler: async (ctx, args) => {
+		const userId = await allowedCaller(ctx, args.expectedSubject);
+		return { libraryIds: await loadTestData(ctx, userId, args.today) };
 	},
 });
 
+/** Removes the caller's test data; real records stay. */
+export const clear = mutation({
+	args: { expectedSubject: v.string() },
+	returns: changed,
+	handler: async (ctx, args) => {
+		const userId = await allowedCaller(ctx, args.expectedSubject);
+		return { libraryIds: await clearTestData(ctx, userId) };
+	},
+});
+
+/**
+ * Installed builds from before `load` and `clear` still call this, then wipe
+ * every store on the device. On an account with real data that wipe would
+ * lose unsynced work, so it always refuses; those builds show their error.
+ */
 export const reset = mutation({
 	args: {
-		mode: testDataMode,
+		mode: v.union(v.literal("load"), v.literal("clear")),
 		expectedSubject: v.string(),
 		today: v.string(),
 	},
 	returns: v.null(),
-	handler: async (ctx, args) => {
-		await rejectConnectedApps(ctx);
-		const userId = await requireSubject(ctx, args.expectedSubject);
-		if (!enabled()) throw appError("unavailable");
-		const reason = await personalDataBlocker(ctx, userId);
-		if (reason) throw appError(reason);
-		await resetTestData(ctx, userId, args.mode, args.today);
-		return null;
+	handler: async () => {
+		throw appError("unavailable");
 	},
 });

@@ -77,6 +77,8 @@ type PersonalFoodsValue = {
 		devicePhotoCount: number;
 		/** Reads every library page, for a management action over all of it. */
 		loadEntireLibrary(): Promise<void>;
+		/** Reads these records again, so a removal elsewhere reaches this device. */
+		refreshRecords(ids: readonly string[]): Promise<void>;
 	};
 };
 
@@ -374,6 +376,20 @@ function PersonalFoodsAccount({
 							kind: "food",
 							payload: JSON.stringify(food),
 						});
+				},
+				refreshRecords: async (ids) => {
+					for (
+						let offset = 0;
+						offset < ids.length;
+						offset += LIBRARY_GET_MANY_LIMIT
+					) {
+						const records = await client.query(api.nutritionLibrary.getMany, {
+							ids: ids.slice(offset, offset + LIBRARY_GET_MANY_LIMIT),
+						});
+						if (owner.current !== subject)
+							throw new Error("The account changed while refreshing foods.");
+						receiveServerPage(records);
+					}
 				},
 				loadEntireLibrary: async () => {
 					let cursor: string | null = null;

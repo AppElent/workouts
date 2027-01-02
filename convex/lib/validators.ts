@@ -251,6 +251,9 @@ export const nutrientTotal = v.object({
 	qualified: v.boolean(),
 });
 
+/** Marks a record written by in-app Load test data (docs/contracts/test-data.md). */
+export const testDataMarker = v.optional(v.literal(true));
+
 /** A diary day as devices read it: its entries, totals and revision. */
 export const diaryDay = v.object({
 	date: v.string(),
@@ -261,6 +264,7 @@ export const diaryDay = v.object({
 			userId: v.string(),
 			loggedAt: v.number(),
 			...diarySnapshotFields,
+			isTestData: testDataMarker,
 		}),
 	),
 	totals: perNutrient(nutrientTotal),

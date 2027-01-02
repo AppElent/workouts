@@ -25,6 +25,7 @@ import {
 	setReferenceSource,
 	setType,
 	strengthReferenceSnapshots,
+	testDataMarker,
 	wodDefinitionFields,
 	wodMovement,
 	wodScoreFields,
@@ -82,7 +83,10 @@ export default defineSchema({
 		// Only on the first version: the legacy goals frozen so dates before it
 		// keep their goals.
 		referenceGoals: v.optional(v.array(nutritionGoal)),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user_effectiveFrom", ["userId", "effectiveFrom"])
 		.index("by_user", ["userId"]),
 
@@ -112,7 +116,10 @@ export default defineSchema({
 		category: v.optional(libraryCategory),
 		barcode: v.optional(v.string()),
 		forkedFrom: v.optional(v.string()),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user_and_record", ["userId", "recordId"])
 		.index("by_user_deleted_name", ["userId", "deleted", "name"])
 		.index("by_user_deleted_category_name", [
@@ -152,7 +159,10 @@ export default defineSchema({
 		deleted: v.boolean(),
 		createdAt: v.number(),
 		updatedAt: v.number(),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user_and_record", ["userId", "recordId"])
 		.index("by_user_and_deleted_and_date", ["userId", "deleted", "date"]),
 
@@ -208,7 +218,10 @@ export default defineSchema({
 		userId: v.string(),
 		...diarySnapshotFields,
 		loggedAt: v.number(),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user", ["userId"])
 		.index("by_user_date", ["userId", "date"])
 		.index("by_user_combo_group", ["userId", "comboGroup.id"])
@@ -257,7 +270,11 @@ export default defineSchema({
 		isDefault: v.boolean(),
 		shippedExerciseId: v.optional(v.string()),
 		userId: v.optional(v.string()),
-	}).index("by_user", ["userId"]),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
+	})
+		.index("by_user_test_data", ["userId", "isTestData"])
+		.index("by_user", ["userId"]),
 
 	workoutSessions: defineTable({
 		userId: v.string(),
@@ -281,7 +298,10 @@ export default defineSchema({
 			v.literal("completed"),
 			v.literal("cancelled"),
 		),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user", ["userId"])
 		.index("by_user_status", ["userId", "status"])
 		.index("by_user_status_date", ["userId", "status", "date"])
@@ -299,7 +319,10 @@ export default defineSchema({
 		source: v.optional(recordSource),
 		createdAt: v.number(),
 		updatedAt: v.number(),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user_client_entry", ["userId", "clientEntryId"])
 		.index("by_user_occurred_at", ["userId", "occurredAt"])
 		.index("by_user_sport_occurred_at", ["userId", "sport", "occurredAt"]),
@@ -404,7 +427,10 @@ export default defineSchema({
 		source: oneRepMaxSource,
 		formula: v.optional(v.string()),
 		sourceSetId: v.optional(v.id("sets")),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user", ["userId"])
 		.index("by_user_exercise", ["userId", "exerciseId"])
 		.index("by_best", ["userId", "exerciseId", "source", "unit", "value"]),
@@ -449,7 +475,10 @@ export default defineSchema({
 		notes: v.optional(v.string()),
 		// Set only by the Apple Health import; absent means logged by hand.
 		source: v.optional(recordSource),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
 	})
+		.index("by_user_test_data", ["userId", "isTestData"])
 		.index("by_user", ["userId"])
 		.index("by_user_date", ["userId", "date"]),
 
@@ -474,7 +503,11 @@ export default defineSchema({
 		),
 		// Next-load suggestions (APP-1223). Absent means on; only `false` is stored.
 		loadSuggestions: v.optional(v.boolean()),
-	}).index("by_user", ["userId"]),
+		// Written only by in-app Load test data; Clear selects on it (docs/contracts/test-data.md).
+		isTestData: testDataMarker,
+	})
+		.index("by_user_test_data", ["userId", "isTestData"])
+		.index("by_user", ["userId"]),
 
 	/**
 	 * The account's routine rotation (APP-1224, ADR 0020): routines in the

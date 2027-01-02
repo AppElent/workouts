@@ -17,7 +17,6 @@ import {
 import { api } from "../../convex/api";
 import { useOnline } from "../../convex/online";
 import { AppQueryCacheProvider } from "../../convex/query-cache";
-import { todayIsoDate } from "../../dates/calendar-day";
 import { useI18n } from "../../i18n";
 import { clearAccountStores } from "../../local-store/local-store";
 import { PrimaryButton } from "../../ui/button";
@@ -34,13 +33,12 @@ type Deletion = {
 	isCurrent: () => boolean;
 	apple?: AppleRevocation;
 };
-type ResetMode = "load" | "clear";
-type Request = Deletion | { mode: ResetMode; subject: string };
-const AccountDataContext = createContext<
-	((action: ResetMode | Deletion) => void) | null
->(null);
+type Request = Deletion;
+const AccountDataContext = createContext<((action: Deletion) => void) | null>(
+	null,
+);
 
-/** Unmount data providers while resetting, then reopen them without stale memory. */
+/** Unmount data providers while deleting, then reopen them without stale memory. */
 export function AccountDataMaintenanceProvider({
 	children,
 }: {
@@ -48,16 +46,13 @@ export function AccountDataMaintenanceProvider({
 }) {
 	const { userId, sessionId, signOut } = useAuth();
 	const online = useOnline();
-	const reset = useMutation(api.testData.reset);
 	const deleteData = useMutation(api.account.deleteData);
 	const { user } = useUser();
 	const { t } = useI18n();
 
 	const toast = useToast();
 	const [request, setRequest] = useState<Request | null>(null);
-	const deleting =
-		request?.mode === "deleteData" || request?.mode === "deleteAccount";
-	const c = deleting ? t.account.deletion : t.testData;
+	const c = t.account.deletion;
 	const [failedCleanup, setFailedCleanup] = useState<Request | null>(null);
 	const running = useRef(false);
 	const processed = useRef<Request | null>(null);
@@ -65,7 +60,7 @@ export function AccountDataMaintenanceProvider({
 	owner.current = userId;
 	const finishCleanup = useCallback(
 		async (subject: string) => {
-			if (request && "isCurrent" in request && !request.isCurrent()) {
+			if (request && !request.isCurrent()) {
 				setFailedCleanup(null);
 				toast.error(t.account.deletion.error);
 				setRequest(null);
@@ -123,9 +118,8 @@ export function AccountDataMaintenanceProvider({
 				return;
 			}
 			setRequest(null);
-			toast.success(t.testData.success);
 		},
-		[toast, request, user, signOut, t.account.deletion, t.testData],
+		[toast, request, user, signOut, t.account.deletion],
 	);
 	useEffect(() => {
 		if (!request || processed.current === request) return;
@@ -133,32 +127,24 @@ export function AccountDataMaintenanceProvider({
 		running.current = true;
 		// This effect runs after the old data providers' unmount cleanup.
 		const { subject } = request;
-		const remote = !("isCurrent" in request)
-			? reset({
-					mode: request.mode,
-					today: todayIsoDate(),
-					expectedSubject: subject,
-				})
-			: (async () => {
-					// Each batch commits; a retry after an error resumes deleting.
-					do {
-						if (!request.isCurrent())
-							throw new Error("Deletion session changed");
-					} while (!(await deleteData({ expectedSubject: subject })).done);
-				})();
+		const remote = (async () => {
+			// Each batch commits; a retry after an error resumes deleting.
+			do {
+				if (!request.isCurrent()) throw new Error("Deletion session changed");
+			} while (!(await deleteData({ expectedSubject: subject })).done);
+		})();
 		void remote
 			.then(() => finishCleanup(subject))
 			.catch((error) => {
-				const refusals = "refusals" in c ? c.refusals : {};
 				toast.error(
-					writeFailureMessage(error, { ...t.errors, ...refusals }, c.error),
+					writeFailureMessage(error, { ...t.errors, ...c.refusals }, c.error),
 				);
 				setRequest(null);
 			})
 			.finally(() => {
 				running.current = false;
 			});
-	}, [request, reset, deleteData, finishCleanup, toast, c, t.errors]);
+	}, [request, deleteData, finishCleanup, toast, c, t.errors]);
 	if (request)
 		return (
 			<FormScreen>
@@ -183,15 +169,7 @@ export function AccountDataMaintenanceProvider({
 		<AccountDataContext
 			value={(action) => {
 				if (!online || !owner.current || running.current) {
-					toast.error(
-						typeof action === "string"
-							? t.testData.offline
-							: t.account.deletion.offline,
-					);
-					return;
-				}
-				if (typeof action === "string") {
-					setRequest({ mode: action, subject: owner.current });
+					toast.error(t.account.deletion.offline);
 					return;
 				}
 				if (action.subject !== owner.current || !action.isCurrent()) {
@@ -206,12 +184,6 @@ export function AccountDataMaintenanceProvider({
 			</AppQueryCacheProvider>
 		</AccountDataContext>
 	);
-}
-
-export function useTestDataReset() {
-	const reset = use(AccountDataContext);
-	if (!reset) throw new Error("AccountDataMaintenanceProvider is missing");
-	return (mode: ResetMode) => reset(mode);
 }
 
 /**
